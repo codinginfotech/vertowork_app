@@ -1,0 +1,329 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  Modal,
+  TextInput,
+  ActivityIndicator,
+  Linking,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Feather';
+import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
+import { useAuthStore } from '../../store/authStore';
+import {
+  useGetClientMembershipPlan,
+  useGetContactsInfo,
+  useContactsInfoEdit,
+} from '../../hooks/useProfile';
+import ClientHeader from '../../components/common/ClientHeader';
+import { WEB_BASE_URL } from '../../config/env';
+
+interface SettingItem {
+  icon: string;
+  label: string;
+  sub: string;
+  onPress?: () => void;
+}
+
+// Matches the PUT /api/contacts/[id] contract on the website.
+interface ContactForm {
+  phone: string;
+  companyName: string;
+  address: string;
+  address2: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  country: string;
+}
+
+const EMPTY_CONTACT: ContactForm = {
+  phone: '',
+  companyName: '',
+  address: '',
+  address2: '',
+  city: '',
+  state: '',
+  zipCode: '',
+  country: '',
+};
+
+const CONTACT_FIELDS: Array<{ key: keyof ContactForm; label: string; keyboard?: 'phone-pad' }> = [
+  { key: 'phone', label: 'Phone', keyboard: 'phone-pad' },
+  { key: 'companyName', label: 'Company name' },
+  { key: 'address', label: 'Address line 1' },
+  { key: 'address2', label: 'Address line 2' },
+  { key: 'city', label: 'City' },
+  { key: 'state', label: 'State' },
+  { key: 'zipCode', label: 'Zip code' },
+  { key: 'country', label: 'Country' },
+];
+
+const openWebPage = async (path: string) => {
+  const url = `${WEB_BASE_URL}${path}`;
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert('Could not open page', url);
+  }
+};
+
+export default function ClientSettingsScreen() {
+  const { user, clearAuth } = useAuthStore();
+  const navigation = useNavigation<any>();
+  const { data: plan } = useGetClientMembershipPlan();
+  const { data: contactInfo } = useGetContactsInfo({ userId: user?.id || '' });
+  const contactEdit = useContactsInfoEdit();
+
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
+
+  useEffect(() => {
+    const c = (contactInfo as any)?.contact;
+    if (!c) return;
+    setContactForm({
+      phone: c.phone ?? '',
+      companyName: c.companyName ?? '',
+      address: c.location?.address ?? '',
+      address2: c.location?.address2 ?? '',
+      city: c.location?.city ?? '',
+      state: c.location?.state ?? '',
+      zipCode: c.location?.zipCode ?? '',
+      country: c.location?.country ?? '',
+    });
+  }, [contactInfo]);
+
+  const handleSaveContact = async () => {
+    if (!user?.id) return;
+    try {
+      await contactEdit.mutateAsync({
+        userId: user.id,
+        data: { ...contactForm, role: 'client' },
+      });
+      setContactModalOpen(false);
+    } catch (err: any) {
+      Alert.alert('Could not save', err?.message || 'Please try again.');
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: () => clearAuth() },
+    ]);
+  };
+  66
+  const sections: Array<{ title: string; items: SettingItem[] }> = [
+    {
+      title: 'Account',
+      items: [
+        { icon: '👤', label: 'Profile', sub: user?.name || 'View & edit profile', onPress: () => openWebPage('/client-profile/edit') },
+        { icon: '📧', label: 'Email', sub: user?.email || 'Not set' },
+        {
+          icon: '📍',
+          label: 'Contact Info',
+          sub: (contactInfo as any)?.contact?.phone || 'Add phone & address',
+          onPress: () => setContactModalOpen(true),
+        },
+      ],
+    },
+    {
+      title: 'Membership',
+      items: [
+        { icon: '💎', label: 'Current Plan', sub: plan?.planName || plan?.plan || 'Free Plan', onPress: () => openWebPage('/client-membership') },
+        { icon: '🪙', label: 'Bits Balance', sub: `${plan?.bitsRemaining ?? plan?.subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
+        { icon: '💳', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
+        { icon: '📊', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
+      ],
+    },
+    {
+      title: 'Support',
+      items: [
+        { icon: '❓', label: 'Help Center', sub: 'FAQs and guides', onPress: () => openWebPage('/help-center') },
+        { icon: '📝', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-%26-conditions') },
+        { icon: '🔒', label: 'Privacy Policy', sub: 'How we use your data', onPress: () => openWebPage('/privacy-policy') },
+      ],
+    },
+  ];
+
+  return (
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ClientHeader title="Settings" showBack={true} showMenu={false} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Profile Card */}
+        <View style={styles.profileCard}>
+          <View style={[styles.profileAvatar, { backgroundColor: Colors.accentNavy }]}>
+            <Text style={styles.profileAvatarText}>
+              {(user?.name || 'U').charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>{user?.name || 'Client'}</Text>
+            <Text style={styles.profileEmail}>{user?.email}</Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>Client</Text>
+            </View>
+          </View>
+        </View>
+
+        {sections.map((section) => (
+          <View key={section.title} style={styles.section}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionCard}>
+              {section.items.map((item, index) => (
+                <TouchableOpacity
+                  key={item.label}
+                  style={[styles.settingRow, index < section.items.length - 1 && styles.settingRowBorder]}
+                  onPress={item.onPress}
+                  activeOpacity={item.onPress ? 0.7 : 1}>
+                  <View style={styles.settingIcon}>
+                    <Text style={styles.settingIconText}>{item.icon}</Text>
+                  </View>
+                  <View style={styles.settingContent}>
+                    <Text style={styles.settingLabel}>{item.label}</Text>
+                    <Text style={styles.settingSub} numberOfLines={1}>{item.sub}</Text>
+                  </View>
+                  {item.onPress && <Text style={styles.chevron}>›</Text>}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ))}
+
+        {/* Logout */}
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+          <Text style={styles.logoutText}>🚪  Sign Out</Text>
+        </TouchableOpacity>
+        <View style={{ height: 24 }} />
+      </ScrollView>
+
+      {/* ── Contact Info editor (PUT /api/contacts/:id) ── */}
+      <Modal
+        visible={contactModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setContactModalOpen(false)}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Contact Info</Text>
+              <TouchableOpacity
+                onPress={() => setContactModalOpen(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Icon name="x" size={20} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalBody}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {CONTACT_FIELDS.map(f => (
+                <View key={f.key} style={styles.field}>
+                  <Text style={styles.fieldLabel}>{f.label}</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={contactForm[f.key]}
+                    onChangeText={t => setContactForm(prev => ({ ...prev, [f.key]: t }))}
+                    keyboardType={f.keyboard ?? 'default'}
+                    placeholder={f.label}
+                    placeholderTextColor={Colors.textMuted}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.saveBtn, contactEdit.isPending && styles.saveBtnDisabled]}
+              onPress={handleSaveContact}
+              disabled={contactEdit.isPending}>
+              {contactEdit.isPending ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Text style={styles.saveBtnText}>Save</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+    paddingTop: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+    maxHeight: '88%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: Spacing.md,
+  },
+  modalTitle: { fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: '700', color: Colors.text },
+  modalBody: { flexGrow: 0 },
+  field: { marginBottom: Spacing.md },
+  fieldLabel: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textMuted, marginBottom: 6 },
+  fieldInput: {
+    borderWidth: 1,
+    borderColor: Colors.gray200,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontFamily: Fonts.family,
+    fontSize: Typography.base,
+    color: Colors.text,
+    backgroundColor: Colors.white,
+  },
+  // NOTE: Colors.primary is #FFFFFF in this theme — use accentNavy for filled buttons.
+  saveBtn: {
+    marginTop: Spacing.sm,
+    backgroundColor: Colors.accentNavy,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnDisabled: { opacity: 0.6 },
+  saveBtnText: { color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: Colors.white },
+  content: { padding: Spacing.lg },
+  profileCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xl, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  profileAvatar: { width: 64, height: 64, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center' },
+  profileAvatarText: { color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold },
+  profileInfo: { flex: 1, marginLeft: Spacing.md },
+  profileName: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.accentNavy },
+  profileEmail: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: 6 },
+  roleBadge: { backgroundColor: '#dbeafe', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: BorderRadius.full },
+  roleText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: '#1d4ed8', fontWeight: Typography.semibold },
+  section: { marginBottom: Spacing.lg },
+  sectionTitle: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: Spacing.sm },
+  sectionCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, overflow: 'hidden', borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  settingRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg },
+  settingRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.gray200 },
+  settingIcon: { width: 40, height: 40, borderRadius: BorderRadius.md, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginRight: Spacing.md },
+  settingIconText: { fontFamily: Fonts.family, fontSize: 20 },
+  settingContent: { flex: 1 },
+  settingLabel: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.accentNavy },
+  settingSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
+  chevron: { fontFamily: Fonts.family, fontSize: 22, color: Colors.textMuted, marginLeft: Spacing.sm },
+  logoutBtn: { backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca', borderRadius: BorderRadius.xl, padding: Spacing.lg, alignItems: 'center', marginTop: Spacing.sm },
+  logoutText: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.error },
+});

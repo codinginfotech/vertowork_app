@@ -1,0 +1,674 @@
+import React, {useState, useEffect, useCallback} from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  useWindowDimensions,
+  Platform,
+  Animated,
+  Alert,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {useAuthStore} from '../../store/authStore';
+import {
+  useProfileDetails,
+  useGetFreelancerMembershipStatus,
+  useGetFreelancerPlans,
+} from '../../hooks/useProfile';
+import axiosInstance from '../../api/axiosInstance';
+import RecommendedJobCard, {RecommendedJob} from '../../components/common/RecommendedJobCard';
+import ApplyNowModal, {ApplyJob} from '../../components/common/ApplyNowModal';
+import {formatBudget} from '../../utils/currency';
+import JobDetailsDrawer, {OverviewJob} from '../../components/common/JobDetailsDrawer';
+import {SkeletonDashboard, SkeletonInlineJobs} from '../../components/common/SkeletonLoader';
+import FreelancerDrawer from '../../components/common/FreelancerDrawer';
+import {useNavigation} from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/Feather';
+import {useNotificationsUnreadCount} from '../../hooks/useNotifications';
+
+/* ─── Helpers ─────────────────────────────────────────────── */
+const getInitials = (name: string) => {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();}
+  return name.substring(0, 2).toUpperCase();
+};
+
+/* ─── Screen ──────────────────────────────────────────────── */
+export default function FreelancerOverviewScreen() {
+  const {width} = useWindowDimensions();
+  const {user} = useAuthStore();
+  const navigation = useNavigation<any>();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  /* Pull-to-refresh */
+  const [refreshing, setRefreshing] = useState(false);
+
+  /* Recommended jobs state */
+  const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJob[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
+
+  /* Apply-now state */
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
+  const [modalJob, setModalJob] = useState<ApplyJob | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  /* Drawer details state */
+  const [detailJob, setDetailJob] = useState<OverviewJob | null>(null);
+  const [detailVisible, setDetailVisible] = useState(false);
+
+  // Animations
+  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const slideAnim = React.useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    if (!jobsLoading && recommendedJobs.length > 0) {
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          friction: 7,
+          tension: 40,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [jobsLoading, recommendedJobs, fadeAnim, slideAnim]);
+
+  /* Profile + membership hooks */
+  const {
+    data: profileData,
+    isLoading: profileLoading,
+    refetch: refetchProfile,
+  } = useProfileDetails(user?.id || '');
+  const {data: membershipData, refetch: refetchMembership} =
+    useGetFreelancerMembershipStatus();
+  const {data: plansData, refetch: refetchPlans} = useGetFreelancerPlans();
+
+  /* Notifications unread count (polls every 15s) */
+  const {data: unreadCount = 0} = useNotificationsUnreadCount(user?.id);
+
+  const freelancer = profileData?.profile || {};
+  const name = freelancer.name || user?.name || 'Freelancer';
+  const bidsRemaining =
+    membershipData?.bidsRemaining ??
+    membershipData?.subscription?.bitsRemaining ??
+    null;
+  const isPlus =
+    plansData?.subscription?.planKey === 'plus' &&
+    plansData?.subscription?.isPlanActive;
+  const planLabel = isPlus ? 'Plus' : 'Basic';
+
+  /* ── Fetch recommended jobs ──────────────────────────────── */
+  const fetchJobs = useCallback(async () => {
+    try {
+      setJobsLoading(true);
+      const [jobsRes, proposalsRes] = await Promise.all([
+        axiosInstance.get('/api/jobs/browse?limit=4&page=1'),
+        axiosInstance.get('/api/proposals?myProposals=true&limit=1000').catch(() => ({data: {proposals: []}}))
+      ]);
+
+      const appliedIds = new Set<string>((proposalsRes.data?.proposals || []).map((p: any) => p.jobId));
+      setAppliedJobIds(appliedIds);
+
+      const mapped: RecommendedJob[] = (jobsRes.data?.jobs || [])
+        .slice(0, 4)
+        .map((j: any) => ({
+          id: j._id,
+          title: j.title,
+          // Website: formatBudget(j.budget, j.currency)
+          budget: j.budget ? formatBudget(j.budget, j.currency) : 'Budget not specified',
+          currency: j.currency,
+          category: j.subCategory || j.category || j.experienceLevel || 'General',
+          description: j.description || 'No description provided.',
+          skills: j.skills || j.skillsRequired || [],
+          hasApplied: appliedIds.has(j._id),
+         }));
+      setRecommendedJobs(mapped);
+    } catch {
+      setRecommendedJobs([]);
+    } finally {
+      setJobsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchJobs();
+  }, [fetchJobs]);
+
+  /* ── Pull-to-refresh ─────────────────────────────────────── */
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      refetchProfile(),
+      refetchMembership(),
+      refetchPlans(),
+      fetchJobs(),
+    ]);
+    setRefreshing(false);
+  };
+
+  /* ── Open job details drawer ────────────────────────────── */
+  const handleCardPress = (job: RecommendedJob) => {
+    const hasApplied = job.hasApplied || appliedJobIds.has(job.id);
+    setDetailJob({
+      id: job.id,
+      title: job.title,
+      budget: job.budget,
+      category: job.category,
+      description: job.description || 'No description provided.',
+      skills: job.skills || [],
+      hasApplied: hasApplied,
+    });
+    setDetailVisible(true);
+  };
+
+  /* ── Open apply modal from details drawer ───────────────── */
+  const handleProceedApply = () => {
+    if (!detailJob) return;
+    if (detailJob.hasApplied || appliedJobIds.has(detailJob.id)) {
+      Alert.alert('Already Applied', 'You have already submitted a proposal for this job.');
+      return;
+    }
+    const targetJob = detailJob;
+    setDetailVisible(false);
+    setModalJob({id: targetJob.id, title: targetJob.title, budget: targetJob.budget, currency: (targetJob as any).currency});
+    setModalVisible(true);
+  };
+
+  /* ── Mark job as applied in local state ──────────────────── */
+  const markApplied = (jobId: string) => {
+    setAppliedJobIds(prev => {
+      const next = new Set(prev);
+      next.add(jobId);
+      return next;
+    });
+    setRecommendedJobs(prev =>
+      prev.map(j => (j.id === jobId ? {...j, hasApplied: true} : j)),
+    );
+    if (detailJob && detailJob.id === jobId) {
+      setDetailJob(prev => prev ? {...prev, hasApplied: true} : null);
+    }
+    setApplyingJobId(null);
+  };
+
+  /* ── Skeleton loader screen ─────────────────────────────── */
+  if (profileLoading) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{paddingBottom: 32}}
+        showsVerticalScrollIndicator={false}>
+        <SkeletonDashboard />
+      </ScrollView>
+    );
+  }
+
+  /* ─────────────────────────────────────────────────────────── */
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.accent}
+          />
+        }>
+
+        {/* ── Header ── */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => setDrawerOpen(true)} style={styles.hamburgerBtn}>
+            <Icon name="menu" size={22} color={Colors.text} />
+          </TouchableOpacity>
+          <View style={[styles.avatar, {backgroundColor: '#6366f1'}]}>
+            <Text style={styles.avatarText}>{getInitials(name)}</Text>
+          </View>
+          <View style={{flex: 1, marginRight: Spacing.xs}}>
+            <Text style={styles.welcomeText} numberOfLines={1}>Welcome back 👋</Text>
+            <Text style={styles.nameText} numberOfLines={1}>{name}</Text>
+          </View>
+          <View style={styles.headerRightActions}>
+            <TouchableOpacity
+              style={styles.findJobsBtn}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('FreelancerSearch')}>
+              <Text style={styles.findJobsText}>Find Jobs</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bellBtn}
+              activeOpacity={0.75}
+              onPress={() => navigation.navigate('Notifications')}>
+              <Icon name="bell" size={18} color={Colors.text} />
+              {unreadCount > 0 && (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ── Plan Badge ── */}
+        <TouchableOpacity
+          style={[styles.planBadge, isPlus ? styles.planBadgePlus : styles.planBadgeBasic]}
+          onPress={() => navigation.navigate('FreelancerPlans')}>
+          <Text style={styles.planEmoji}>{isPlus ? '⭐' : '⚡'}</Text>
+          <Text style={styles.planText}>{planLabel} Plan</Text>
+          {!isPlus && (
+            <Text style={styles.planUpgrade}>Upgrade to Plus →</Text>
+          )}
+          {isPlus && (
+            <Text style={[styles.planUpgrade, {color: '#16a34a'}]}>Active ✓</Text>
+          )}
+        </TouchableOpacity>
+
+
+        {/* ── Bids Widget ── */}
+        <View style={styles.bidsCard}>
+          <View style={styles.bidsRow}>
+            <View style={styles.bidsIconWrap}>
+              <Text style={styles.bidsEmoji}>🪙</Text>
+            </View>
+            <View style={styles.bidsInfo}>
+              <Text style={styles.bidsLabel}>BIDS BALANCE</Text>
+              <Text style={styles.bidsValue}>
+                {bidsRemaining != null ? bidsRemaining : '—'}
+                <Text style={styles.bidsSub}> Bids remaining</Text>
+              </Text>
+              {bidsRemaining != null && bidsRemaining <= 5 && bidsRemaining > 0 && (
+                <Text style={styles.bidsWarn}>⚠ Running low on Bids!</Text>
+              )}
+              {bidsRemaining === 0 && (
+                <Text style={styles.bidsEmpty}>
+                  🚫 No Bids left — buy more to keep bidding
+                </Text>
+              )}
+            </View>
+          </View>
+          <View style={styles.bidsFooter}>
+            <Text style={styles.bidsFooterText}>1 Bid = 1 proposal submission</Text>
+            <TouchableOpacity
+                style={styles.bidsBtn}
+                onPress={() => navigation.navigate('FreelancerMembership')}>
+              <Text style={styles.bidsBtnText}>
+                {bidsRemaining === 0 ? 'Get More Bids →' : 'Manage Bids →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ── Active Contracts ── */}
+        <Text style={styles.sectionTitleNavy}>Active contracts</Text>
+        <View style={styles.infoCard}>
+          <Text style={styles.infoIcon}>💡</Text>
+          <Text style={styles.infoTitle}>Pro tip</Text>
+          <Text style={styles.infoText}>
+            Freelancers with active proposals are 3x more likely to get hired.
+            Submit a proposal today!
+          </Text>
+        </View>
+
+        {/* ── Recommended Jobs ── */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitleOrange}>Jobs recommended for you</Text>
+        </View>
+
+        {jobsLoading ? (
+          <SkeletonInlineJobs count={3} />
+        ) : recommendedJobs.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyEmoji}>🔍</Text>
+            <Text style={styles.emptyTitle}>No recommended jobs right now</Text>
+            <Text style={styles.emptySub}>
+              Browse all available jobs to find your next project.
+            </Text>
+          </View>
+        ) : (
+          <Animated.View style={{opacity: fadeAnim, transform: [{translateY: slideAnim}]}}>
+            {recommendedJobs.map(job => (
+              <RecommendedJobCard
+                key={job.id}
+                job={job}
+                onApply={handleCardPress}
+                isApplying={applyingJobId === job.id}
+              />
+            ))}
+            <TouchableOpacity
+              style={styles.findMoreJobsBtn}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('FreelancerSearch')}>
+              <Text style={styles.findMoreJobsText}>Find More Jobs</Text>
+            </TouchableOpacity>
+          </Animated.View>
+        )}
+
+        <View style={{height: 24}} />
+      </ScrollView>
+
+      {/* ── Job Details Bottom Sheet Drawer ── */}
+      <JobDetailsDrawer
+        visible={detailVisible}
+        job={detailJob}
+        onClose={() => {
+          setDetailVisible(false);
+          setDetailJob(null);
+        }}
+        onApply={handleProceedApply}
+      />
+
+      {/* ── Apply Now Bottom Sheet Modal ── */}
+      <ApplyNowModal
+        visible={modalVisible}
+        job={modalJob}
+        onClose={() => {
+          setModalVisible(false);
+          setModalJob(null);
+        }}
+        onSuccess={jobId => {
+          setModalVisible(false);
+          setModalJob(null);
+          markApplied(jobId);
+        }}
+      />
+      <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </SafeAreaView>
+  );
+}
+
+/* ─── Styles ──────────────────────────────────────────────── */
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: Colors.primaryLight},
+  scroll: {flex: 1},
+  scrollContent: {padding: Spacing.lg},
+
+  /* ─── NAVY + ORANGE PALETTE ───────────────────────────────
+     Navy  #1B365D → section titles, name, labels, borders
+     Orange #FF6B35 → buttons, budget, action highlights
+  ─────────────────────────────────────────────────────────── */
+
+  /* Header */
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  hamburgerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.gray200,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: BorderRadius.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.md},
+  welcomeText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
+  nameText: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: '#1B365D'},
+
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  findJobsBtn: {
+    backgroundColor: Colors.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.lg,
+    ...Shadows.sm,
+  },
+  findJobsText: {
+    color: Colors.white,
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    fontWeight: Typography.bold,
+  },
+  bellBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.gray200,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#dc2626',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: {
+    color: Colors.white,
+    fontFamily: Fonts.family,
+    fontSize: 9,
+    fontWeight: Typography.bold,
+  },
+
+  /* Plan Badge */
+  planBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+    borderWidth: 1,
+  },
+  planBadgeBasic: {backgroundColor: '#EEF2FF', borderColor: '#C8D3E8'},
+  planBadgePlus: {backgroundColor: '#fff7ed', borderColor: '#fed7aa'},
+  planEmoji: {fontFamily: Fonts.family, fontSize: 18},
+  planText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: '#1B365D',
+    flex: 1,
+  },
+  planUpgrade: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: Colors.accent,
+  },
+
+  /* Bids Card */
+  bidsCard: {
+    backgroundColor: Colors.white,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+    ...Shadows.sm,
+  },
+  bidsRow: {flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md},
+  bidsIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: '#fef3c7',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: Spacing.md,
+  },
+  bidsEmoji: {fontFamily: Fonts.family, fontSize: 24},
+  bidsInfo: {flex: 1},
+  bidsLabel: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: '#1B365D',
+    fontWeight: Typography.semibold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  bidsValue: {
+    fontFamily: Fonts.family,
+    fontSize: Typography['2xl'],
+    fontWeight: Typography.bold,
+    color: Colors.text,
+  },
+  bidsSub: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.regular,
+    color: Colors.textSecondary,
+  },
+  bidsWarn: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: '#f97316',
+    fontWeight: Typography.semibold,
+    marginTop: 2,
+  },
+  bidsEmpty: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.error,
+    fontWeight: Typography.semibold,
+    marginTop: 2,
+  },
+  bidsFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2FF',
+    paddingTop: Spacing.sm,
+  },
+  bidsFooterText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#1B365D', fontWeight: Typography.medium},
+  bidsBtn: {
+    backgroundColor: Colors.accentNavy,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.lg,
+  },
+  bidsBtnText: {
+    color: Colors.white,
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+  },
+
+  /* Section */
+  sectionTitleNavy: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.lg,
+    fontWeight: Typography.bold,
+    color: '#1B365D',
+    marginBottom: Spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accentNavy,
+    paddingLeft: Spacing.sm,
+  },
+  sectionTitleOrange: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.lg,
+    fontWeight: Typography.bold,
+    color: '#1B365D',
+    marginBottom: Spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.accent,
+    paddingLeft: Spacing.sm,
+  },
+  sectionHeader: {marginTop: Spacing.lg},
+
+  /* Info / Pro Tip Card */
+  infoCard: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    marginBottom: Spacing.lg,
+    borderWidth: 1,
+    borderColor: '#C8D3E8',
+  },
+  infoIcon: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.sm},
+  infoTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.md,
+    fontWeight: Typography.bold,
+    color: '#1B365D',
+    marginBottom: 4,
+  },
+  infoText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: '#475569',
+    textAlign: 'center',
+  },
+
+
+
+  findMoreJobsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#1B365D',
+    borderRadius: BorderRadius.lg,
+    paddingVertical: 12,
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.md,
+    backgroundColor: 'transparent',
+  },
+  findMoreJobsText: {
+    color: '#1B365D',
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+  },
+
+  /* Empty State */
+  emptyCard: {
+    backgroundColor: Colors.white,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.gray200,
+    ...Shadows.sm,
+  },
+  emptyEmoji: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.md},
+  emptyTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.base,
+    fontWeight: Typography.semibold,
+    color: Colors.text,
+    marginBottom: 4,
+  },
+  emptySub: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+});

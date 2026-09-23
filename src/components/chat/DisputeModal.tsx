@@ -1,0 +1,339 @@
+/**
+ * DisputeModal — file a dispute against the other party
+ * Only available when a job is assigned and not already disputed
+ */
+import React, { useState } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
+import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
+import { useCreateDispute } from '../../hooks/useChat';
+import { useAuthStore } from '../../store/authStore';
+
+const DISPUTE_TYPES = [
+  { value: 'quality_issue', label: 'Quality Issue' },
+  { value: 'deadline_missed', label: 'Deadline Missed' },
+  { value: 'incomplete_work', label: 'Incomplete Work' },
+  { value: 'communication_breakdown', label: 'Communication Breakdown' },
+  { value: 'payment_dispute', label: 'Payment Dispute' },
+  { value: 'scope_creep', label: 'Scope Changed' },
+  { value: 'other', label: 'Other' },
+];
+
+const RESOLUTION_TYPES = [
+  { value: 'full_refund', label: 'Full Refund' },
+  { value: 'partial_refund', label: 'Partial Refund' },
+  { value: 'rework', label: 'Rework / Revision' },
+  { value: 'release_payment', label: 'Release Payment (Freelancer)' },
+];
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  chatId: string;
+  jobId: string;
+  clientId: string;
+  freelancerId: string;
+  escrowAmount?: number;
+}
+
+export default function DisputeModal({
+  visible,
+  onClose,
+  chatId,
+  jobId,
+  clientId,
+  freelancerId,
+  escrowAmount,
+}: Props) {
+  const { user } = useAuthStore();
+  const createDispute = useCreateDispute();
+
+  const [disputeType, setDisputeType] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [resolution, setResolution] = useState('');
+  const [additionalNotes, setAdditionalNotes] = useState('');
+
+  const raisedBy = user?.role === 'client' ? 'client' : 'freelancer';
+
+  const handleSubmit = () => {
+    if (!disputeType || !title.trim() || !description.trim() || !resolution) {
+      Alert.alert('Missing Fields', 'Please fill in all required fields.');
+      return;
+    }
+    createDispute.mutate(
+      {
+        chatId,
+        jobId,
+        clientId,
+        freelancerId,
+        raisedBy,
+        disputeType,
+        title: title.trim(),
+        description: description.trim(),
+        resolution,
+        additionalNotes: additionalNotes.trim(),
+        escrowAmount,
+      },
+      {
+        onSuccess: () => {
+          onClose();
+          Alert.alert(
+            '⚠️ Dispute Filed',
+            'Your dispute has been submitted. The conversation is now temporarily frozen while our team reviews the case.',
+          );
+        },
+        onError: (e: any) => Alert.alert('Error', e.message || 'Failed to file dispute'),
+      },
+    );
+  };
+
+  const handleClose = () => {
+    if (!createDispute.isPending) {
+      setDisputeType('');
+      setTitle('');
+      setDescription('');
+      setResolution('');
+      setAdditionalNotes('');
+      onClose();
+    }
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+      <View style={styles.container}>
+        {/* Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+            <Icon name="x" size={20} color={Colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>File a Dispute</Text>
+          <View style={{ width: 36 }} />
+        </View>
+
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form}>
+          {/* Warning */}
+          <View style={styles.warningBox}>
+            <Icon name="alert-triangle" size={16} color='#92400E' />
+            <Text style={styles.warningText}>
+              Filing a dispute will temporarily freeze this conversation while our team reviews the case.
+            </Text>
+          </View>
+
+          {/* Dispute Type */}
+          <Text style={styles.label}>Category *</Text>
+          <View style={styles.optionGrid}>
+            {DISPUTE_TYPES.map(type => (
+              <TouchableOpacity
+                key={type.value}
+                style={[styles.option, disputeType === type.value && styles.optionSelected]}
+                onPress={() => setDisputeType(type.value)}
+              >
+                <Text style={[styles.optionText, disputeType === type.value && styles.optionTextSelected]}>
+                  {type.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Title */}
+          <Text style={styles.label}>Issue Title *</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Brief title for your dispute..."
+            placeholderTextColor={Colors.textMuted}
+            value={title}
+            onChangeText={setTitle}
+            maxLength={100}
+          />
+
+          {/* Description */}
+          <Text style={styles.label}>Description *</Text>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            placeholder="Describe the issue in detail..."
+            placeholderTextColor={Colors.textMuted}
+            multiline
+            numberOfLines={5}
+            value={description}
+            onChangeText={setDescription}
+            textAlignVertical="top"
+          />
+
+          {/* Resolution */}
+          <Text style={styles.label}>Resolution Requested *</Text>
+          <View style={styles.optionGrid}>
+            {RESOLUTION_TYPES.map(type => (
+              <TouchableOpacity
+                key={type.value}
+                style={[styles.option, resolution === type.value && styles.optionSelected]}
+                onPress={() => setResolution(type.value)}
+              >
+                <Text style={[styles.optionText, resolution === type.value && styles.optionTextSelected]}>
+                  {type.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Additional Notes */}
+          <Text style={styles.label}>Additional Notes (optional)</Text>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            placeholder="Any other details you want to share..."
+            placeholderTextColor={Colors.textMuted}
+            multiline
+            numberOfLines={3}
+            value={additionalNotes}
+            onChangeText={setAdditionalNotes}
+            textAlignVertical="top"
+          />
+
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={handleSubmit}
+            disabled={createDispute.isPending}
+            activeOpacity={0.85}
+          >
+            {createDispute.isPending ? (
+              <ActivityIndicator size="small" color={Colors.white} />
+            ) : (
+              <>
+                <Icon name="alert-triangle" size={16} color={Colors.white} />
+                <Text style={styles.submitBtnText}>Submit Dispute</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.primaryLight,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 14,
+    backgroundColor: Colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.gray100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.base,
+    fontWeight: Typography.bold,
+    color: Colors.text,
+  },
+  form: {
+    padding: Spacing.base,
+    gap: 10,
+    paddingBottom: 40,
+  },
+  warningBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#FEF3C7',
+    borderRadius: BorderRadius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    marginBottom: 6,
+  },
+  warningText: {
+    flex: 1,
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: '#92400E',
+    lineHeight: 18,
+  },
+  label: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: Colors.text,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  input: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.inputBorder,
+    borderRadius: BorderRadius.md,
+    padding: 12,
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: Colors.text,
+  },
+  textArea: {
+    minHeight: 100,
+  },
+  optionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  option: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.gray300,
+  },
+  optionSelected: {
+    backgroundColor: Colors.accentNavy,
+    borderColor: Colors.accentNavy,
+  },
+  optionText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.textSecondary,
+    fontWeight: Typography.medium,
+  },
+  optionTextSelected: {
+    color: Colors.white,
+  },
+  submitBtn: {
+    backgroundColor: Colors.error,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: BorderRadius.lg,
+    marginTop: 8,
+    ...Shadows.sm,
+  },
+  submitBtnText: {
+    color: Colors.white,
+    fontFamily: Fonts.family,
+    fontSize: Typography.base,
+    fontWeight: Typography.bold,
+  },
+});

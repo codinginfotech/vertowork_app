@@ -1,0 +1,326 @@
+import React, {useState} from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  useWindowDimensions,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
+import {useNavigation} from '@react-navigation/native';
+import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {useBidInsights} from '../../hooks/useProfile';
+import {SkeletonBidInsights} from '../../components/common/SkeletonLoader';
+
+type BidStatus = 'pending' | 'accepted' | 'rejected' | string;
+
+const STATUS_COLORS: Record<string, {dot: string; bg: string; text: string}> = {
+  pending:   {dot: '#22c55e', bg: '#dcfce7', text: '#16a34a'},
+  active:    {dot: '#22c55e', bg: '#dcfce7', text: '#16a34a'},
+  accepted:  {dot: '#16a34a', bg: '#bbf7d0', text: '#166534'},
+  rejected:  {dot: '#ef4444', bg: '#fee2e2', text: '#b91c1c'},
+};
+
+function formatMoney(amount?: number, currency?: string): string {
+  const n = Number(amount);
+  if (Number.isNaN(n)) return '—';
+  const sym = currency === 'INR' ? '₹' : '$';
+  return `${sym}${n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${currency || 'USD'}`;
+}
+
+const COUNTRY_FLAGS: Record<string, string> = {
+  US: '🇺🇸', IN: '🇮🇳', PK: '🇵🇰', JP: '🇯🇵', UK: '🇬🇧', CA: '🇨🇦', AU: '🇦🇺',
+};
+
+function getFlag(country?: string): string {
+  if (!country) return '🌍';
+  const u = country.toUpperCase();
+  if (u.includes('UNITED STATES') || u === 'US' || u.includes('USA')) return '🇺🇸';
+  if (u.includes('INDIA') || u === 'IN') return '🇮🇳';
+  if (u.includes('PAKISTAN') || u === 'PK') return '🇵🇰';
+  if (u.includes('JAPAN') || u === 'JP') return '🇯🇵';
+  if (u.includes('CANADA') || u === 'CA') return '🇨🇦';
+  if (u.includes('AUSTRALIA') || u === 'AU') return '🇦🇺';
+  if (u.length === 2 && COUNTRY_FLAGS[u]) return COUNTRY_FLAGS[u];
+  return '🌍';
+}
+
+export default function FreelancerBidInsightsScreen() {
+  const navigation = useNavigation<any>();
+  const {width} = useWindowDimensions();
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const {data, isLoading, refetch} = useBidInsights(page, 10);
+
+  const bids = data?.bidInsights || [];
+  const pagination = data?.pagination;
+  const summary = data?.summary;
+
+  const handleBack = () => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('Overview');
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+          <Icon name="arrow-left" size={20} color={Colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Bid Insights</Text>
+      </View>
+
+      {isLoading && page === 1 ? (
+        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+          <SkeletonBidInsights />
+        </ScrollView>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
+
+          <Text style={styles.pageSub}>Track all your proposals and their performance</Text>
+
+        {/* Summary Cards */}
+        {summary && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.summaryScroll}>
+            <View style={[styles.summaryCard, {backgroundColor: '#eff6ff'}]}>
+              <Text style={styles.summaryValue}>{summary.total || 0}</Text>
+              <Text style={styles.summaryLabel}>Total Bids</Text>
+            </View>
+            <View style={[styles.summaryCard, {backgroundColor: '#fef9c3'}]}>
+              <Text style={[styles.summaryValue, {color: '#ca8a04'}]}>{summary.pending || 0}</Text>
+              <Text style={styles.summaryLabel}>Pending</Text>
+            </View>
+            <View style={[styles.summaryCard, {backgroundColor: '#f0fdf4'}]}>
+              <Text style={[styles.summaryValue, {color: '#16a34a'}]}>{summary.shortlisted || 0}</Text>
+              <Text style={styles.summaryLabel}>Shortlisted</Text>
+            </View>
+            <View style={[styles.summaryCard, {backgroundColor: '#dcfce7'}]}>
+              <Text style={[styles.summaryValue, {color: '#166534'}]}>{summary.accepted || 0}</Text>
+              <Text style={styles.summaryLabel}>Accepted</Text>
+            </View>
+            <View style={[styles.summaryCard, {backgroundColor: '#fee2e2'}]}>
+              <Text style={[styles.summaryValue, {color: '#b91c1c'}]}>{summary.rejected || 0}</Text>
+              <Text style={styles.summaryLabel}>Rejected</Text>
+            </View>
+          </ScrollView>
+        )}
+
+        {/* Avg Bid Value Card */}
+        {summary && (
+          <View style={styles.avgBidCard}>
+            <View style={styles.avgBidCol}>
+              <Text style={styles.avgBidLabel}>Total Bid Value</Text>
+              <Text style={styles.avgBidValue}>${summary.totalBidValue?.toLocaleString() || '0'}</Text>
+            </View>
+            <View style={styles.avgBidDivider} />
+            <View style={styles.avgBidCol}>
+              <Text style={styles.avgBidLabel}>Average Bid</Text>
+              <Text style={styles.avgBidValue}>${summary.averageBid?.toFixed(2) || '0.00'}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Bid Cards */}
+        {bids.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyEmoji}>📊</Text>
+            <Text style={styles.emptyTitle}>No bids yet</Text>
+            <Text style={styles.emptySub}>Your bids on projects will appear here once you submit proposals.</Text>
+          </View>
+        ) : (
+          bids.map((bid: any) => {
+            const statusKey = (bid.status || 'pending').toLowerCase();
+            const statusStyle = STATUS_COLORS[statusKey] || STATUS_COLORS.pending;
+            const bidRank = bid.bidRank;
+            const rankText = bidRank?.current >= 100
+              ? `#100+ of ${bidRank.total} bids`
+              : bidRank
+              ? `#${bidRank.current} of ${bidRank.total} bids`
+              : '—';
+            const timeToBid = bid.timeToBid?.expired ? 'Expired' : bid.timeToBid?.formatted || '—';
+
+            return (
+              <View key={bid.proposalId} style={styles.bidCard}>
+                {/* Project Title + Status Dot */}
+                <View style={styles.bidHeader}>
+                  <View style={[styles.statusDot, {backgroundColor: statusStyle.dot}]} />
+                  <Text style={styles.projectTitle} numberOfLines={2}>
+                    {bid.project?.title || 'Untitled Project'}
+                  </Text>
+                  <View style={[styles.statusBadge, {backgroundColor: statusStyle.bg}]}>
+                    <Text style={[styles.statusBadgeText, {color: statusStyle.text}]}>
+                      {statusKey.charAt(0).toUpperCase() + statusKey.slice(1)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Bid details */}
+                <View style={styles.bidInfoGrid}>
+                  <View style={styles.bidInfoItem}>
+                    <Text style={styles.bidInfoLabel}>Time to Bid</Text>
+                    <Text style={styles.bidInfoValue}>{timeToBid}</Text>
+                  </View>
+                  <View style={styles.bidInfoItem}>
+                    <Text style={styles.bidInfoLabel}>Bid Rank</Text>
+                    <Text style={styles.bidInfoValue}>{rankText}</Text>
+                  </View>
+                  <View style={styles.bidInfoItem}>
+                    <Text style={styles.bidInfoLabel}>Your Bid</Text>
+                    <Text style={[styles.bidInfoValue, {color: Colors.text, fontFamily: Fonts.family, fontWeight: Typography.bold}]}>
+                      {formatMoney(bid.yourBid?.amount, bid.yourBid?.currency)}
+                    </Text>
+                  </View>
+                  <View style={styles.bidInfoItem}>
+                    <Text style={styles.bidInfoLabel}>Winning Bid</Text>
+                    <Text style={styles.bidInfoValue}>
+                      {bid.winningBid ? formatMoney(bid.winningBid.amount, bid.winningBid.currency) : '—'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Client Row */}
+                <View style={styles.clientRow}>
+                  <Text style={styles.clientFlag}>{getFlag(bid.clientInformation?.country)}</Text>
+                  <Text style={styles.clientNameText}>{bid.clientInformation?.name || 'Client'}</Text>
+                  {(bid.clientInformation?.rating ?? 0) > 0 && (
+                    <Text style={styles.clientRating}>⭐ {bid.clientInformation.rating}</Text>
+                  )}
+                  <Text style={styles.jobsPosted}>
+                    {bid.clientInformation?.totalJobsPosted || 0} jobs posted
+                  </Text>
+                </View>
+
+                {/* Chat indicator */}
+                {bid.chatInitiated && (
+                  <View style={styles.chatRow}>
+                    <View style={styles.chatBadge}>
+                      <Text style={styles.chatBadgeText}>💬 Chat Initiated</Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+            );
+          })
+        )}
+
+        {/* Pagination */}
+        {pagination && pagination.pages > 1 && (
+          <View style={styles.pagination}>
+            <TouchableOpacity
+              style={[styles.pageBtn, page === 1 && styles.pageBtnDisabled]}
+              disabled={page === 1}
+              onPress={() => setPage(p => Math.max(1, p - 1))}>
+              <Text style={styles.pageBtnText}>Previous</Text>
+            </TouchableOpacity>
+            <Text style={styles.pageInfo}>
+              {page} / {pagination.pages}
+            </Text>
+            <TouchableOpacity
+              style={[styles.pageBtn, page === pagination.pages && styles.pageBtnDisabled]}
+              disabled={page === pagination.pages}
+              onPress={() => setPage(p => Math.min(pagination.pages, p + 1))}>
+              <Text style={styles.pageBtnText}>Next</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <View style={{height: 24}} />
+      </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: Colors.primaryLight},
+  scrollContent: {padding: Spacing.lg},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 14,
+    backgroundColor: Colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+    ...Shadows.sm,
+  },
+  backBtn: {
+    padding: 6,
+  },
+  headerTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.lg,
+    fontWeight: Typography.bold,
+    color: '#1B365D',
+    marginLeft: Spacing.md,
+  },
+  loader: {flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryLight},
+  loaderText: {marginTop: 12, color: Colors.textSecondary, fontFamily: Fonts.family, fontSize: Typography.sm},
+  pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text},
+  pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg},
+
+  // Summary
+  summaryScroll: {marginBottom: Spacing.md},
+  summaryCard: {borderRadius: BorderRadius.xl, padding: Spacing.md, marginRight: Spacing.sm, alignItems: 'center', minWidth: 80, borderWidth: 1, borderColor: Colors.gray200},
+  summaryValue: {fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text},
+  summaryLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2},
+
+  avgBidCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, flexDirection: 'row', padding: Spacing.lg, marginBottom: Spacing.lg, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
+  avgBidCol: {flex: 1, alignItems: 'center'},
+  avgBidDivider: {width: 1, backgroundColor: Colors.gray200},
+  avgBidLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginBottom: 4},
+  avgBidValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
+
+  // Empty State
+  emptyState: {alignItems: 'center', paddingVertical: 60},
+  emptyEmoji: {fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md},
+  emptyTitle: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: 8},
+  emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20},
+
+  // Bid Cards
+  bidCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
+  bidHeader: {flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, marginBottom: Spacing.md},
+  statusDot: {width: 8, height: 8, borderRadius: 4, marginTop: 6, flexShrink: 0},
+  projectTitle: {flex: 1, fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text},
+  statusBadge: {paddingHorizontal: 8, paddingVertical: 4, borderRadius: BorderRadius.full, flexShrink: 0},
+  statusBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold},
+
+  bidInfoGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.gray200, borderBottomWidth: 1, borderBottomColor: Colors.gray200, paddingVertical: Spacing.md, marginBottom: Spacing.md},
+  bidInfoItem: {flex: 1, minWidth: '40%'},
+  bidInfoLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginBottom: 2},
+  bidInfoValue: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
+
+  clientRow: {flexDirection: 'row', alignItems: 'center', gap: Spacing.xs},
+  clientFlag: {fontFamily: Fonts.family, fontSize: 20},
+  clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium, flex: 1},
+  clientRating: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.text},
+  jobsPosted: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
+
+  chatRow: {marginTop: Spacing.sm},
+  chatBadge: {alignSelf: 'flex-start', backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full},
+  chatBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#3b82f6', fontWeight: Typography.medium},
+
+  // Pagination
+  pagination: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
+  pageBtn: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
+  pageBtnDisabled: {opacity: 0.5},
+  pageBtnText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
+  pageInfo: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
+});
