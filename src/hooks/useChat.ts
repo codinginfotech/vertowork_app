@@ -437,6 +437,7 @@ export function useCreateDispute() {
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ['chat-messages', vars.chatId] });
       queryClient.invalidateQueries({ queryKey: ['assigned-job', vars.chatId] });
+      queryClient.invalidateQueries({ queryKey: ['my-disputes', vars.chatId] });
     },
   });
 }

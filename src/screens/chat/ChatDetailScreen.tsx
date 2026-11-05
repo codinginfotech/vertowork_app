@@ -1014,6 +1014,7 @@ export default function ChatDetailScreen() {
           myRole={user?.role as 'client' | 'freelancer'}
           jobBudget={pinnedJob?.jobBudget ?? null}
           jobCurrency={pinnedJob?.jobCurrency || 'INR'}
+          otherUserName={displayName}
         />
       )}
     </View>

@@ -204,6 +204,7 @@ export default function GlobalCallOverlay() {
       if (activeCall?.chatId) markScheduledCallConnected(activeCall.chatId).catch(() => {});
     }
     return () => { if (callTimerRef.current) clearInterval(callTimerRef.current); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callState]);
 
   const formatDuration = (s: number) =>

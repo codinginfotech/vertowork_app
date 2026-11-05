@@ -7,6 +7,8 @@ import {
   requestMilestoneRelease,
   approveMilestoneRelease,
   requestMilestoneRevision,
+  respondExtraMilestone,
+  type MilestoneAttachment,
 } from '../api/milestoneApi';
 
 export function useMilestones(jobId: string | null) {
@@ -52,7 +54,7 @@ export function useRejectMilestones(jobId: string) {
 export function useRequestMilestoneRelease(jobId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: { milestoneId: string; description: string; attachments: string[]; chatId: string }) =>
+    mutationFn: (params: { milestoneId: string; description: string; attachments: MilestoneAttachment[]; chatId: string }) =>
       requestMilestoneRelease(params.milestoneId, params.description, params.attachments, params.chatId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['milestones', jobId] });
@@ -78,6 +80,18 @@ export function useRequestMilestoneRevision(jobId: string) {
       requestMilestoneRevision(params.milestoneId, params.reason, params.chatId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['milestones', jobId] });
+    },
+  });
+}
+
+export function useRespondExtraMilestone(jobId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { milestoneId: string; accept: boolean; chatId: string }) =>
+      respondExtraMilestone(params.milestoneId, params.accept, params.chatId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['milestones', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['escrow-status', jobId] });
     },
   });
 }

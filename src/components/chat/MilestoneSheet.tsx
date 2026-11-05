@@ -9,6 +9,7 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, Shadows, BorderRadius } from '../../theme';
@@ -20,7 +21,13 @@ import {
   useRequestMilestoneRelease,
   useApproveMilestoneRelease,
   useRequestMilestoneRevision,
+  useRespondExtraMilestone,
 } from '../../hooks/useMilestones';
+import { useUploadChatFile } from '../../hooks/useChat';
+import type { MilestoneAttachment } from '../../api/milestoneApi';
+import { resolveFileUrl } from '../../utils/chatMessages';
+import AttachmentPicker from './AttachmentPicker';
+import { AddMilestoneModal, CloseEarlyModal } from './MilestoneExtraModals';
 
 interface MilestoneSheetProps {
   visible: boolean;
@@ -30,6 +37,7 @@ interface MilestoneSheetProps {
   myRole: 'client' | 'freelancer';
   jobBudget: number | null;
   jobCurrency: string;
+  otherUserName?: string;
 }
 
 const currencySymbols: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', INR: '₹' };
@@ -42,9 +50,10 @@ export default function MilestoneSheet({
   myRole,
   jobBudget,
   jobCurrency,
+  otherUserName,
 }: MilestoneSheetProps) {
   const symbol = currencySymbols[jobCurrency] || '₹';
-  
+
   const { data: milestones = [], isLoading, refetch } = useMilestones(jobId);
   const proposeMut = useProposeMilestones();
   const approveMut = useApproveMilestones(jobId);
@@ -52,6 +61,8 @@ export default function MilestoneSheet({
   const requestReleaseMut = useRequestMilestoneRelease(jobId);
   const approveReleaseMut = useApproveMilestoneRelease(jobId);
   const requestRevisionMut = useRequestMilestoneRevision(jobId);
+  const respondExtraMut = useRespondExtraMilestone(jobId);
+  const uploadFileMut = useUploadChatFile();
 
   // States
   const [showProposeForm, setShowProposeForm] = useState(false);
@@ -59,6 +70,10 @@ export default function MilestoneSheet({
   const [actionModal, setActionModal] = useState<'reject' | 'release' | 'revision' | null>(null);
   const [activeMilestoneId, setActiveMilestoneId] = useState<string | null>(null);
   const [inputText, setInputText] = useState('');
+  const [attachments, setAttachments] = useState<MilestoneAttachment[]>([]);
+  const [attachmentPickerVisible, setAttachmentPickerVisible] = useState(false);
+  const [showAddMilestone, setShowAddMilestone] = useState(false);
+  const [showCloseEarly, setShowCloseEarly] = useState(false);
 
   // Auto-close propose form if milestones exist
   useEffect(() => {
@@ -67,8 +82,50 @@ export default function MilestoneSheet({
     }
   }, [visible, milestones.length]);
 
-  const allReleased = milestones.length > 0 && milestones.every(m => m.status === 'released');
-  const pendingAction = milestones.filter(m => ['proposed', 'submitted'].includes(m.status)).length > 0;
+  // Ending early only makes sense once work has been paid and something is still open.
+  const releasedCount = milestones.filter(m => m.status === 'released').length;
+  const openMilestones = milestones.filter(m => !['released', 'cancelled'].includes(m.status));
+  const canCloseEarly = myRole === 'client' && releasedCount > 0 && openMilestones.length > 0;
+
+  // The client can extend scope once the plan is agreed and nothing is waiting
+  // on the freelancer to accept.
+  const hasAgreedPlan = milestones.some(m => !['proposed', 'pending_payment'].includes(m.status));
+  const awaitingAcceptance = milestones.some(m => m.status === 'pending_acceptance');
+  const canAddMilestone = myRole === 'client' && hasAgreedPlan && !awaitingAcceptance;
+
+  // The first milestone still in the normal flow is the one to work on.
+  const NOT_WORKABLE = ['released', 'cancelled', 'pending_payment', 'pending_acceptance'];
+  const currentWorkIndex = milestones.findIndex(ms => !NOT_WORKABLE.includes(ms.status));
+  const canSubmitWork = (status: string, index: number) =>
+    myRole === 'freelancer' &&
+    !NOT_WORKABLE.includes(status) &&
+    status !== 'submitted' &&
+    (status === 'proposed' || status === 'revision' || index === currentWorkIndex);
+
+  const handleAttachment = async (file: { uri: string; name: string; type: string }) => {
+    setAttachmentPickerVisible(false);
+    try {
+      const formData = new FormData();
+      formData.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+      } as any);
+      formData.append('chatId', chatId);
+      const uploaded = await uploadFileMut.mutateAsync(formData);
+      const url = uploaded.url || (uploaded as any).fileUrl;
+      if (!url) throw new Error('No file URL');
+      setAttachments(prev => [...prev, { url, name: file.name, type: file.type }]);
+    } catch {
+      Alert.alert('Upload Failed', `Failed to upload ${file.name}`);
+    }
+  };
+
+  const respondExtra = (milestoneId: string, accept: boolean) =>
+    respondExtraMut.mutate(
+      { milestoneId, accept, chatId },
+      { onError: (err: any) => Alert.alert('Error', err?.message || 'Could not update the milestone.') },
+    );
 
   const handleAddProposal = () => setProposals([...proposals, { title: '', amount: '' }]);
   const handleRemoveProposal = (index: number) => setProposals(proposals.filter((_, i) => i !== index));
@@ -77,12 +134,12 @@ export default function MilestoneSheet({
     const clean = proposals
       .map(p => ({ title: p.title.trim(), amount: parseFloat(p.amount) }))
       .filter(p => p.title && !isNaN(p.amount) && p.amount > 0);
-      
+
     if (clean.length === 0) {
       Alert.alert('Error', 'Please add at least one valid milestone.');
       return;
     }
-    
+
     const total = clean.reduce((sum, item) => sum + item.amount, 0);
     if (jobBudget && total !== jobBudget) {
       Alert.alert('Error', `Total milestone amounts (${symbol}${total}) must equal the project budget (${symbol}${jobBudget}).`);
@@ -128,8 +185,8 @@ export default function MilestoneSheet({
         onError: (err: any) => Alert.alert('Error', err.message),
       });
     } else if (actionModal === 'release') {
-      requestReleaseMut.mutate({ milestoneId: activeMilestoneId!, description: inputText, attachments: [], chatId }, {
-        onSuccess: () => { setActionModal(null); setInputText(''); },
+      requestReleaseMut.mutate({ milestoneId: activeMilestoneId!, description: inputText, attachments, chatId }, {
+        onSuccess: () => { setActionModal(null); setInputText(''); setAttachments([]); },
         onError: (err: any) => Alert.alert('Error', err.message),
       });
     } else if (actionModal === 'revision') {
@@ -148,6 +205,9 @@ export default function MilestoneSheet({
       case 'released': return <Text style={[styles.statusBadge, styles.statusReleased]}>Released</Text>;
       case 'active': return <Text style={[styles.statusBadge, styles.statusActive]}>In Progress</Text>;
       case 'locked': return <Text style={[styles.statusBadge, styles.statusLocked]}>Locked</Text>;
+      case 'cancelled': return <Text style={[styles.statusBadge, styles.statusLocked]}>Cancelled</Text>;
+      case 'pending_payment': return <Text style={[styles.statusBadge, styles.statusLocked]}>Awaiting payment</Text>;
+      case 'pending_acceptance': return <Text style={[styles.statusBadge, styles.statusSubmitted]}>Needs acceptance</Text>;
       // Never render nothing — an unlabelled card looks broken/empty.
       default:
         return (
@@ -211,7 +271,7 @@ export default function MilestoneSheet({
                   <Text style={styles.sectionTitle}>
                     {milestones.length > 0 ? 'Proposed Milestones' : 'Create Milestones'}
                   </Text>
-                  
+
                   {milestones.length > 0 ? (
                     // Display existing proposals
                     <View style={styles.milestoneList}>
@@ -224,7 +284,7 @@ export default function MilestoneSheet({
                           </View>
                         </View>
                       ))}
-                      
+
                       {myRole === 'client' && milestones[0].proposedBy === 'freelancer' && (
                         <View style={styles.actionRow}>
                           <TouchableOpacity 
@@ -287,12 +347,12 @@ export default function MilestoneSheet({
                           )}
                         </View>
                       ))}
-                      
+
                       <TouchableOpacity style={styles.addBtn} onPress={handleAddProposal}>
                         <Icon name="plus" size={16} color={Colors.accentNavy} />
                         <Text style={styles.addBtnText}>Add Milestone</Text>
                       </TouchableOpacity>
-                      
+
                       <TouchableOpacity 
                         style={styles.primaryBtn} 
                         onPress={handlePropose}
@@ -307,13 +367,7 @@ export default function MilestoneSheet({
                 // ACTIVE MILESTONES
                 <View style={styles.section}>
                   {milestones.map((m, i) => {
-                    const isActionable =
-                      myRole === 'freelancer' &&
-                      (m.status === 'proposed' ||
-                        m.status === 'revision' ||
-                        (m.status !== 'released' &&
-                          m.status !== 'submitted' &&
-                          milestones.findIndex(ms => ms.status !== 'released') === i));
+                    const isActionable = canSubmitWork(m.status, i);
                     return (
                     <View
                       key={m._id}
@@ -328,31 +382,63 @@ export default function MilestoneSheet({
                           {symbol}{Number(m.amount ?? 0).toLocaleString('en-IN')}
                         </Text>
                       </View>
-                      
-                      {m.submissionNotes && (
+
+                      {!!m.description && <Text style={styles.milestoneDesc}>{m.description}</Text>}
+
+                      {!!m.latestRequest && (
                         <View style={styles.notesBox}>
                           <Text style={styles.notesLabel}>Work Submitted:</Text>
-                          <Text style={styles.notesText}>{m.submissionNotes}</Text>
+                          <Text style={styles.notesText}>{m.latestRequest.description}</Text>
+                          {m.latestRequest.attachments?.map((att, attIndex) => (
+                            <TouchableOpacity
+                              key={attIndex}
+                              style={styles.attachmentRow}
+                              onPress={() => Linking.openURL(resolveFileUrl(att.url)).catch(() => {})}
+                            >
+                              <Icon name="paperclip" size={13} color={Colors.accentNavy} />
+                              <Text style={styles.attachmentName} numberOfLines={1}>{att.name}</Text>
+                            </TouchableOpacity>
+                          ))}
                         </View>
                       )}
-                      
-                      {m.revisionNotes && (
+
+                      {m.status === 'revision' && !!m.revisionReason && (
                         <View style={[styles.notesBox, styles.revisionBox]}>
                           <Text style={[styles.notesLabel, { color: Colors.error }]}>Revision Requested:</Text>
-                          <Text style={styles.notesText}>{m.revisionNotes}</Text>
+                          <Text style={styles.notesText}>{m.revisionReason}</Text>
                         </View>
                       )}
-                      
+
                       {/* Actions for Freelancer */}
-                      {myRole === 'freelancer' && (m.status === 'proposed' || m.status === 'revision' || (m.status !== 'released' && m.status !== 'submitted' && milestones.findIndex(ms => ms.status !== 'released') === i)) && (
+                      {/* Accept or decline an extra milestone. Declining refunds the client. */}
+                      {myRole === 'freelancer' && m.status === 'pending_acceptance' && (
+                        <View style={styles.actionRow}>
+                          <TouchableOpacity
+                            style={[styles.outlineBtn, { flex: 1 }]}
+                            onPress={() => respondExtra(m._id, false)}
+                            disabled={respondExtraMut.isPending}
+                          >
+                            <Text style={styles.outlineBtnText}>Decline</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                            onPress={() => respondExtra(m._id, true)}
+                            disabled={respondExtraMut.isPending}
+                          >
+                            {respondExtraMut.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Accept</Text>}
+                          </TouchableOpacity>
+                        </View>
+                      )}
+
+                      {isActionable && (
                         <TouchableOpacity 
                           style={styles.actionBtnPrimary} 
-                          onPress={() => { setActiveMilestoneId(m._id); setActionModal('release'); setInputText(''); }}
+                          onPress={() => { setActiveMilestoneId(m._id); setActionModal('release'); setInputText(''); setAttachments([]); }}
                         >
                           <Text style={styles.actionBtnTextPrimary}>Submit Work for Payment</Text>
                         </TouchableOpacity>
                       )}
-                      
+
                       {/* Actions for Client */}
                       {myRole === 'client' && m.status === 'submitted' && (
                         <View style={styles.actionRow}>
@@ -384,6 +470,23 @@ export default function MilestoneSheet({
                     </View>
                     );
                   })}
+
+                  {canAddMilestone && (
+                    <TouchableOpacity style={styles.outlineBtn} onPress={() => setShowAddMilestone(true)}>
+                      <Text style={styles.addAnotherText}>+ Add another milestone</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {canCloseEarly && (
+                    <View style={styles.closeEarlyWrap}>
+                      <TouchableOpacity style={styles.closeEarlyBtn} onPress={() => setShowCloseEarly(true)}>
+                        <Text style={styles.closeEarlyText}>End project early</Text>
+                      </TouchableOpacity>
+                      <Text style={styles.closeEarlyHint}>
+                        {releasedCount} of {milestones.length} milestones paid · {openMilestones.length} would be cancelled
+                      </Text>
+                    </View>
+                  )}
                 </View>
               )}
             </ScrollView>
@@ -400,12 +503,12 @@ export default function MilestoneSheet({
                 {actionModal === 'reject' ? 'Reject Proposal' : 
                  actionModal === 'revision' ? 'Request Revision' : 'Submit Work for Payment'}
               </Text>
-              
+
               <Text style={styles.modalSubtitle}>
                 {actionModal === 'reject' ? 'Reason for rejecting this milestone plan:' :
                  actionModal === 'revision' ? 'What needs to be changed?' : 'Describe the work completed:'}
               </Text>
-              
+
               <TextInput
                 style={styles.textArea}
                 multiline
@@ -416,7 +519,34 @@ export default function MilestoneSheet({
                 placeholderTextColor={Colors.textMuted}
                 textAlignVertical="top"
               />
-              
+
+              {/* Files with the work (release requests only) */}
+              {actionModal === 'release' && (
+                <View style={styles.attachmentBox}>
+                  {attachments.map((att, index) => (
+                    <View key={`${att.url}-${index}`} style={styles.attachmentRow}>
+                      <Icon name="paperclip" size={13} color={Colors.accentNavy} />
+                      <Text style={styles.attachmentName} numberOfLines={1}>{att.name}</Text>
+                      <TouchableOpacity onPress={() => setAttachments(prev => prev.filter((_, i) => i !== index))}>
+                        <Icon name="x" size={16} color={Colors.error} />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                  <TouchableOpacity
+                    style={styles.addBtn}
+                    onPress={() => setAttachmentPickerVisible(true)}
+                    disabled={uploadFileMut.isPending}
+                  >
+                    {uploadFileMut.isPending ? (
+                      <ActivityIndicator size="small" color={Colors.accentNavy} />
+                    ) : (
+                      <Icon name="paperclip" size={15} color={Colors.accentNavy} />
+                    )}
+                    <Text style={styles.addBtnText}>Attach file</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
               <View style={styles.modalActionRow}>
                 <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setActionModal(null)}>
                   <Text style={styles.modalCancelText}>Cancel</Text>
@@ -427,13 +557,43 @@ export default function MilestoneSheet({
               </View>
             </View>
           </View>
+          <AttachmentPicker
+            visible={attachmentPickerVisible}
+            onClose={() => setAttachmentPickerVisible(false)}
+            onPick={handleAttachment}
+          />
         </Modal>
       )}
+
+      <AddMilestoneModal
+        visible={showAddMilestone}
+        jobId={jobId}
+        chatId={chatId}
+        symbol={symbol}
+        onClose={() => setShowAddMilestone(false)}
+      />
+      <CloseEarlyModal
+        visible={showCloseEarly}
+        jobId={jobId}
+        chatId={chatId}
+        milestones={milestones}
+        otherUserName={otherUserName}
+        onClose={() => setShowCloseEarly(false)}
+      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  milestoneDesc: { fontFamily: Fonts.family, fontSize: 13, color: Colors.textSecondary, marginTop: 8, lineHeight: 18 },
+  attachmentBox: { marginTop: 10 },
+  attachmentRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  attachmentName: { flex: 1, fontFamily: Fonts.family, fontSize: 13, color: Colors.accentNavy },
+  addAnotherText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold, color: Colors.accentNavy },
+  closeEarlyWrap: { marginTop: 12 },
+  closeEarlyBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#FECACA', paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  closeEarlyText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold, color: Colors.error },
+  closeEarlyHint: { fontFamily: Fonts.family, fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, minHeight: '60%', maxHeight: '90%' },
   handleBar: { width: 40, height: 4, backgroundColor: Colors.gray300, borderRadius: 2, alignSelf: 'center', marginTop: 12, marginBottom: 16 },
@@ -442,20 +602,20 @@ const styles = StyleSheet.create({
   headerTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.bold, color: Colors.text },
   scroll: { flex: 1 },
   scrollContent: { padding: 24, paddingBottom: 50 },
-  
+
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, width: '100%' },
   emptyTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 8 },
   emptyText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.textMuted, textAlign: 'center', marginBottom: 24, lineHeight: 22 },
-  
+
   primaryBtn: { backgroundColor: Colors.accentNavy, paddingVertical: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', marginTop: 16, alignSelf: 'stretch' },
   primaryBtnText: { color: '#fff', fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.semibold },
   outlineBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.gray300, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   outlineBtnText: { color: Colors.text, fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.semibold },
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
-  
+
   section: { flex: 1 },
   sectionTitle: { fontFamily: Fonts.family, fontSize: 16, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 16 },
-  
+
   milestoneList: { gap: 12 },
   milestoneCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.gray200, borderRadius: 16, padding: 16, marginBottom: 12, ...Shadows.sm },
   // The milestone you can act on gets a clear accent border so it reads as
@@ -466,7 +626,7 @@ const styles = StyleSheet.create({
   milestoneTitleWrap: { flex: 1 },
   milestoneTitle: { fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.medium, color: Colors.text, flex: 1 },
   milestoneAmount: { fontFamily: Fonts.family, fontSize: 16, fontWeight: Typography.bold, color: Colors.accentNavy },
-  
+
   statusBadge: { alignSelf: 'flex-start', fontFamily: Fonts.family, fontSize: 11, fontWeight: Typography.semibold, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, marginTop: 6 },
   statusProposed: { backgroundColor: '#FEF3C7', color: '#B45309' },
   statusSubmitted: { backgroundColor: '#DBEAFE', color: '#1D4ED8' },
@@ -474,15 +634,15 @@ const styles = StyleSheet.create({
   statusReleased: { backgroundColor: '#D1FAE5', color: '#047857' },
   statusActive: { backgroundColor: '#DBEAFE', color: '#1D4ED8' },
   statusLocked: { backgroundColor: Colors.gray100, color: Colors.textMuted },
-  
+
   notesBox: { backgroundColor: '#F3F4F6', padding: 12, borderRadius: 12, marginTop: 16 },
   revisionBox: { backgroundColor: '#FEF2F2' },
   notesLabel: { fontFamily: Fonts.family, fontSize: 12, fontWeight: Typography.semibold, color: Colors.textMuted, marginBottom: 4 },
   notesText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text, lineHeight: 20 },
-  
+
   actionBtnPrimary: { backgroundColor: Colors.accentNavy, paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 16 },
   actionBtnTextPrimary: { color: '#fff', fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold },
-  
+
   proposeForm: { gap: 16 },
   proposalInputRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-end' },
   inputGroupTitle: { flex: 2 },
@@ -493,10 +653,10 @@ const styles = StyleSheet.create({
   currencyPrefix: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.medium, color: Colors.textMuted, marginRight: 4 },
   amountInput: { flex: 1, fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text, padding: 0 },
   removeBtn: { width: 46, height: 46, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FEF2F2', borderRadius: 10 },
-  
+
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, alignSelf: 'flex-start' },
   addBtnText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold, color: Colors.accentNavy },
-  
+
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
   inputModal: { backgroundColor: '#fff', borderRadius: 20, padding: 24, ...Shadows.lg },
   modalTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.bold, color: Colors.text, marginBottom: 8 },

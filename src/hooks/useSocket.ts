@@ -139,6 +139,14 @@ export function useSocket() {
       });
     });
 
+    // ── Chat requests ─────────────────────────────────────────────────────
+    s.on('chat:request:received', () => {
+      queryClient.invalidateQueries({ queryKey: ['chat-requests'] });
+    });
+    s.on('chat:accepted', () => {
+      queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+    });
+
     // ── Peer read our messages ────────────────────────────────────────────
     // Server payload: { chatId, userId, readAt }. Mark everything we sent in
     // that chat as read by them, so the ticks flip without a refetch.

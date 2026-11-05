@@ -276,9 +276,79 @@ export const verifyEscrowPayment = async (body: {
 
 // ─── Disputes ────────────────────────────────────────────────────────────────
 
-export const getMyDisputes = async (): Promise<any[]> => {
-  const res = await axiosInstance.get('/api/disputes/my');
-  return res.data.disputes || [];
+export const getMyDisputes = async (chatId: string): Promise<any[]> => {
+  const res = await axiosInstance.get('/api/disputes/my', { params: { chatId } });
+  return res.data?.data || [];
+};
+
+export const getDispute = async (disputeId: string): Promise<any> => {
+  const res = await axiosInstance.get(`/api/disputes/${disputeId}`);
+  return res.data?.data;
+};
+
+export const respondToDispute = async (
+  disputeId: string,
+  body: { description: string; additionalNotes: string; mediaFiles: unknown[] },
+): Promise<void> => {
+  await axiosInstance.post(`/api/disputes/${disputeId}/respond`, body);
+};
+
+/** Multipart evidence upload. Resolves to { fileUrl, fileName }. */
+export const uploadDisputeFile = async (
+  file: { uri: string; name: string; type: string },
+  jobId?: string | null,
+): Promise<{ fileUrl: string; fileName: string }> => {
+  const formData = new FormData();
+  formData.append('file', { uri: file.uri, name: file.name, type: file.type || 'application/octet-stream' } as any);
+  if (jobId) formData.append('jobId', jobId);
+  const token = useAuthStore.getState().token;
+  const res = await fetch(`${API_BASE_URL}/api/disputes/upload`, {
+    method: 'POST',
+    body: formData as any,
+    headers: {
+      Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.fileUrl) throw new Error(data.error || 'Upload failed');
+  return data;
+};
+
+// ─── Proposals ────────────────────────────────────────────────────────────────
+
+export const getChatProposals = async (params: {
+  jobId?: string;
+  freelancerId?: string;
+}): Promise<{ proposals: any[]; summary?: { total: number; avgBid: number } }> => {
+  const res = await axiosInstance.get('/api/proposals', { params });
+  return { proposals: res.data?.proposals || [], summary: res.data?.summary };
+};
+
+// ─── Chat Requests ────────────────────────────────────────────────────────────
+
+export interface PendingRequest {
+  _id: string;
+  /** The sender's email (the server swaps the id for it). */
+  fromUserId: string;
+  toUserId: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: string;
+}
+
+export const getChatRequests = async (userId: string): Promise<PendingRequest[]> => {
+  const res = await axiosInstance.get('/api/chat-request', { params: { userId } });
+  return res.data?.requests || [];
+};
+
+export const sendChatRequest = async (toUserId: string): Promise<{ requestId?: string; message?: string }> => {
+  const res = await axiosInstance.post('/api/chat-request', { toUserId });
+  return res.data;
+};
+
+export const acceptChatRequest = async (requestId: string): Promise<{ chatId?: string; fromUserId?: string }> => {
+  const res = await axiosInstance.post('/api/chat-request/accept', { requestId });
+  return res.data;
 };
 
 export const createDispute = async (body: {

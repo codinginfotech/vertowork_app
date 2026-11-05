@@ -127,6 +127,8 @@ export default function NotificationsScreen() {
     const meta = item.meta || {};
     switch (item.type) {
       case 'message':
+      case 'missed_call':
+      case 'scheduled_call':
         if (meta.chatId) {
           navigation.navigate('ChatDetail', {
             chatId: meta.chatId,
@@ -193,6 +195,10 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'message':
         return {name: 'message-square', color: '#3b82f6', bg: '#eff6ff'};
+      case 'missed_call':
+        return {name: 'phone-missed', color: '#ef4444', bg: '#fef2f2'};
+      case 'scheduled_call':
+        return {name: 'calendar', color: '#FF6B35', bg: '#fff4ee'};
       case 'job_invite':
         return {name: 'mail', color: '#a855f7', bg: '#f3e8ff'};
       case 'proposal_update':

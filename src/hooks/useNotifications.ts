@@ -22,7 +22,7 @@ export interface NotificationMeta {
 
 export interface Notification {
   _id: string;
-  type: 'message' | 'job_invite' | 'proposal_update' | 'recommended_job' | 'contract' | 'payment' | 'review';
+  type: 'message' | 'job_invite' | 'proposal_update' | 'recommended_job' | 'contract' | 'payment' | 'review' | 'missed_call' | 'scheduled_call';
   title: string;
   body: string;
   meta: NotificationMeta;

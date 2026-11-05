@@ -22,6 +22,7 @@ import { useChatStore } from '../../store/chatStore';
 import { useChatList } from '../../hooks/useChat';
 import { useSocket } from '../../hooks/useSocket';
 import ConversationCard from '../../components/chat/ConversationCard';
+import NewConversationSheet, { useChatRequests } from '../../components/chat/NewConversationSheet';
 import { getPrivacyAwareName } from '../../utils/chatUtils';
 
 export default function MessagesScreen() {
@@ -33,6 +34,8 @@ export default function MessagesScreen() {
 
   const { data: conversations = [], isLoading, refetch, isRefetching } = useChatList();
   const [search, setSearch] = useState('');
+  const [newConversationOpen, setNewConversationOpen] = useState(false);
+  const { data: pendingRequests = [] } = useChatRequests();
 
   const filtered = search.trim()
     ? conversations.filter(conv => {
@@ -93,8 +96,13 @@ export default function MessagesScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Messages</Text>
-        <TouchableOpacity style={styles.composeBtn}>
+        <TouchableOpacity style={styles.composeBtn} onPress={() => setNewConversationOpen(true)}>
           <Icon name="edit" size={18} color={Colors.accentNavy} />
+          {pendingRequests.length > 0 && (
+            <View style={styles.requestBadge}>
+              <Text style={styles.requestBadgeText}>{pendingRequests.length}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -165,11 +173,41 @@ export default function MessagesScreen() {
           contentContainerStyle={sections.length === 0 ? styles.emptyFlex : undefined}
         />
       )}
+      <NewConversationSheet
+        visible={newConversationOpen}
+        onClose={() => setNewConversationOpen(false)}
+        onConversationCreated={(chatId, request, otherUserId) => {
+          setNewConversationOpen(false);
+          navigation.navigate('ChatDetail', {
+            chatId,
+            otherUserId: otherUserId || '',
+            otherUserName: request.fromUserId,
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  requestBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.accent,
+  },
+  requestBadgeText: {
+    fontFamily: Fonts.family,
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.white,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

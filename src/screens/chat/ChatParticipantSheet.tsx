@@ -18,7 +18,11 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { getInitials, getLocalTime } from '../../utils/chatUtils';
 import { useChatStore } from '../../store/chatStore';
+import { useNavigation } from '@react-navigation/native';
+import { useQuery } from '@tanstack/react-query';
 import { useChatFiles } from '../../hooks/useChat';
+import { getChatProposals, getMyDisputes } from '../../api/chatApi';
+import { DisputeSteps } from './DisputeDetailScreen';
 import DisputeModal from '../../components/chat/DisputeModal';
 import { useUpcomingCallCount } from '../../components/chat/ScheduledCalls';
 import { API_BASE_URL } from '../../config/env';
@@ -110,10 +114,39 @@ export default function ChatParticipantSheet({
   onToggleBlock,
 }: Props) {
   const upcomingCallCount = useUpcomingCallCount(visible ? chatId : null);
+  const navigation = useNavigation<any>();
   const { onlineUsers } = useChatStore();
   const [disputeVisible, setDisputeVisible] = useState(false);
   const [section, setSection] = useState<Section>('main');
   const { data: files = [] } = useChatFiles(chatId);
+
+  // The current dispute: the open one, otherwise the latest.
+  const { data: disputes = [] } = useQuery({
+    queryKey: ['my-disputes', chatId],
+    queryFn: () => getMyDisputes(chatId),
+    enabled: visible && !!chatId,
+  });
+  const dispute = disputes.find((d: any) => d.status !== 'resolved') || disputes[0] || null;
+  const disputeOpen = !!dispute && dispute.status !== 'resolved';
+  const openDispute = () => {
+    handleClose();
+    navigation.navigate('DisputeDetail', { disputeId: dispute.id });
+  };
+  // What's still expected from this user on the open dispute.
+  const canRespond =
+    disputeOpen &&
+    (dispute.raisedBy === myRole
+      ? false
+      : myRole === 'freelancer'
+      ? !dispute.hasFreelancerResponse
+      : !dispute.hasClientStatement);
+
+  const { data: proposalData, isLoading: proposalLoading, isError: proposalError } = useQuery({
+    queryKey: ['chat-proposals', pinnedJob?.jobId, participant?._id],
+    queryFn: () => getChatProposals({ jobId: pinnedJob?.jobId, freelancerId: participant?._id }),
+    enabled: section === 'proposal' && !!(pinnedJob?.jobId || participant?._id),
+  });
+  const proposals = proposalData?.proposals || [];
 
   const isOnline = !!onlineUsers[participant?._id ?? ''];
   const initials = getInitials(displayName);
@@ -222,22 +255,60 @@ export default function ChatParticipantSheet({
                 </TouchableOpacity>
 
                 {/* View Profile */}
-                <TouchableOpacity style={styles.menuItem}>
-                  <Icon name="user" size={16} color={Colors.accentNavy} />
-                  <Text style={styles.menuItemText}>View Profile</Text>
-                  <Icon name="chevron-right" size={16} color={Colors.textMuted} />
-                </TouchableOpacity>
+                {myRole === 'client' && !!participant?._id && (
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => {
+                      handleClose();
+                      navigation.navigate('ClientFreelancerProfile', { userId: participant._id });
+                    }}
+                  >
+                    <Icon name="user" size={16} color={Colors.accentNavy} />
+                    <Text style={styles.menuItemText}>View Profile</Text>
+                    <Icon name="chevron-right" size={16} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                )}
 
                 {/* Report / Dispute */}
-                <TouchableOpacity
-                  style={[styles.menuItem, styles.disputeItem]}
-                  onPress={() => { handleClose(); setDisputeVisible(true); }}
-                >
-                  <Icon name="alert-triangle" size={16} color={Colors.error} />
-                  <Text style={[styles.menuItemText, { color: Colors.error }]}>
-                    Raise a dispute
-                  </Text>
-                </TouchableOpacity>
+                {disputeOpen ? (
+                  <View style={styles.disputeBox}>
+                    <TouchableOpacity style={styles.disputeRow} onPress={openDispute}>
+                      <Icon name="alert-triangle" size={16} color={Colors.accentDark} />
+                      <Text style={[styles.menuItemText, { color: Colors.accentDark }]}>View Dispute & Status</Text>
+                      <Icon name="chevron-right" size={16} color={Colors.accentDark} />
+                    </TouchableOpacity>
+                    <DisputeSteps current={dispute.disputeWorkflowStatus} />
+                    {canRespond && (
+                      <TouchableOpacity style={styles.disputeBtn} onPress={openDispute}>
+                        <Text style={styles.disputeBtnText}>Submit Your Response</Text>
+                      </TouchableOpacity>
+                    )}
+                    {dispute.raisedBy === myRole && (
+                      <TouchableOpacity style={styles.disputeBtn} onPress={openDispute}>
+                        <Text style={styles.disputeBtnText}>Submit Additional Evidence</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ) : (
+                  <>
+                    {!!dispute && (
+                      <TouchableOpacity style={styles.menuItem} onPress={openDispute}>
+                        <Icon name="check-circle" size={16} color={Colors.accentNavy} />
+                        <Text style={styles.menuItemText}>Dispute Resolved — View Report</Text>
+                        <Icon name="chevron-right" size={16} color={Colors.textMuted} />
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.menuItem, styles.disputeItem]}
+                      onPress={() => { handleClose(); setDisputeVisible(true); }}
+                    >
+                      <Icon name="alert-triangle" size={16} color={Colors.error} />
+                      <Text style={[styles.menuItemText, { color: Colors.error }]}>
+                        Raise a dispute
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
 
                 {/* Report / block the person (UGC safety), separate from payment disputes above */}
                 {!!onReportUser && (
@@ -298,34 +369,52 @@ export default function ChatParticipantSheet({
             {/* View Proposal Section */}
             {section === 'proposal' && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={styles.sectionTitle}>Proposal Details</Text>
-                {pinnedJob ? (
-                  <View style={styles.proposalCard}>
-                    <View style={styles.proposalRow}>
-                      <Text style={styles.proposalLabel}>Job Title</Text>
-                      <Text style={styles.proposalValue}>{pinnedJob.jobTitle || 'N/A'}</Text>
-                    </View>
-                    <View style={styles.proposalRow}>
-                      <Text style={styles.proposalLabel}>Budget</Text>
+                <Text style={styles.sectionTitle}>Freelancer proposal</Text>
+                {proposalLoading ? (
+                  <View style={styles.emptySection}>
+                    <Text style={styles.emptyText}>Loading proposals…</Text>
+                  </View>
+                ) : proposalError ? (
+                  <View style={styles.emptySection}>
+                    <Text style={styles.emptyText}>Failed to load proposals.</Text>
+                  </View>
+                ) : proposals.length > 0 ? (
+                  proposals.map((proposal: any) => (
+                    <View key={proposal._id} style={styles.proposalCard}>
                       <Text style={styles.proposalValue}>
-                        {pinnedJob.jobBudget ? `₹${pinnedJob.jobBudget}` : 'N/A'}
+                        {proposal.freelancerProfile?.name || 'Unknown Freelancer'}
+                      </Text>
+                      <View style={styles.proposalRow}>
+                        <Text style={styles.proposalLabel}>Bid amount</Text>
+                        <Text style={styles.proposalValue}>{proposal.bidAmount} {proposal.currency}</Text>
+                      </View>
+                      <View style={styles.proposalRow}>
+                        <Text style={styles.proposalLabel}>Deposit required</Text>
+                        <Text style={styles.proposalValue}>{proposal.depositRequired} {proposal.currency}</Text>
+                      </View>
+                      <View style={styles.proposalRow}>
+                        <Text style={styles.proposalLabel}>Duration</Text>
+                        <Text style={styles.proposalValue}>{proposal.estimatedDuration || 'Not specified'}</Text>
+                      </View>
+                      <View style={styles.proposalRow}>
+                        <Text style={styles.proposalLabel}>Status</Text>
+                        <View style={[styles.statusBadge, { backgroundColor: '#DBEAFE' }]}>
+                          <Text style={[styles.statusBadgeText, { color: '#1E40AF' }]}>
+                            {pinnedJob?.assigned ? 'Job assigned' : proposal.status}
+                          </Text>
+                        </View>
+                      </View>
+                      {!!(proposal.coverLetter || proposal.proposalText) && (
+                        <View style={styles.proposalDescWrap}>
+                          <Text style={styles.proposalLabel}>Cover letter</Text>
+                          <Text style={styles.proposalDesc}>{proposal.coverLetter || proposal.proposalText}</Text>
+                        </View>
+                      )}
+                      <Text style={styles.proposalDate}>
+                        Submitted: {new Date(proposal.createdAt).toLocaleString()}
                       </Text>
                     </View>
-                    <View style={styles.proposalRow}>
-                      <Text style={styles.proposalLabel}>Status</Text>
-                      <View style={[styles.statusBadge, { backgroundColor: pinnedJob.jobStatus === 'completed' ? '#D1FAE5' : '#DBEAFE' }]}>
-                        <Text style={[styles.statusBadgeText, { color: pinnedJob.jobStatus === 'completed' ? '#065F46' : '#1E40AF' }]}>
-                          {pinnedJob.jobStatus || 'active'}
-                        </Text>
-                      </View>
-                    </View>
-                    {pinnedJob.description ? (
-                      <View style={styles.proposalDescWrap}>
-                        <Text style={styles.proposalLabel}>Description</Text>
-                        <Text style={styles.proposalDesc}>{pinnedJob.description}</Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  ))
                 ) : (
                   <View style={styles.emptySection}>
                     <Icon name="file-text" size={36} color={Colors.gray300} />
@@ -353,6 +442,36 @@ export default function ChatParticipantSheet({
 }
 
 const styles = StyleSheet.create({
+  disputeBox: {
+    gap: 10,
+    marginVertical: 8,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#FFF4EE',
+  },
+  disputeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  disputeBtn: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: Colors.accent,
+  },
+  disputeBtnText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: Colors.white,
+  },
+  proposalDate: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 10,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

@@ -45,6 +45,7 @@ export type MainStackParamList = {
     jobId?: string;
     conversation?: any;
   };
+  DisputeDetail: { disputeId: string };
   ClientFindTalent: undefined;
   ClientFreelancerProfile: { userId: string };
   PostJob: { draftId?: string } | undefined;
@@ -86,6 +87,7 @@ import PaymentCenterScreen from '../screens/freelancer/PaymentCenterScreen';
 import FreelancerSettingsScreen from '../screens/freelancer/FreelancerSettingsScreen';
 import FreelancerSearchScreen from '../screens/freelancer/FreelancerSearchScreen';
 import NotificationsScreen from '../screens/freelancer/NotificationsScreen';
+import DisputeDetailScreen from '../screens/chat/DisputeDetailScreen';
 import ChatDetailScreen from '../screens/chat/ChatDetailScreen';
 
 // Placeholder admin screen — replaced in future phases
@@ -172,6 +174,7 @@ function MainNavigator() {
         component={ChatDetailScreen}
         options={{ animation: 'slide_from_right' }}
       />
+      <MainStack.Screen name="DisputeDetail" component={DisputeDetailScreen} options={{ animation: 'slide_from_right' }} />
       <MainStack.Screen name="ClientFindTalent" component={ClientFindTalentScreen} />
       <MainStack.Screen name="ClientFreelancerProfile" component={ClientFreelancerProfileScreen} />
       <MainStack.Screen name="PostJob" component={PostJobScreen} />
