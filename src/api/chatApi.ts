@@ -293,26 +293,20 @@ export const respondToDispute = async (
   await axiosInstance.post(`/api/disputes/${disputeId}/respond`, body);
 };
 
-/** Multipart evidence upload. Resolves to { fileUrl, fileName }. */
+/**
+ * Evidence file for a dispute. Goes through the chat upload because
+ * /api/disputes/upload only accepts the website's session cookie, not a Bearer token.
+ */
 export const uploadDisputeFile = async (
   file: { uri: string; name: string; type: string },
-  jobId?: string | null,
-): Promise<{ fileUrl: string; fileName: string }> => {
+  chatId?: string | null,
+): Promise<{ fileUrl: string }> => {
   const formData = new FormData();
   formData.append('file', { uri: file.uri, name: file.name, type: file.type || 'application/octet-stream' } as any);
-  if (jobId) formData.append('jobId', jobId);
-  const token = useAuthStore.getState().token;
-  const res = await fetch(`${API_BASE_URL}/api/disputes/upload`, {
-    method: 'POST',
-    body: formData as any,
-    headers: {
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.fileUrl) throw new Error(data.error || 'Upload failed');
-  return data;
+  if (chatId) formData.append('chatId', chatId);
+  const { url } = await uploadChatFile(formData);
+  if (!url) throw new Error('Upload failed');
+  return { fileUrl: url };
 };
 
 // ─── Proposals ────────────────────────────────────────────────────────────────

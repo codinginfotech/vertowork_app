@@ -142,7 +142,7 @@ export default function DisputeDetailScreen() {
       const results = await Promise.all(
         files.map(async file => {
           try {
-            const uploaded = await uploadDisputeFile(file, dispute.jobId);
+            const uploaded = await uploadDisputeFile(file, dispute.chatId);
             return { fileName: file.name, fileUrl: uploaded.fileUrl };
           } catch {
             return null;
