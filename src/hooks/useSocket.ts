@@ -127,6 +127,18 @@ export function useSocket() {
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
     });
 
+    // ── Scheduled call created, moved or cancelled ────────────────────────
+    s.on('scheduled_call:updated', ({ call }: { call: any }) => {
+      if (!call?._id) return;
+      queryClient.setQueryData(['scheduled-calls', call.chatId], (old: any[] | undefined) => {
+        const list = old ? [...old] : [];
+        const i = list.findIndex(c => c._id === call._id);
+        if (i >= 0) list[i] = call;
+        else list.push(call);
+        return list.sort((a, b) => String(a.startAt).localeCompare(String(b.startAt)));
+      });
+    });
+
     // ── Peer read our messages ────────────────────────────────────────────
     // Server payload: { chatId, userId, readAt }. Mark everything we sent in
     // that chat as read by them, so the ticks flip without a refetch.

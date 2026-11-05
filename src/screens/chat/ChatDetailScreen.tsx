@@ -53,6 +53,14 @@ import MilestoneSheet from '../../components/chat/MilestoneSheet';
 import ReviewForm from '../../components/chat/ReviewForm';
 import ChatParticipantSheet from './ChatParticipantSheet';
 import AttachmentPicker from '../../components/chat/AttachmentPicker';
+import ReportDialog from '../../components/chat/ReportDialog';
+import {
+  MeetingRecapsSheet,
+  ScheduleCallDialog,
+  ScheduledCallCard,
+} from '../../components/chat/ScheduledCalls';
+import { useUserBlock } from '../../hooks/useUserBlock';
+import type { ReportTarget } from '../../api/safetyApi';
 import { getPrivacyAwareName, getInitials } from '../../utils/chatUtils';
 import { filterMessage } from '../../utils/messageFilter';
 import { fundJobEscrow } from '../../utils/escrowPayment';
@@ -100,6 +108,11 @@ export default function ChatDetailScreen() {
   // Editing one of my messages in the composer, and the message whose actions are open.
   const [editingMessage, setEditingMessage] = useState<any | null>(null);
   const [actionMessage, setActionMessage] = useState<any | null>(null);
+  // Phone button menu (call now / schedule), the schedule form and the recaps list.
+  const [callMenuOpen, setCallMenuOpen] = useState(false);
+  const [schedulingCall, setSchedulingCall] = useState(false);
+  const [recapsOpen, setRecapsOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   // Search inside this chat.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -161,6 +174,21 @@ export default function ChatDetailScreen() {
   const isOtherOnline = !!onlineUsers[participant._id ?? ''];
   const isTyping = (typingUsers[chatId] || []).length > 0;
   const markRead = useMarkRead(participant._id);
+
+  // A block in either direction replaces the composer; the server refuses the message anyway.
+  const blockState = useUserBlock(participant._id);
+  const { refresh: refreshBlock } = blockState;
+  const inCall = useCallStore(s => !!s.activeCall);
+
+  // Starts an audio call with this chat's other participant (phone menu, scheduled-call Join).
+  const startCall = useCallback(() => {
+    useCallStore.getState().startCall({
+      chatId,
+      otherUserId: participant._id,
+      otherUserName: displayName,
+      isOutgoing: true,
+    });
+  }, [chatId, participant._id, displayName]);
 
   // Only the client may pin; the job's own client when a job is linked.
   const isClient = pinnedJob?.clientId
@@ -314,11 +342,12 @@ export default function ChatDetailScreen() {
       { receiverId: participant._id, content: text, messageType: 'text' },
       refusal => {
         showBanner(refusal.error);
+        if (refusal.blocked) refreshBlock();
         // Give the words back unless something new has been typed.
         if (!draftRef.current) setDraft(text);
       },
     );
-  }, [chatLocked, chatId, participant._id, sendMessage, setDraft, showBanner, stopTyping]);
+  }, [chatLocked, chatId, participant._id, refreshBlock, sendMessage, setDraft, showBanner, stopTyping]);
 
   // ── Edit / delete my own message (5 minutes, like WhatsApp) ─────────────────
   const startEditing = (msg: any) => {
@@ -404,6 +433,16 @@ export default function ChatDetailScreen() {
     }
     if (own && !chatLocked && canChangeMessage(msg, user?.id, 'delete', now)) {
       actions.push({ key: 'delete', label: 'Delete message', icon: 'trash-2', danger: true, onPress: () => confirmDelete(msg) });
+    }
+    if (!own && msg.messageType !== 'system') {
+      actions.push({
+        key: 'report',
+        label: 'Report message',
+        icon: 'flag',
+        danger: true,
+        onPress: () =>
+          setReportTarget({ type: 'message', chatId, messageId: String(msg._id), senderId: String(msg.senderId) }),
+      });
     }
     return actions;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -495,6 +534,16 @@ export default function ChatDetailScreen() {
 
   // ── Render message ───────────────────────────────────────────────────────────
   const renderMessage = useCallback(({ item, index }: { item: any; index: number }) => {
+    // Scheduled-call card: live details, Join / Reschedule / Cancel.
+    if (item.messageType === 'scheduled_call' && item.scheduledCallId) {
+      return (
+        <ScheduledCallCard
+          chatId={chatId}
+          callId={item.scheduledCallId}
+          onJoin={inCall ? undefined : startCall}
+        />
+      );
+    }
     const isOwn = String(item.senderId) === String(user?.id);
     const date = new Date(item.timestamp);
     const showDate =
@@ -518,7 +567,7 @@ export default function ChatDetailScreen() {
         />
       </>
     );
-  }, [user?.id, messages, participant._id, displayName, term, currentMatch, matchingIndices, openActions]);
+  }, [user?.id, messages, participant._id, displayName, term, currentMatch, matchingIndices, openActions, chatId, inCall, startCall]);
 
   // ── Footer: frozen note + review ─────────────────────────────────────────────
   const ListFooter = useMemo(() => (
@@ -587,18 +636,12 @@ export default function ChatDetailScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Audio call button — camera can be turned on mid-call */}
-          <TouchableOpacity
-            style={styles.headerIconBtn}
-            onPress={() => useCallStore.getState().startCall({
-              chatId,
-              otherUserId: participant._id,
-              otherUserName: displayName,
-              isOutgoing: true,
-            })}
-          >
-            <Icon name="phone" size={20} color={Colors.accentNavy} />
-          </TouchableOpacity>
+          {/* Call now / schedule. Calls start audio; the camera can be turned on mid-call. */}
+          {!blockState.isBlocked && (
+            <TouchableOpacity style={styles.headerIconBtn} onPress={() => setCallMenuOpen(true)}>
+              <Icon name="phone" size={20} color={Colors.accentNavy} />
+            </TouchableOpacity>
+          )}
 
           {/* Three-dot → opens Chat Info bottom sheet */}
           <TouchableOpacity
@@ -774,6 +817,27 @@ export default function ChatDetailScreen() {
               <Text style={styles.frozenTagText}>Under Review</Text>
             </View>
           </View>
+        ) : blockState.isBlocked ? (
+          <View style={styles.blockedBar}>
+            {blockState.blockedByMe ? (
+              <>
+                <Text style={styles.blockedText}>
+                  You blocked {displayName}. You can't message or call each other.
+                </Text>
+                <TouchableOpacity
+                  style={styles.unblockBtn}
+                  onPress={() => blockState.unblock.mutate()}
+                  disabled={blockState.unblock.isPending}
+                >
+                  <Text style={styles.unblockText}>
+                    {blockState.unblock.isPending ? 'Unblocking…' : 'Unblock'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <Text style={styles.blockedText}>You can't reply to this conversation.</Text>
+            )}
+          </View>
         ) : (
           <>
             {!!editingMessage && (
@@ -867,6 +931,44 @@ export default function ChatDetailScreen() {
         onClose={() => setActionMessage(null)}
       />
 
+      {/* Phone button menu */}
+      <MessageActionSheet
+        visible={callMenuOpen}
+        actions={[
+          ...(inCall ? [] : [{ key: 'call', label: 'Call now', icon: 'phone', onPress: startCall }]),
+          { key: 'schedule', label: 'Schedule call', icon: 'calendar', onPress: () => setSchedulingCall(true) },
+        ]}
+        onClose={() => setCallMenuOpen(false)}
+      />
+      <ScheduleCallDialog
+        visible={schedulingCall}
+        chatId={chatId}
+        withName={displayName}
+        onClose={() => setSchedulingCall(false)}
+      />
+      <MeetingRecapsSheet
+        visible={recapsOpen}
+        chatId={chatId}
+        withName={displayName}
+        onJoin={
+          inCall
+            ? undefined
+            : () => {
+                setRecapsOpen(false);
+                startCall();
+              }
+        }
+        onClose={() => setRecapsOpen(false)}
+      />
+
+      <ReportDialog
+        visible={!!reportTarget}
+        target={reportTarget}
+        subjectName={displayName}
+        onClose={() => setReportTarget(null)}
+        onBlocked={refreshBlock}
+      />
+
       {/* Participant Sheet */}
       <ChatParticipantSheet
         visible={participantSheetVisible}
@@ -879,6 +981,20 @@ export default function ChatDetailScreen() {
         onSearchMessages={() => {
           setParticipantSheetVisible(false);
           setSearchOpen(true);
+        }}
+        onOpenRecaps={() => {
+          setParticipantSheetVisible(false);
+          setRecapsOpen(true);
+        }}
+        onReportUser={() => {
+          setParticipantSheetVisible(false);
+          setReportTarget({ type: 'user', userId: String(participant._id) });
+        }}
+        blockedByMe={blockState.blockedByMe}
+        onToggleBlock={() => {
+          setParticipantSheetVisible(false);
+          if (blockState.blockedByMe) blockState.unblock.mutate();
+          else blockState.confirmBlock(displayName);
         }}
       />
 
@@ -1269,6 +1385,35 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.family,
     fontSize: 11,
     color: '#92400E',
+  },
+  blockedBar: {
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 14,
+    backgroundColor: Colors.primaryLight,
+    borderTopWidth: 1,
+    borderTopColor: Colors.gray200,
+  },
+  blockedText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  unblockBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.gray300,
+    backgroundColor: Colors.white,
+  },
+  unblockText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    fontWeight: Typography.semibold,
+    color: Colors.text,
   },
   editBanner: {
     flexDirection: 'row',

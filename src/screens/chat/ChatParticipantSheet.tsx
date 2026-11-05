@@ -20,6 +20,7 @@ import { getInitials, getLocalTime } from '../../utils/chatUtils';
 import { useChatStore } from '../../store/chatStore';
 import { useChatFiles } from '../../hooks/useChat';
 import DisputeModal from '../../components/chat/DisputeModal';
+import { useUpcomingCallCount } from '../../components/chat/ScheduledCalls';
 import { API_BASE_URL } from '../../config/env';
 
 interface Props {
@@ -31,6 +32,10 @@ interface Props {
   pinnedJob: any;
   myRole: string;
   onSearchMessages?: () => void;
+  onOpenRecaps?: () => void;
+  onReportUser?: () => void;
+  blockedByMe?: boolean;
+  onToggleBlock?: () => void;
 }
 
 type Section = 'main' | 'files' | 'proposal';
@@ -45,7 +50,7 @@ function getAvatarColor(name: string): string {
 function FileItem({ file }: { file: any }) {
   const isImage = file.fileType?.startsWith('image') || file.messageType === 'image';
   const isLink = file.messageType === 'link' || (!file.fileUrl && file.content?.startsWith('http'));
-  
+
   const rawUrl = file.fileUrl || file.content || '';
   const url = rawUrl.startsWith('http') || rawUrl.startsWith('file://') || rawUrl.startsWith('content://')
     ? rawUrl
@@ -99,7 +104,12 @@ export default function ChatParticipantSheet({
   pinnedJob,
   myRole,
   onSearchMessages,
+  onOpenRecaps,
+  onReportUser,
+  blockedByMe,
+  onToggleBlock,
 }: Props) {
+  const upcomingCallCount = useUpcomingCallCount(visible ? chatId : null);
   const { onlineUsers } = useChatStore();
   const [disputeVisible, setDisputeVisible] = useState(false);
   const [section, setSection] = useState<Section>('main');
@@ -108,7 +118,6 @@ export default function ChatParticipantSheet({
   const isOnline = !!onlineUsers[participant?._id ?? ''];
   const initials = getInitials(displayName);
   const avatarColor = getAvatarColor(displayName);
-  const isAssigned = pinnedJob?.assigned;
 
   const imageFiles = files.filter((f: any) => f.fileType?.startsWith('image') || f.messageType === 'image');
   const docFiles = files.filter((f: any) => !f.fileType?.startsWith('image') && f.messageType !== 'image');
@@ -186,6 +195,20 @@ export default function ChatParticipantSheet({
                   </TouchableOpacity>
                 ) : null}
 
+                {/* Meeting recaps */}
+                {!!onOpenRecaps && (
+                  <TouchableOpacity style={styles.menuItem} onPress={onOpenRecaps}>
+                    <Icon name="calendar" size={16} color={Colors.accentNavy} />
+                    <Text style={styles.menuItemText}>Meeting recaps</Text>
+                    {upcomingCallCount > 0 && (
+                      <View style={styles.filesBadge}>
+                        <Text style={styles.filesBadgeText}>{upcomingCallCount}</Text>
+                      </View>
+                    )}
+                    <Icon name="chevron-right" size={16} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                )}
+
                 {/* Files & links */}
                 <TouchableOpacity style={styles.menuItem} onPress={() => setSection('files')}>
                   <Icon name="paperclip" size={16} color={Colors.accentNavy} />
@@ -212,9 +235,25 @@ export default function ChatParticipantSheet({
                 >
                   <Icon name="alert-triangle" size={16} color={Colors.error} />
                   <Text style={[styles.menuItemText, { color: Colors.error }]}>
-                    {isAssigned ? 'Raise a Dispute' : 'Report an issue'}
+                    Raise a dispute
                   </Text>
                 </TouchableOpacity>
+
+                {/* Report / block the person (UGC safety), separate from payment disputes above */}
+                {!!onReportUser && (
+                  <TouchableOpacity style={styles.menuItem} onPress={onReportUser}>
+                    <Icon name="flag" size={16} color={Colors.error} />
+                    <Text style={[styles.menuItemText, { color: Colors.error }]}>Report user</Text>
+                  </TouchableOpacity>
+                )}
+                {!!onToggleBlock && (
+                  <TouchableOpacity style={styles.menuItem} onPress={onToggleBlock}>
+                    <Icon name={blockedByMe ? 'shield' : 'slash'} size={16} color={Colors.error} />
+                    <Text style={[styles.menuItemText, { color: Colors.error }]}>
+                      {blockedByMe ? 'Unblock user' : 'Block user'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </ScrollView>
             )}
 
