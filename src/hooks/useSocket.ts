@@ -187,6 +187,11 @@ export function useSocket() {
     // ── WebRTC call signaling ─────────────────────────────────────────────
     s.on('call:incoming', ({ chatId, fromUserId, fromName, offer }) => {
       console.log('[Socket] Incoming call from', fromName);
+      const current = useCallStore.getState().activeCall;
+      if (current) {
+        if (current.otherUserId !== fromUserId) s.emit('call:reject', { toUserId: fromUserId, reason: 'busy' });
+        return;
+      }
       try {
         useCallStore.getState().startCall({
           chatId,

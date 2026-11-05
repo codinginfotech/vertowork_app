@@ -64,5 +64,9 @@
 		<string>Gilroy-Bold.ttf</string>
 		<string>Gilroy-ExtraBold.ttf</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>VertoWork uses the microphone for calls in chat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>VertoWork uses the camera for video during calls and to attach photos in chat.</string>
 </dict>
 </plist>

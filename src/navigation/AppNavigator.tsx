@@ -45,11 +45,6 @@ export type MainStackParamList = {
     jobId?: string;
     conversation?: any;
   };
-  VideoCall: {
-    chatId: string;
-    otherUserId: string;
-    otherUserName: string;
-  };
   ClientFindTalent: undefined;
   ClientFreelancerProfile: { userId: string };
   PostJob: { draftId?: string } | undefined;
@@ -92,7 +87,6 @@ import FreelancerSettingsScreen from '../screens/freelancer/FreelancerSettingsSc
 import FreelancerSearchScreen from '../screens/freelancer/FreelancerSearchScreen';
 import NotificationsScreen from '../screens/freelancer/NotificationsScreen';
 import ChatDetailScreen from '../screens/chat/ChatDetailScreen';
-import VideoCallScreen from '../screens/chat/VideoCallScreen';
 
 // Placeholder admin screen — replaced in future phases
 const PlaceholderScreen = ({route}: any) => (
@@ -177,11 +171,6 @@ function MainNavigator() {
         name="ChatDetail"
         component={ChatDetailScreen}
         options={{ animation: 'slide_from_right' }}
-      />
-      <MainStack.Screen
-        name="VideoCall"
-        component={VideoCallScreen}
-        options={{ animation: 'slide_from_bottom' }}
       />
       <MainStack.Screen name="ClientFindTalent" component={ClientFindTalentScreen} />
       <MainStack.Screen name="ClientFreelancerProfile" component={ClientFreelancerProfileScreen} />

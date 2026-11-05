@@ -36,11 +36,13 @@ import {
   RTCIceCandidate,
 } from 'react-native-webrtc';
 import Video from 'react-native-video';
+import InCallManager from 'react-native-incall-manager';
 import Icon from 'react-native-vector-icons/Feather';
 import { useCallStore } from '../../store/callStore';
 import { useChatStore } from '../../store/chatStore';
 import { useAuthStore } from '../../store/authStore';
 import { Fonts, Colors } from '../../theme';
+import { markScheduledCallConnected } from '../../api/scheduledCallsApi';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -60,8 +62,16 @@ const RTC_CONFIG = {
       username: 'openrelayproject',
       credential: 'openrelayproject',
     },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
 };
+
+/** An unanswered call stops ringing after this long (same as the website). */
+const RING_TIMEOUT_MS = 45_000;
 
 // Audio URLs (MP3 streamed over internet — gracefully silent if offline)
 const RINGTONE_URL =
@@ -113,6 +123,8 @@ export default function GlobalCallOverlay() {
   // Calls are audio-first: the camera starts OFF and is opt-in mid-call.
   const [camOff, setCamOff] = useState(true);
   const [remoteCamOn, setRemoteCamOn] = useState(false);
+  const [peerSharing, setPeerSharing] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
   // Bumped whenever a remote video track arrives, to force RTCView to remount
   // (mutating an existing stream does not refresh the native view).
   const [remoteTrackVersion, setRemoteTrackVersion] = useState(0);
@@ -143,6 +155,10 @@ export default function GlobalCallOverlay() {
     return () => sub.remove();
   }, []);
 
+  // Read inside long-lived socket listeners.
+  const callStateRef = useRef(callState);
+  callStateRef.current = callState;
+
   const isRinging = callState === 'calling' || callState === 'incoming';
   const { scale, opacity } = useRingPulse(isRinging);
 
@@ -156,9 +172,11 @@ export default function GlobalCallOverlay() {
     setLocalStream(null);
     setRemoteStream(null);
     setMicMuted(false);
-    setCamOff(false);
+    // Audio-first: the camera is off until the user turns it on.
+    setCamOff(true);
+    setPeerSharing(false);
+    setSpeakerOn(false);
     setCallDuration(0);
-    iceCandidatesBuffer.current = [];
   }, [activeCall?.chatId, activeCall?.isOutgoing]);
 
   // ── Vibration on incoming call ───────────────────────────────────────────
@@ -176,6 +194,14 @@ export default function GlobalCallOverlay() {
     if (callState === 'connected') {
       Vibration.cancel();
       callTimerRef.current = setInterval(() => setCallDuration(d => d + 1), 1000);
+      // Audio routing (earpiece / speaker) and proximity for the call.
+      try {
+        InCallManager.start({ media: 'audio' });
+      } catch (e) {
+        console.warn('[Call] InCallManager.start failed:', e);
+      }
+      // A scheduled call counts as held once a call in its chat connects.
+      if (activeCall?.chatId) markScheduledCallConnected(activeCall.chatId).catch(() => {});
     }
     return () => { if (callTimerRef.current) clearInterval(callTimerRef.current); };
   }, [callState]);
@@ -198,6 +224,10 @@ export default function GlobalCallOverlay() {
       pcRef.current = null;
     }
     videoTransceiverRef.current = null;
+    iceCandidatesBuffer.current = [];
+    try {
+      InCallManager.stop();
+    } catch (_) { /* never started */ }
     camStreamRef.current?.getTracks?.().forEach((t: any) => {
       try { t.stop(); } catch (_) {}
     });
@@ -206,6 +236,8 @@ export default function GlobalCallOverlay() {
     // Next call starts audio-only again.
     setCamOff(true);
     setRemoteCamOn(false);
+    setPeerSharing(false);
+    setSpeakerOn(false);
     setRemoteTrackVersion(0);
     setCamError(null);
     setCamBusy(false);
@@ -274,7 +306,7 @@ export default function GlobalCallOverlay() {
   const createPC = (stream: any) => {
     const pc = new RTCPeerConnection(RTC_CONFIG) as any;
     pcRef.current = pc;
-    
+
     // Add local tracks to the peer connection
     const tracks = stream.getTracks ? stream.getTracks() : [];
     if (tracks.length > 0 && typeof pc.addTrack === 'function') {
@@ -321,17 +353,13 @@ export default function GlobalCallOverlay() {
     };
 
     // ontrack fires on newer versions — use e.streams[0] if available.
-    // A video track landing here means the peer switched their camera on.
+    // The reserved video slot fires this at setup, before anyone has a camera
+    // on, so a track arriving here doesn't mean video. Only the peer's
+    // call:camera signal shows their video (same as the website).
     pc.ontrack = (e: any) => {
       if (e?.streams?.[0]) handleRemoteStream(e.streams[0]);
       if (e?.track?.kind === 'video') {
-        console.log('[RTC] Remote video track received');
-        // Trust the actual media over the signalling flag.
-        setRemoteCamOn(true);
         setRemoteTrackVersion(v => v + 1);
-        e.track.onended = () => setRemoteCamOn(false);
-        e.track.onmute = () => setRemoteCamOn(false);
-        e.track.onunmute = () => setRemoteCamOn(true);
       }
     };
 
@@ -353,6 +381,19 @@ export default function GlobalCallOverlay() {
     return pc;
   };
 
+  // A stale or malformed candidate must not fail the whole call.
+  const flushIceCandidates = async (pc: any) => {
+    const buffered = iceCandidatesBuffer.current;
+    iceCandidatesBuffer.current = [];
+    for (const c of buffered) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } catch (e) {
+        console.warn('[Call] addIceCandidate failed:', e);
+      }
+    }
+  };
+
   // ── Initiate outgoing call ────────────────────────────────────────────────
   const initCall = async () => {
     if (!activeCall || !socket) return;
@@ -366,6 +407,7 @@ export default function GlobalCallOverlay() {
         fromUserId: user!.id,
         fromName: user!.name,
         chatId: activeCall.chatId,
+        callType: 'audio',
         offer,
       });
     } catch (err: any) {
@@ -385,11 +427,7 @@ export default function GlobalCallOverlay() {
       const stream = await getLocalStream();
       const pc = createPC(stream);
       await pc.setRemoteDescription(new RTCSessionDescription(activeCall.offer));
-      // Flush buffered ICE candidates
-      for (const c of iceCandidatesBuffer.current) {
-        await pc.addIceCandidate(new RTCIceCandidate(c));
-      }
-      iceCandidatesBuffer.current = [];
+      await flushIceCandidates(pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       socket.emit('call:answer', { toUserId: activeCall.otherUserId, answer });
@@ -397,6 +435,16 @@ export default function GlobalCallOverlay() {
     } catch (err) {
       Alert.alert('Call Failed', 'Could not accept call. Please try again.');
       closeOverlay();
+    }
+  };
+
+  const toggleSpeaker = () => {
+    const next = !speakerOn;
+    try {
+      InCallManager.setForceSpeakerphoneOn(next);
+      setSpeakerOn(next);
+    } catch (e) {
+      console.warn('[Call] Speaker toggle failed:', e);
     }
   };
 
@@ -410,6 +458,46 @@ export default function GlobalCallOverlay() {
     closeOverlay();
   }, [socket, activeCall, closeOverlay]);
 
+  // ── ICE candidates ────────────────────────────────────────────────────────
+  // Always listening: candidates can arrive right behind the offer, before the
+  // peer connection exists (or before this user accepts). They wait in the buffer.
+  useEffect(() => {
+    if (!socket) return;
+    const onIce = async ({ candidate }: any) => {
+      if (!candidate || !candidate.candidate) return; // skip empty candidate
+      try {
+        if (pcRef.current?.remoteDescription) {
+          await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } else {
+          iceCandidatesBuffer.current.push(candidate);
+        }
+      } catch (e) {
+        console.warn('[Call] addIceCandidate failed:', e);
+      }
+    };
+    socket.on('call:ice', onIce);
+    return () => {
+      socket.off('call:ice', onIce);
+    };
+  }, [socket]);
+
+  // ── Ring timeout ──────────────────────────────────────────────────────────
+  // The server stops the callee's ringing and leaves them a missed-call notification.
+  useEffect(() => {
+    if (callState !== 'calling' || !activeCall?.isOutgoing) return;
+    const timer = setTimeout(() => {
+      socket?.emit('call:missed', {
+        toUserId: activeCall.otherUserId,
+        chatId: activeCall.chatId,
+        fromName: user?.name,
+      });
+      Alert.alert('No Answer', `${activeCall.otherUserName} didn't answer. They'll see a missed call.`);
+      closeOverlay();
+    }, RING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callState, activeCall?.isOutgoing, activeCall?.chatId]);
+
   // ── Socket listener setup ─────────────────────────────────────────────────
   useEffect(() => {
     if (!activeCall || !socket) return;
@@ -420,13 +508,8 @@ export default function GlobalCallOverlay() {
       try {
         if (pcRef.current) {
           await pcRef.current.setRemoteDescription(new RTCSessionDescription(answer));
-          
-          // Flush buffered ICE candidates
-          for (const c of iceCandidatesBuffer.current) {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(c));
-          }
-          iceCandidatesBuffer.current = [];
-          
+
+          await flushIceCandidates(pcRef.current);
           setCallState('connected');
         }
       } catch (e) {
@@ -434,23 +517,25 @@ export default function GlobalCallOverlay() {
       }
     };
 
-    const onIce = async ({ candidate }: any) => {
-      try {
-        if (!candidate || !candidate.candidate) return; // skip empty candidate
-        if (pcRef.current?.remoteDescription) {
-          await pcRef.current.addIceCandidate(new RTCIceCandidate(candidate));
-        } else {
-          iceCandidatesBuffer.current.push(candidate);
-        }
-      } catch (e) {
-        console.warn('[Call] addIceCandidate failed:', e);
+    const onRejected = ({ reason }: { reason?: string } = {}) => {
+      const name = activeCall.otherUserName;
+      if (reason === 'offline') {
+        Alert.alert('Offline', `${name} is offline right now. They'll see a missed call.`);
+      } else if (reason === 'unavailable') {
+        Alert.alert('Unavailable', `${name} is unavailable.`);
+      } else {
+        Alert.alert('Call Declined', `${name} declined the call.`);
       }
-    };
-
-    const onRejected = () => {
-      Alert.alert('Call Declined', `${activeCall.otherUserName} declined the call.`);
       closeOverlay();
     };
+
+    // Answered on another device or by a teammate: stop ringing here.
+    const onTaken = ({ fromUserId }: { fromUserId?: string } = {}) => {
+      if (callStateRef.current !== 'incoming') return;
+      if (!fromUserId || fromUserId === activeCall.otherUserId) closeOverlay();
+    };
+
+    const onPeerScreen = ({ isSharing }: { isSharing?: boolean }) => setPeerSharing(!!isSharing);
 
     const onEnded = () => closeOverlay();
 
@@ -458,15 +543,17 @@ export default function GlobalCallOverlay() {
     const onPeerCamera = ({ cameraOn }: any) => setRemoteCamOn(!!cameraOn);
 
     socket.on('call:answered', onAnswered);
-    socket.on('call:ice', onIce);
     socket.on('call:rejected', onRejected);
+    socket.on('call:taken', onTaken);
+    socket.on('call:screen_share', onPeerScreen);
     socket.on('call:ended', onEnded);
     socket.on('call:camera', onPeerCamera);
 
     return () => {
       socket.off('call:answered', onAnswered);
-      socket.off('call:ice', onIce);
       socket.off('call:rejected', onRejected);
+      socket.off('call:taken', onTaken);
+      socket.off('call:screen_share', onPeerScreen);
       socket.off('call:ended', onEnded);
       socket.off('call:camera', onPeerCamera);
     };
@@ -605,6 +692,10 @@ export default function GlobalCallOverlay() {
   // Don't render anything if no active call
   if (!activeCall) return null;
 
+  // A shared screen plays on the same video surface as the camera.
+  const showRemoteVideo = remoteCamOn || peerSharing;
+  const isVideoCall = !camOff || showRemoteVideo;
+
   return (
     <Modal
       visible={!!activeCall}
@@ -638,7 +729,7 @@ export default function GlobalCallOverlay() {
             /* Landscape mode: Side-by-Side Zoom-style */
             <View style={styles.landscapeVideoContainer}>
               <View style={styles.landscapeVideoPane}>
-                {remoteStream && remoteCamOn ? (
+                {remoteStream && showRemoteVideo ? (
                   <RTCView
                     key={`remote-${remoteStream.id}-${remoteTrackVersion}`}
                     streamURL={remoteStream.toURL()}
@@ -684,7 +775,7 @@ export default function GlobalCallOverlay() {
             <>
               {/* Audio-first: only show the peer's video once they turn their
                   camera on, otherwise their avatar (their stream is audio-only). */}
-              {remoteStream && remoteCamOn ? (
+              {remoteStream && showRemoteVideo ? (
                 <RTCView
                   key={`remote-bg-${remoteStream.id}-${remoteTrackVersion}`}
                   streamURL={remoteStream.toURL()}
@@ -737,6 +828,27 @@ export default function GlobalCallOverlay() {
             {callState === 'incoming' && 'Incoming Audio Call'}
             {callState === 'connected' && formatDuration(callDuration)}
           </Text>
+          {callState === 'connected' && (
+            <View style={styles.tagRow}>
+              <View style={styles.tag}>
+                <Text style={styles.tagText}>{isVideoCall ? 'Video' : 'Audio'}</Text>
+              </View>
+              {!showRemoteVideo && (
+                <Text style={styles.cameraOffText}>Camera off · audio call</Text>
+              )}
+            </View>
+          )}
+          {callState === 'connected' && peerSharing && (
+            <View style={styles.sharingTag}>
+              <Icon name="monitor" size={13} color="#fff" />
+              <Text style={styles.sharingTagText}>{activeCall.otherUserName} is sharing screen</Text>
+            </View>
+          )}
+          {callState === 'incoming' && (
+            <Text style={styles.audioHint}>
+              Answering starts audio only — you can turn your camera on later.
+            </Text>
+          )}
           {!!camError && <Text style={styles.camError}>{camError}</Text>}
         </View>
 
@@ -774,6 +886,15 @@ export default function GlobalCallOverlay() {
                 </View>
                 <View style={styles.ctrlCol}>
                   <TouchableOpacity
+                    style={[styles.ctrlBtn, speakerOn && styles.ctrlBtnOn]}
+                    onPress={toggleSpeaker}
+                  >
+                    <Icon name={speakerOn ? 'volume-2' : 'volume-1'} size={22} color={speakerOn ? Colors.text : '#fff'} />
+                  </TouchableOpacity>
+                  <Text style={styles.ctrlLabel}>Speaker</Text>
+                </View>
+                <View style={styles.ctrlCol}>
+                  <TouchableOpacity
                     style={[styles.ctrlBtn, camOff && styles.ctrlBtnActive]}
                     onPress={toggleCam}
                     disabled={camBusy}
@@ -806,6 +927,54 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0D1B2A',
+  },
+  tagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  tag: {
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  tagText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.8)',
+  },
+  cameraOffText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+  },
+  sharingTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    backgroundColor: 'rgba(27,54,93,0.85)',
+  },
+  sharingTagText: {
+    fontFamily: Fonts.family,
+    fontSize: 12,
+    color: '#fff',
+  },
+  audioHint: {
+    fontFamily: Fonts.family,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.6)',
+    textAlign: 'center',
+    marginTop: 8,
+    paddingHorizontal: 32,
+  },
+  ctrlBtnOn: {
+    backgroundColor: '#fff',
   },
   hiddenAudio: {
     width: 0,
