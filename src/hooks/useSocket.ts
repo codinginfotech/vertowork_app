@@ -10,6 +10,7 @@ import { SOCKET_URL } from '../config/env';
 import { useAuthStore } from '../store/authStore';
 import { useChatStore } from '../store/chatStore';
 import { useCallStore } from '../store/callStore';
+import { upsertMessage } from '../utils/chatMessages';
 
 /**
  * ONE socket per app session, shared by every caller of useSocket().
@@ -77,6 +78,9 @@ export function useSocket() {
       setConnected(true);
       // Register user presence
       s.emit('user:join', user.id);
+      // Rooms don't survive a reconnect: typing and read receipts need this one.
+      const openChatId = useChatStore.getState().activeChatId;
+      if (openChatId) s.emit('join:chat', { chatId: openChatId, userId: user.id });
     });
 
     s.on('disconnect', (reason) => {
@@ -93,22 +97,33 @@ export function useSocket() {
       console.log('[Socket] message:received in', chatId);
 
       // Update message cache optimistically
+      // upsertMessage de-dupes: the same message can arrive twice (chat room +
+      // personal room) and may already be on screen as an optimistic send. The
+      // server sends my own messages back once stored: that means sent.
+      const own = String(message?.senderId) === String(user.id);
       queryClient.setQueryData(['chat-messages', chatId], (old: any) => {
         if (!old) return old;
-        const exists = old.messages?.some((m: any) => m._id === message._id);
-        if (exists) return old;
         return {
           ...old,
-          messages: [...(old.messages || []), message],
+          messages: upsertMessage(old.messages, own ? { ...message, deliveryStatus: 'sent' } : message),
         };
       });
 
       // Increment unread if not currently viewing this chat
-      if (currentChatIdRef.current !== chatId) {
+      if (!own && useChatStore.getState().activeChatId !== chatId) {
         incrementUnread(chatId);
       }
 
       // Refresh conversation list to update last message preview
+      queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+    });
+
+    // ── Edited, deleted or pinned (either side, any device) ───────────────
+    s.on('message:updated', ({ chatId, message }: { chatId: string; message: any }) => {
+      if (!chatId || !message?._id) return;
+      queryClient.setQueryData(['chat-messages', chatId], (old: any) =>
+        old ? { ...old, messages: upsertMessage(old.messages, message) } : old,
+      );
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
     });
 
@@ -163,6 +178,10 @@ export function useSocket() {
       queryClient.invalidateQueries({ queryKey: ['notificationsCount'] });
       queryClient.invalidateQueries({ queryKey: ['unread-count'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      // Milestone and payment events arrive as notifications (as on the website).
+      queryClient.invalidateQueries({ queryKey: ['milestones'] });
+      queryClient.invalidateQueries({ queryKey: ['escrow-status'] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-job'] });
     });
 
     // ── WebRTC call signaling ─────────────────────────────────────────────
@@ -207,13 +226,6 @@ export function useSocket() {
   const leaveChat = useCallback((_chatId: string) => {
     // Socket.io leaves room on next join; no explicit leave needed
   }, []);
-
-  const sendSocketMessage = useCallback((chatId: string, message: any) => {
-    const s = socketRef.current || socket;
-    if (s) {
-      s.emit('message:send', { chatId, message });
-    }
-  }, [socket]);
 
   const startTyping = useCallback((chatId: string) => {
     const s = socketRef.current || socket;
@@ -284,7 +296,6 @@ export function useSocket() {
     socket: socketRef.current || socket,
     joinChat,
     leaveChat,
-    sendSocketMessage,
     startTyping,
     stopTyping,
     checkOnline,

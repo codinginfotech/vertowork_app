@@ -1,23 +1,63 @@
 /**
  * MessageBubble — renders individual chat messages
- * Handles: text, file, image, system, system_intro message types
+ * Handles: text, file, image, system, system_intro, edited, deleted and pinned messages.
+ * Long press opens the message actions (phones have no hover).
  */
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Alert, Modal, SafeAreaView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Alert, Modal, Dimensions } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius } from '../../theme';
 import { formatTime } from '../../utils/chatUtils';
-import { API_BASE_URL } from '../../config/env';
+import {
+  DELETED_MESSAGE_TEXT,
+  getMessageText,
+  isEmojiOnly,
+  isImageMessage,
+  resolveFileUrl,
+} from '../../utils/chatMessages';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface Props {
   message: any;
   isOwn: boolean;
-  showTime?: boolean;
+  /** The other participant: a message they have read shows as seen. */
+  otherUserId?: string;
+  otherUserName?: string;
+  /** Text to highlight (search inside the chat). */
+  searchTerm?: string;
+  /** This bubble is the search match currently selected. */
+  isCurrentMatch?: boolean;
+  onLongPress?: (message: any) => void;
 }
 
-export default function MessageBubble({ message, isOwn, showTime = true }: Props) {
+function HighlightedText({ text, term, style }: { text: string; term?: string; style: any }) {
+  if (!term?.trim()) return <Text style={style}>{text}</Text>;
+  const parts = text.split(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+  return (
+    <Text style={style}>
+      {parts.map((part, i) =>
+        part.toLowerCase() === term.toLowerCase() ? (
+          <Text key={i} style={styles.highlight}>{part}</Text>
+        ) : (
+          part
+        ),
+      )}
+    </Text>
+  );
+}
+
+export default function MessageBubble({
+  message,
+  isOwn,
+  otherUserId,
+  otherUserName,
+  searchTerm,
+  isCurrentMatch,
+  onLongPress,
+}: Props) {
+  const [previewVisible, setPreviewVisible] = useState(false);
+
   const isSystem =
     message.messageType === 'system' ||
     message.messageType === 'system_intro' ||
@@ -27,130 +67,129 @@ export default function MessageBubble({ message, isOwn, showTime = true }: Props
     return (
       <View style={styles.systemContainer}>
         <View style={styles.systemBubble}>
-          <Icon name="info" size={13} color="#6B7A99" style={{ marginRight: 6 }} />
-          <Text style={styles.systemText}>{message.content}</Text>
+          <Icon name="info" size={13} color="#6B7A99" style={styles.systemIcon} />
+          <Text style={styles.systemText}>{getMessageText(message)}</Text>
         </View>
       </View>
     );
   }
 
-  const isFile = message.messageType === 'file';
-  const isImage = message.messageType === 'image';
-  const [previewVisible, setPreviewVisible] = useState(false);
+  const isDeleted = !!message.deletedAt;
+  const isImage = !isDeleted && isImageMessage(message);
+  const isFile = !isDeleted && !isImage && !!message.fileUrl && message.messageType === 'file';
+  const text = getMessageText(message);
+  const showText = !isDeleted && !isImage && !isFile && !!text;
+  const emojiOnly = showText && (message.messageType || 'text') === 'text' && isEmojiOnly(text);
+  const fileUrl = resolveFileUrl(message.fileUrl);
+  const handleLongPress = onLongPress ? () => onLongPress(message) : undefined;
 
-  const handleOpenUrl = async () => {
-    const url = message.fileUrl;
-    if (!url) return;
+  const openFile = async () => {
+    if (!fileUrl) return;
+    if (fileUrl.startsWith('file://') || fileUrl.startsWith('content://')) {
+      Alert.alert('Local Preview', `File: ${message.fileName || 'document'}`);
+      return;
+    }
     try {
-      if (url.startsWith('file://') || url.startsWith('content://')) {
-        // Safe check for local paths to avoid crashes
-        Alert.alert('Local Preview', `File: ${message.fileName || (isImage ? 'image.jpg' : 'document')}`);
-        return;
-      }
-      
-      // If it is a relative server path, resolve it with base API URL
-      const finalUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
-      
-      const supported = await Linking.canOpenURL(finalUrl);
-      if (supported) {
-        await Linking.openURL(finalUrl);
-      } else {
-        Alert.alert('Error', 'Cannot open file URL');
-      }
-    } catch (err) {
+      await Linking.openURL(fileUrl);
+    } catch {
       Alert.alert('Error', 'Failed to open file');
     }
   };
 
-  const handleImagePress = () => {
-    setPreviewVisible(true);
-  };
+  const seen = message.readBy?.some((r: any) => String(r) === String(otherUserId));
+  const plainBackground = isImage || emojiOnly;
+
+  const meta = (
+    <View style={[styles.meta, isOwn ? styles.metaRight : styles.metaLeft]}>
+      {message.pinned && (
+        <Icon name="bookmark" size={10} color={Colors.accent} style={styles.pinIcon} />
+      )}
+      {!!message.editedAt && !isDeleted && <Text style={styles.edited}>Edited</Text>}
+      <Text style={styles.time}>{formatTime(message.timestamp)}</Text>
+      {isOwn && !isDeleted && (
+        message.deliveryStatus === 'sending' ? (
+          <Text style={styles.sending}>sending…</Text>
+        ) : message.deliveryStatus === 'failed' ? (
+          <Text style={styles.failed}>failed</Text>
+        ) : (
+          <Text style={seen ? styles.tickSeen : styles.tick}>{seen ? '✓✓' : '✓'}</Text>
+        )
+      )}
+    </View>
+  );
 
   return (
     <View style={[styles.wrapper, isOwn ? styles.wrapperRight : styles.wrapperLeft]}>
-      <View style={[
-        styles.bubble,
-        isOwn ? styles.bubbleOwn : styles.bubbleOther,
-        isImage && {
-          backgroundColor: 'transparent',
-          paddingHorizontal: 0,
-          paddingVertical: 0,
-          borderWidth: 1,
-          borderColor: Colors.accentNavy,
-          borderRadius: BorderRadius.md,
-          overflow: 'hidden',
-        },
-      ]}>
-        {/* Image Message */}
-        {isImage && message.fileUrl ? (
-          <TouchableOpacity onPress={handleImagePress}>
-            <Image
-              source={{ uri: message.fileUrl.startsWith('http') || message.fileUrl.startsWith('file://') || message.fileUrl.startsWith('content://') ? message.fileUrl : `${API_BASE_URL}${message.fileUrl}` }}
-              style={styles.imagePreview}
-              resizeMode="cover"
-            />
-          </TouchableOpacity>
-        ) : null}
+      {!!message.senderName && (
+        <Text style={[styles.senderName, isOwn ? styles.textRight : null]}>
+          {isOwn || !otherUserName ? message.senderName : `${message.senderName} · ${otherUserName}`}
+        </Text>
+      )}
 
-        {/* File Message */}
-        {isFile && message.fileUrl ? (
-          <TouchableOpacity
-            style={styles.fileContainer}
-            onPress={handleOpenUrl}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={isImage ? () => setPreviewVisible(true) : isFile ? openFile : undefined}
+        onLongPress={handleLongPress}
+        delayLongPress={300}
+        disabled={!handleLongPress && !isImage && !isFile}
+      >
+        {isDeleted ? (
+          <View style={styles.deletedBubble}>
+            <Icon name="slash" size={13} color={Colors.textMuted} />
+            <Text style={styles.deletedText}>
+              {isOwn ? 'You deleted this message' : DELETED_MESSAGE_TEXT}
+            </Text>
+          </View>
+        ) : emojiOnly ? (
+          <Text style={styles.emojiOnly}>{text}</Text>
+        ) : isImage ? (
+          <Image source={{ uri: fileUrl }} style={styles.imagePreview} resizeMode="cover" />
+        ) : (
+          <View
+            style={[
+              styles.bubble,
+              isOwn ? styles.bubbleOwn : styles.bubbleOther,
+              isCurrentMatch && styles.bubbleMatch,
+            ]}
           >
-            <Icon name="paperclip" size={16} color={isOwn ? Colors.white : Colors.accent} />
-            <Text style={[styles.fileName, isOwn && styles.fileNameOwn]} numberOfLines={1}>
-              {message.fileName || 'File'}
-            </Text>
-            <Icon name="download" size={14} color={isOwn ? Colors.white : Colors.textMuted} />
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Text Message */}
-        {message.content ? (
-          <Text style={[styles.text, isOwn ? styles.textOwn : styles.textOther]}>
-            {message.content}
-          </Text>
-        ) : null}
-
-        {/* Timestamp + Read status */}
-        {showTime && (
-          <View style={[styles.meta, isOwn ? styles.metaRight : styles.metaLeft]}>
-            <Text style={[
-              styles.time,
-              isOwn ? styles.timeOwn : styles.timeOther,
-              isImage && { color: Colors.textMuted },
-            ]}>
-              {formatTime(message.timestamp)}
-            </Text>
-            {isOwn && (
-              <Icon
-                name="check-circle"
-                size={11}
-                color={
-                  message.readBy && message.readBy.length > 1
-                    ? Colors.success
-                    : isImage
-                    ? Colors.gray400
-                    : 'rgba(255,255,255,0.6)'
-                }
-                style={{ marginLeft: 3 }}
+            {isFile && (
+              <View style={styles.fileContainer}>
+                <Icon name="paperclip" size={16} color={isOwn ? Colors.white : Colors.accent} />
+                <Text style={[styles.fileName, isOwn && styles.fileNameOwn]} numberOfLines={1}>
+                  {message.fileName || 'File'}
+                </Text>
+                <Icon name="download" size={14} color={isOwn ? Colors.white : Colors.textMuted} />
+              </View>
+            )}
+            {showText && (
+              <HighlightedText
+                text={text}
+                term={searchTerm}
+                style={[styles.text, isOwn ? styles.textOwn : styles.textOther]}
               />
             )}
           </View>
         )}
-      </View>
+      </TouchableOpacity>
 
-      {/* Image Preview Modal */}
-      {isImage && message.fileUrl && (
-        <Modal visible={previewVisible} transparent animationType="fade" onRequestClose={() => setPreviewVisible(false)}>
+      {meta}
+
+      {/* Plain-background messages (image / emoji) keep the same spacing as bubbles. */}
+      {plainBackground && <View style={styles.plainSpacer} />}
+
+      {isImage && (
+        <Modal
+          visible={previewVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPreviewVisible(false)}
+        >
           <View style={styles.modalContainer}>
-            <Image
-              source={{ uri: message.fileUrl.startsWith('http') || message.fileUrl.startsWith('file://') || message.fileUrl.startsWith('content://') ? message.fileUrl : `${API_BASE_URL}${message.fileUrl}` }}
-              style={styles.modalImage}
-              resizeMode="contain"
-            />
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPreviewVisible(false)}>
+            <Image source={{ uri: fileUrl }} style={styles.modalImage} resizeMode="contain" />
+            <TouchableOpacity style={[styles.modalBtn, styles.modalDownloadBtn]} onPress={openFile}>
+              <Icon name="download" size={22} color={Colors.white} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalBtn} onPress={() => setPreviewVisible(false)}>
               <Icon name="x" size={24} color={Colors.white} />
             </TouchableOpacity>
           </View>
@@ -174,6 +213,16 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     alignItems: 'flex-start',
   },
+  senderName: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginBottom: 2,
+    paddingHorizontal: 2,
+  },
+  textRight: {
+    textAlign: 'right',
+  },
   bubble: {
     borderRadius: BorderRadius.lg,
     paddingHorizontal: 14,
@@ -190,6 +239,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.gray200,
   },
+  bubbleMatch: {
+    borderWidth: 2,
+    borderColor: Colors.accent,
+  },
+  highlight: {
+    backgroundColor: '#FFD8C7',
+    color: '#000000',
+  },
+  deletedBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Colors.gray300,
+    backgroundColor: Colors.primaryLight,
+  },
+  deletedText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontStyle: 'italic',
+    color: Colors.gray500,
+  },
+  emojiOnly: {
+    fontFamily: Fonts.family,
+    fontSize: 36,
+    lineHeight: 44,
+  },
   text: {
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
@@ -201,10 +281,13 @@ const styles = StyleSheet.create({
   textOther: {
     color: Colors.text,
   },
+  // Below the bubble, so it stays readable on any bubble colour.
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    gap: 4,
+    marginTop: 3,
+    paddingHorizontal: 2,
   },
   metaRight: {
     justifyContent: 'flex-end',
@@ -212,21 +295,50 @@ const styles = StyleSheet.create({
   metaLeft: {
     justifyContent: 'flex-start',
   },
+  pinIcon: {
+    marginRight: 1,
+  },
+  edited: {
+    fontFamily: Fonts.family,
+    fontSize: 10,
+    fontStyle: 'italic',
+    color: Colors.textMuted,
+  },
   time: {
     fontFamily: Fonts.family,
     fontSize: 10,
-  },
-  timeOwn: {
-    color: 'rgba(255,255,255,0.65)',
-  },
-  timeOther: {
     color: Colors.textMuted,
+  },
+  sending: {
+    fontFamily: Fonts.family,
+    fontSize: 10,
+    fontStyle: 'italic',
+    color: Colors.textMuted,
+  },
+  failed: {
+    fontFamily: Fonts.family,
+    fontSize: 10,
+    fontWeight: '600',
+    color: Colors.error,
+  },
+  tick: {
+    fontSize: 10,
+    color: Colors.textMuted,
+  },
+  tickSeen: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.accentNavy,
+  },
+  plainSpacer: {
+    height: 2,
   },
   imagePreview: {
     width: 200,
     height: 150,
     borderRadius: BorderRadius.md,
-    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: Colors.gray200,
   },
   fileContainer: {
     flexDirection: 'row',
@@ -238,7 +350,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.text,
-    flex: 1,
+    flexShrink: 1,
     textDecorationLine: 'underline',
   },
   fileNameOwn: {
@@ -252,7 +364,7 @@ const styles = StyleSheet.create({
   },
   systemBubble: {
     backgroundColor: '#EEF2FF',
-    borderRadius: BorderRadius.full,
+    borderRadius: BorderRadius.lg,
     paddingHorizontal: 14,
     paddingVertical: 8,
     flexDirection: 'row',
@@ -261,11 +373,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#C7D2FE',
   },
+  systemIcon: {
+    marginRight: 6,
+  },
   systemText: {
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: '#3730A3',
-    flex: 1,
+    flexShrink: 1,
     lineHeight: 16,
   },
   // Modal Preview Styles
@@ -275,7 +390,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  modalCloseBtn: {
+  modalBtn: {
     position: 'absolute',
     top: 50,
     right: 25,
@@ -286,6 +401,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 10,
+  },
+  modalDownloadBtn: {
+    right: 80,
   },
   modalImage: {
     width: SCREEN_WIDTH,

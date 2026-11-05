@@ -39,10 +39,24 @@ export interface ChatConversation {
 
 export interface ChatMessage {
   _id: string;
+  /** Client-generated id used to de-duplicate optimistic sends and retries. */
+  clientMsgId?: string;
+  /** "sending" while the POST is in flight, "failed" if it never landed. */
+  deliveryStatus?: 'sending' | 'sent' | 'failed';
   senderId: string;
   receiverId?: string;
   content: string;
-  messageType: 'text' | 'file' | 'image' | 'job_share' | 'system' | 'system_intro';
+  messageType: 'text' | 'file' | 'image' | 'job_share' | 'system' | 'system_intro' | 'scheduled_call';
+  scheduledCallId?: string;
+  pinned?: boolean;
+  pinnedAt?: string;
+  pinnedBy?: string;
+  /** Set when the sender edited it (within 5 minutes of sending). */
+  editedAt?: string;
+  /** Set when the sender deleted it for everyone; content and file are gone. */
+  deletedAt?: string;
+  /** Agency messages: the team member who wrote it. */
+  senderName?: string;
   timestamp: string;
   readBy?: string[];
   fileUrl?: string;
@@ -88,11 +102,14 @@ export interface Milestone {
   } | null;
 }
 
-export interface EscrowBalance {
+export interface EscrowStatus {
   deposited: number;
   released: number;
-  held: number;
-  currency: string;
+  remaining: number;
+  status: string;
+  funded?: boolean;
+  needsDeposit?: boolean;
+  depositAmount?: number;
 }
 
 // ─── Conversation List ────────────────────────────────────────────────────────
@@ -117,8 +134,33 @@ export const getChatMessages = async (chatId: string): Promise<{
   };
 };
 
-export const sendMessage = async (chatId: string, message: Partial<ChatMessage>): Promise<{ messageId: string }> => {
+export const sendMessage = async (
+  chatId: string,
+  message: Partial<ChatMessage>,
+): Promise<{ success?: boolean; messageId?: string; message?: ChatMessage }> => {
   const res = await axiosInstance.post('/api/chat/messages', { chatId, message });
+  return res.data;
+};
+
+/** Edit my own text message (server rule: 5 minutes, not in a frozen chat). */
+export const editChatMessage = async (chatId: string, messageId: string, content: string): Promise<ChatMessage> => {
+  const res = await axiosInstance.patch(`/api/chat/messages/${messageId}`, { chatId, content });
+  return res.data.message;
+};
+
+/** Delete my own message for everyone (server rule: 5 minutes, not in a frozen chat). */
+export const deleteChatMessage = async (chatId: string, messageId: string): Promise<ChatMessage> => {
+  const res = await axiosInstance.delete(`/api/chat/messages/${messageId}`, { params: { chatId } });
+  return res.data.message;
+};
+
+export const pinChatMessage = async (chatId: string, messageId: string, pinned: boolean): Promise<void> => {
+  await axiosInstance.post('/api/chat/pin-message', { chatId, messageId, pinned });
+};
+
+/** Posts the job's system intro once per chat; the server ignores repeats. */
+export const sendAutoMessage = async (chatId: string, jobId: string): Promise<{ sent?: boolean; message?: ChatMessage }> => {
+  const res = await axiosInstance.post('/api/chat/auto-message', { chatId, jobId });
   return res.data;
 };
 
@@ -146,8 +188,17 @@ export const getAssignedJob = async (chatId: string): Promise<{
   return res.data;
 };
 
+/** Records the assignment on the chat only. The job itself is assigned by assignJobToFreelancer. */
 export const assignJob = async (chatId: string, jobId: string, freelancerId: string): Promise<void> => {
   await axiosInstance.post('/api/chat/assign-job', { chatId, jobId, freelancerId });
+};
+
+/**
+ * Assigns the job itself. A 402 { code: "ESCROW_NOT_FUNDED", paymentStatus }
+ * means the escrow must be funded first.
+ */
+export const assignJobToFreelancer = async (jobId: string, freelancerId: string): Promise<void> => {
+  await axiosInstance.post('/api/client/jobs/current', { jobId, freelancerId });
 };
 
 // ─── Milestones ───────────────────────────────────────────────────────────────
@@ -202,20 +253,25 @@ export const requestRevision = async (
 
 // ─── Escrow Balance ───────────────────────────────────────────────────────────
 
-export const getEscrowBalance = async (
-  jobId: string,
-  currency = 'INR',
-): Promise<EscrowBalance> => {
-  // Website route: GET /api/jobs/[id]/escrow-status
-  //   -> { success, escrow: { deposited, released, remaining, status } }
+export const getEscrowStatus = async (jobId: string): Promise<EscrowStatus | null> => {
   const res = await axiosInstance.get(`/api/jobs/${jobId}/escrow-status`);
-  const e = res.data?.escrow ?? {};
-  return {
-    deposited: e.deposited ?? 0,
-    released: e.released ?? 0,
-    held: e.remaining ?? 0,
-    currency,
-  };
+  return res.data?.success ? res.data.escrow : null;
+};
+
+/** Razorpay order for funding an existing job's escrow. */
+export const createEscrowOrder = async (jobId: string): Promise<any> => {
+  const res = await axiosInstance.post('/api/jobs/payment/escrow/create', { jobId });
+  return res.data;
+};
+
+export const verifyEscrowPayment = async (body: {
+  jobId: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}): Promise<any> => {
+  const res = await axiosInstance.post('/api/jobs/payment/escrow/verify', body);
+  return res.data;
 };
 
 // ─── Disputes ────────────────────────────────────────────────────────────────

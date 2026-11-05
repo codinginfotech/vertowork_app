@@ -1,6 +1,7 @@
 /**
  * ChatDetailScreen — the full chat interface
- * Header + pinned job + messages + milestones + review section
+ * Header + pinned job + pinned messages + messages + composer.
+ * Behaviour mirrors the website's ChatWindow; long press replaces its hover buttons.
  */
 import React, {
   useState,
@@ -20,7 +21,9 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Image,
   Keyboard,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -31,24 +34,51 @@ import { useChatStore } from '../../store/chatStore';
 import { useCallStore } from '../../store/callStore';
 import { useSocket } from '../../hooks/useSocket';
 import {
+  useChatList,
   useChatMessages,
   useAssignedJob,
   useAssignJob,
-  useMilestones,
+  useAutoIntroMessage,
+  useMessageActions,
   useSendMessage,
   useMarkRead,
   useUploadChatFile,
 } from '../../hooks/useChat';
 import MessageBubble from '../../components/chat/MessageBubble';
+import MessageActionSheet, { type MessageAction } from '../../components/chat/MessageActionSheet';
 import TypingIndicator from '../../components/chat/TypingIndicator';
 import PinnedJobBar from '../../components/chat/PinnedJobBar';
+import EscrowBalanceBar from '../../components/chat/EscrowBalanceBar';
 import MilestoneSheet from '../../components/chat/MilestoneSheet';
 import ReviewForm from '../../components/chat/ReviewForm';
 import ChatParticipantSheet from './ChatParticipantSheet';
 import AttachmentPicker from '../../components/chat/AttachmentPicker';
 import { getPrivacyAwareName, getInitials } from '../../utils/chatUtils';
+import { filterMessage } from '../../utils/messageFilter';
+import { fundJobEscrow } from '../../utils/escrowPayment';
+import {
+  canChangeMessage,
+  DELETED_MESSAGE_TEXT,
+  getMessageText,
+  resolveFileUrl,
+} from '../../utils/chatMessages';
 
-const TYPING_TIMEOUT = 1500;
+const TYPING_TIMEOUT = 2000;
+const BANNER_MS = 5000;
+
+const EMOJIS = [
+  '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚',
+  '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😣',
+  '😖', '😫', '😩', '🥺', '😢', '😭', '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓', '🤗',
+  '🤔', '🤭', '🤫', '🤥', '😶', '😐', '😑', '😬', '🙄', '😯', '😦', '😧', '😮', '😲', '🥱', '😴', '🤤', '😪', '😵', '🤐',
+  '🥴', '🤢', '🤮', '🤧', '😷', '🤒', '🤕', '🤑', '🤠', '😈', '👿', '👹', '👺', '🤡', '💩', '👻', '💀', '☠️', '👽', '👾',
+  '🤖', '🎃', '👋', '🤚', '🖐️', '✋', '🖖', '👌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️',
+  '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🧠', '🦷', '👀', '❤️',
+  '💖', '🔥', '✨', '🎉', '🌟', '💯', '👍', '🙏', '👏', '🙌', '🎈', '🎁', '🎂', '☕', '🍕', '🍔', '🍺', '🍷', '✈️', '🚗',
+];
+
+const dayLabel = (d: Date) =>
+  d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 export default function ChatDetailScreen() {
   const route = useRoute<any>();
@@ -65,39 +95,61 @@ export default function ChatDetailScreen() {
   const [attachmentPickerVisible, setAttachmentPickerVisible] = useState(false);
   const [emojiPickerVisible, setEmojiPickerVisible] = useState(false);
   const [assignLoading, setAssignLoading] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [restrictionError, setRestrictionError] = useState<string | null>(null);
+  // Editing one of my messages in the composer, and the message whose actions are open.
+  const [editingMessage, setEditingMessage] = useState<any | null>(null);
+  const [actionMessage, setActionMessage] = useState<any | null>(null);
+  // Search inside this chat.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [currentMatch, setCurrentMatch] = useState(-1);
+  // What the server last said about the job's payment, so the button matches
+  // the job's real state without reloading the chat.
+  const [paymentOverride, setPaymentOverride] = useState<string | null>(null);
+
   const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isTypingRef = useRef(false);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const didInitialScrollRef = useRef(false);
+  // The composer's text as of the last keystroke. Read and cleared synchronously
+  // on send, so a fast double tap can't send the same text twice.
+  const draftRef = useRef('');
+  const setDraft = useCallback((value: string) => {
+    draftRef.current = value;
+    setInputText(value);
+  }, []);
 
   // ── Data hooks ──────────────────────────────────────────────────────────────
-  const { data: messagesData, isLoading: messagesLoading, refetch: refetchMessages } = useChatMessages(chatId);
+  const { data: chatList } = useChatList();
+  const { data: messagesData, isLoading: messagesLoading } = useChatMessages(chatId);
   const { data: assignedJobData, refetch: refetchJob } = useAssignedJob(chatId);
   const sendMessage = useSendMessage();
-  const markRead = useMarkRead();
+  const { edit: editMessage, remove: deleteMessage, togglePin } = useMessageActions(chatId);
   const uploadChatFileMutation = useUploadChatFile();
   const assignJobMutation = useAssignJob();
 
-  const messages = messagesData?.messages || [];
+  const messages: any[] = useMemo(() => messagesData?.messages || [], [messagesData?.messages]);
   const isFrozen = messagesData?.isFrozen || false;
   const pinnedJob = assignedJobData?.pinnedJob || null;
   const isAssigned = assignedJobData?.assigned || false;
+  const pinnedMessages = useMemo(() => messages.filter(m => m.pinned && !m.deletedAt), [messages]);
 
-  // ── Milestones ──────────────────────────────────────────────────────────────
+  // Opened from a notification: the chat's details come from the list.
+  const chat = conversation || chatList?.find((c: any) => c._id === chatId);
+  const chatLocked = isFrozen || chat?.status === 'disputed';
+
   const jobIdForMilestones = pinnedJob?.jobId || jobId;
-  const { data: milestones = [], refetch: refetchMilestones } = useMilestones(jobIdForMilestones);
-
-  // ── Payment status ────────────────────────────────────────────────────────
-  // GET /api/chat/assign-job already returns pinnedJob.paymentStatus, so there
-  // is no separate call to make. The website treats "paid", "deposit" and
-  // "escrow_funded" as funded — escrow_funded is the normal path, and checking
-  // only for "paid" blocked assignment on properly funded jobs.
-  const FUNDED_STATUSES = ['paid', 'deposit', 'escrow_funded'];
-  const isJobFunded = (status?: string) => !!status && FUNDED_STATUSES.includes(status);
+  useAutoIntroMessage(chatId, pinnedJob?.jobId);
 
   // ── Participant details ──────────────────────────────────────────────────────
-  const participant = conversation?.participantDetails?.[0] || {
-    _id: otherUserId,
+  const participant = chat?.participantDetails?.[0] || {
+    _id:
+      otherUserId ||
+      chat?.participants?.find((p: any) => String(p) !== String(user?.id)),
     name: otherUserName,
     role: user?.role === 'client' ? 'freelancer' : 'client',
   };
@@ -108,6 +160,18 @@ export default function ChatDetailScreen() {
   );
   const isOtherOnline = !!onlineUsers[participant._id ?? ''];
   const isTyping = (typingUsers[chatId] || []).length > 0;
+  const markRead = useMarkRead(participant._id);
+
+  // Only the client may pin; the job's own client when a job is linked.
+  const isClient = pinnedJob?.clientId
+    ? String(user?.id) === String(pinnedJob.clientId)
+    : user?.role === 'client';
+
+  const showBanner = useCallback((text: string) => {
+    setRestrictionError(text);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = setTimeout(() => setRestrictionError(null), BANNER_MS);
+  }, []);
 
   // ── Socket setup ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -120,7 +184,13 @@ export default function ChatDetailScreen() {
     return () => {
       setActiveChatId(null);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
+
+  useEffect(() => () => {
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+  }, []);
 
   // WhatsApp behaviour: a message that lands while you are already looking at
   // the chat counts as seen immediately — re-mark read whenever the newest
@@ -131,141 +201,337 @@ export default function ChatDetailScreen() {
     if (!chatId || messages.length === 0) return;
     const last = messages[messages.length - 1];
     if (!last?._id) return;
-    const fromOther = last.senderId && last.senderId !== user?.id;
+    const fromOther = last.senderId && String(last.senderId) !== String(user?.id);
     if (fromOther && lastMarkedIdRef.current !== last._id) {
       lastMarkedIdRef.current = last._id;
       markRead.mutate(chatId);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, chatId, user?.id]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
-    if (messages.length > 0) {
+    if (messages.length > 0 && !searchOpen) {
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
 
+  // The payment state from the server wins, except a funded escrow, which a
+  // reload read before the payment landed must not undo.
+  useEffect(() => {
+    setPaymentOverride(o =>
+      o === 'escrow_funded' && pinnedJob?.paymentStatus === 'pending_assignment' ? o : null,
+    );
+  }, [pinnedJob?.paymentStatus]);
+  const paymentStatus = paymentOverride ?? pinnedJob?.paymentStatus;
+  const depositRequired = paymentStatus === 'pending_assignment';
+
+  // ── Scrolling to a message (pinned bar, search) ──────────────────────────────
+  const scrollToIndex = useCallback((index: number) => {
+    if (index < 0) return;
+    flatListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
+  }, []);
+
+  const scrollToMessage = useCallback(
+    (target: any) => {
+      scrollToIndex(messages.findIndex(m => String(m._id) === String(target._id)));
+    },
+    [messages, scrollToIndex],
+  );
+
+  // ── Search inside the chat ───────────────────────────────────────────────────
+  const term = searchOpen ? searchTerm.trim() : '';
+  const matchingIndices = useMemo(() => {
+    if (!term) return [] as number[];
+    const lower = term.toLowerCase();
+    return messages.reduce<number[]>((acc, m, i) => {
+      if (!m.deletedAt && getMessageText(m).toLowerCase().includes(lower)) acc.push(i);
+      return acc;
+    }, []);
+  }, [messages, term]);
+
+  useEffect(() => {
+    if (!term || matchingIndices.length === 0) {
+      setCurrentMatch(-1);
+      return;
+    }
+    setCurrentMatch(0);
+    scrollToIndex(matchingIndices[0]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term, matchingIndices.length]);
+
+  const stepMatch = (delta: number) => {
+    if (!matchingIndices.length) return;
+    const next = (currentMatch + delta + matchingIndices.length) % matchingIndices.length;
+    setCurrentMatch(next);
+    scrollToIndex(matchingIndices[next]);
+  };
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchTerm('');
+  };
+
   // ── Input & Typing ──────────────────────────────────────────────────────────
-  const handleInputChange = useCallback((text: string) => {
-    setInputText(text);
-    socket.startTyping(chatId);
+  const stopTyping = useCallback(() => {
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    typingTimerRef.current = setTimeout(() => {
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
       socket.stopTyping(chatId);
-    }, TYPING_TIMEOUT);
+    }
   }, [chatId, socket]);
 
+  const handleInputChange = useCallback((text: string) => {
+    setDraft(text);
+    if (editingMessage) return;
+    if (!isTypingRef.current) {
+      isTypingRef.current = true;
+      socket.startTyping(chatId);
+    }
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(stopTyping, TYPING_TIMEOUT);
+  }, [chatId, socket, editingMessage, setDraft, stopTyping]);
+
   const handleSend = useCallback(() => {
-    const text = inputText.trim();
-    if (!text || isFrozen || sendMessage.isPending) return;
+    const text = draftRef.current.trim();
+    if (!text || chatLocked) return;
 
-    const message = {
-      senderId: user!.id,
-      receiverId: participant._id,
-      content: text,
-      messageType: 'text' as const,
-      readBy: [user!.id],
-    };
+    const filterResult = filterMessage(text);
+    if (filterResult.blocked) {
+      showBanner(filterResult.reason);
+      return;
+    }
 
-    // Clear input immediately for UX
-    setInputText('');
-    socket.stopTyping(chatId);
+    // Clear straight away: the next message can be typed at once.
+    setDraft('');
+    stopTyping();
 
-    sendMessage.mutate(
-      { chatId, message },
-      {
-        onSuccess: () => {
-          // Broadcast to other user via socket
-          socket.sendSocketMessage(chatId, { ...message, timestamp: new Date().toISOString() });
-        },
-        onError: (e: any) => {
-          if (e?.data?.restricted) {
-            Alert.alert('Message Blocked', e.message);
-          } else if (e?.data?.frozen) {
-            Alert.alert('Chat Frozen', 'This conversation is frozen due to an active dispute.');
-          } else {
-            Alert.alert('Error', e.message || 'Failed to send message');
-          }
-        },
+    sendMessage(
+      chatId,
+      { receiverId: participant._id, content: text, messageType: 'text' },
+      refusal => {
+        showBanner(refusal.error);
+        // Give the words back unless something new has been typed.
+        if (!draftRef.current) setDraft(text);
       },
     );
-  }, [inputText, isFrozen, chatId, user, participant, sendMessage, socket]);
+  }, [chatLocked, chatId, participant._id, sendMessage, setDraft, showBanner, stopTyping]);
+
+  // ── Edit / delete my own message (5 minutes, like WhatsApp) ─────────────────
+  const startEditing = (msg: any) => {
+    setEditingMessage(msg);
+    setDraft(getMessageText(msg));
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const cancelEditing = () => {
+    setEditingMessage(null);
+    setDraft('');
+  };
+
+  const saveEdit = async () => {
+    const msg = editingMessage;
+    const text = draftRef.current.trim();
+    if (!msg?._id || !text) return;
+    if (text === getMessageText(msg).trim()) {
+      cancelEditing();
+      return;
+    }
+    const filterResult = filterMessage(text);
+    if (filterResult.blocked) {
+      showBanner(filterResult.reason);
+      return;
+    }
+    cancelEditing();
+    try {
+      await editMessage(msg, text);
+    } catch (err: any) {
+      showBanner(err?.message || "Couldn't edit the message.");
+    }
+  };
+
+  const confirmDelete = (msg: any) => {
+    const preview =
+      msg.messageType === 'text' || !msg.messageType ? getMessageText(msg) : msg.fileName || 'File';
+    Alert.alert(
+      'Delete message?',
+      `It will be deleted for everyone in this chat. They'll see "${DELETED_MESSAGE_TEXT}".\n\n${preview}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete for everyone',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteMessage(msg);
+              if (editingMessage?._id === msg._id) cancelEditing();
+            } catch (err: any) {
+              showBanner(err?.message || "Couldn't delete the message.");
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handlePin = async (msg: any) => {
+    try {
+      await togglePin(msg);
+    } catch (err: any) {
+      showBanner(err?.message || "Couldn't update the pinned message.");
+    }
+  };
+
+  const messageActions: MessageAction[] = useMemo(() => {
+    const msg = actionMessage;
+    if (!msg?._id || msg.deletedAt) return [];
+    const own = String(msg.senderId) === String(user?.id);
+    const now = Date.now();
+    const actions: MessageAction[] = [];
+    if (isClient) {
+      actions.push({
+        key: 'pin',
+        label: msg.pinned ? 'Unpin message' : 'Pin message',
+        icon: 'bookmark',
+        onPress: () => handlePin(msg),
+      });
+    }
+    if (own && !chatLocked && canChangeMessage(msg, user?.id, 'edit', now)) {
+      actions.push({ key: 'edit', label: 'Edit message', icon: 'edit-2', onPress: () => startEditing(msg) });
+    }
+    if (own && !chatLocked && canChangeMessage(msg, user?.id, 'delete', now)) {
+      actions.push({ key: 'delete', label: 'Delete message', icon: 'trash-2', danger: true, onPress: () => confirmDelete(msg) });
+    }
+    return actions;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionMessage, chatLocked, isClient, user?.id]);
+
+  const openActions = useCallback((msg: any) => setActionMessage(msg), []);
+
+  // ── Attachments ─────────────────────────────────────────────────────────────
+  const handleAttachment = async (file: { uri: string; name: string; type: string }) => {
+    setAttachmentPickerVisible(false);
+    setUploadingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+      } as any);
+      formData.append('chatId', chatId);
+      formData.append('userId', user?.id || '');
+
+      const uploadRes = await uploadChatFileMutation.mutateAsync(formData);
+      const serverFileUrl = uploadRes.url || (uploadRes as any).fileUrl;
+      if (!serverFileUrl) {
+        showBanner('File upload failed. Please try again.');
+        return;
+      }
+
+      // Same shape as the website: the file name is also the chat list's preview.
+      sendMessage(
+        chatId,
+        {
+          receiverId: participant._id,
+          content: file.name,
+          fileUrl: serverFileUrl,
+          fileName: file.name,
+          fileType: file.type,
+          messageType: 'file',
+        },
+        refusal => showBanner(refusal.error),
+      );
+    } catch (err: any) {
+      showBanner(err?.response?.data?.error || 'Network error while uploading file.');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
 
   // ── Assign Job with payment gate ─────────────────────────────────────────────
-  const handleAssignPress = useCallback(async () => {
-    if (!pinnedJob || isAssigned) return;
-    const jobIdToCheck = pinnedJob.jobId;
-    if (!jobIdToCheck) return;
-
+  const runAssign = async () => {
+    const jobIdToAssign = pinnedJob?.jobId;
+    if (!jobIdToAssign) return;
     setAssignLoading(true);
     try {
-      // Re-fetch the pinned job so the payment status is current.
-      const result = await refetchJob();
-      const status =
-        result?.data?.pinnedJob?.paymentStatus ?? pinnedJob?.paymentStatus;
-
-      if (isJobFunded(status)) {
-        // Payment confirmed — assign the job directly
-        assignJobMutation.mutate(
-          { chatId, jobId: jobIdToCheck, freelancerId: participant._id },
-          {
-            onSuccess: () => {
-              Alert.alert('🎉 Job Assigned!', `You've successfully assigned "${pinnedJob.jobTitle}" to ${displayName}.`);
-              refetchJob();
-            },
-            onError: (err: any) => {
-              Alert.alert('Assignment Failed', err?.message || 'Could not assign job. Please try again.');
-            },
-          },
-        );
-      } else {
-        // Payment pending — redirect to payment screen
-        Alert.alert(
-          'Payment Required',
-          'You need to complete the payment before assigning this job to a freelancer.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Pay Now',
-              onPress: () =>
-                navigation.navigate('ClientPayment', {
-                  jobId: jobIdToCheck,
-                  jobTitle: pinnedJob.jobTitle,
-                  jobBudget: pinnedJob.jobBudget,
-                  jobCurrency: pinnedJob.jobCurrency || 'INR',
-                  paymentOption: pinnedJob.paymentOption || 'pay_now',
-                  fromChat: true,
-                  chatId,
-                }),
-            },
-          ],
-        );
+      // Pay Later job: escrow first, then the assignment.
+      if (depositRequired) {
+        await fundJobEscrow(jobIdToAssign);
+        setPaymentOverride('escrow_funded');
       }
+      await assignJobMutation.mutateAsync({
+        chatId,
+        jobId: jobIdToAssign,
+        freelancerId: participant._id,
+      });
+      Alert.alert('🎉 Job Assigned!', `You've successfully assigned "${pinnedJob.jobTitle}" to ${displayName}.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to check payment status. Please try again.');
+      // The job's escrow isn't funded: switch the button to "Deposit & Assign".
+      if (err?.status === 402 && err?.data?.code === 'ESCROW_NOT_FUNDED') {
+        setPaymentOverride(err.data.paymentStatus || 'pending_assignment');
+      }
+      Alert.alert('Assignment Failed', err?.message || 'Could not assign job. Please try again.');
     } finally {
       setAssignLoading(false);
+      refetchJob();
     }
-  }, [pinnedJob, isAssigned, chatId, participant._id, displayName, assignJobMutation, navigation, refetchJob]);
+  };
 
-  // ── Refresh all data ─────────────────────────────────────────────────────────
-  const handleRefreshAll = useCallback(() => {
-    refetchMessages();
-    refetchJob();
-    refetchMilestones();
-  }, [refetchMessages, refetchJob, refetchMilestones]);
+  const handleAssignPress = () => {
+    if (!pinnedJob || isAssigned) return;
+    Alert.alert(
+      'Assign Job',
+      `Are you sure you want to assign "${pinnedJob.jobTitle}" to ${displayName}?\n\nThis will move the job to "In Progress" and the freelancer will be notified. This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: depositRequired ? 'Deposit & Assign' : 'Yes, Assign Job', onPress: runAssign },
+      ],
+    );
+  };
 
   // ── Render message ───────────────────────────────────────────────────────────
-  const renderMessage = useCallback(({ item }: { item: any }) => {
-    const isOwn = item.senderId === user?.id;
-    return <MessageBubble message={item} isOwn={isOwn} />;
-  }, [user?.id]);
+  const renderMessage = useCallback(({ item, index }: { item: any; index: number }) => {
+    const isOwn = String(item.senderId) === String(user?.id);
+    const date = new Date(item.timestamp);
+    const showDate =
+      index === 0 ||
+      new Date(messages[index - 1]?.timestamp).toDateString() !== date.toDateString();
+    return (
+      <>
+        {showDate && (
+          <View style={styles.dateRow}>
+            <Text style={styles.dateText}>{dayLabel(date)}</Text>
+          </View>
+        )}
+        <MessageBubble
+          message={item}
+          isOwn={isOwn}
+          otherUserId={participant._id}
+          otherUserName={displayName}
+          searchTerm={term}
+          isCurrentMatch={currentMatch >= 0 && matchingIndices[currentMatch] === index}
+          onLongPress={openActions}
+        />
+      </>
+    );
+  }, [user?.id, messages, participant._id, displayName, term, currentMatch, matchingIndices, openActions]);
 
-  // ── Footer: milestones + review ──────────────────────────────────────────────
+  // ── Footer: frozen note + review ─────────────────────────────────────────────
   const ListFooter = useMemo(() => (
     <View>
+      {chatLocked && (
+        <View style={styles.systemNote}>
+          <Text style={styles.systemNoteLabel}>System Message</Text>
+          <Text style={styles.systemNoteText}>
+            This chat is temporarily locked due to an active dispute. Our moderation team is currently reviewing the case to ensure a fair resolution. Communication will resume once resolved.
+          </Text>
+        </View>
+      )}
+
       {/* Review after completion */}
       {pinnedJob?.jobStatus === 'completed' && (
         <ReviewForm
@@ -276,9 +542,11 @@ export default function ChatDetailScreen() {
         />
       )}
 
-      <View style={{ height: 12 }} />
+      <View style={styles.footerSpacer} />
     </View>
-  ), [milestones, jobIdForMilestones, chatId, pinnedJob, participant._id, displayName, handleRefreshAll]);
+  ), [chatLocked, pinnedJob, participant._id, displayName]);
+
+  const profileImage = resolveFileUrl(participant.profileImage);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -288,23 +556,28 @@ export default function ChatDetailScreen() {
           <Icon name="arrow-left" size={20} color={Colors.text} />
         </TouchableOpacity>
 
-        {/* Avatar + name — non-tappable, just display */}
         <View style={styles.headerCenter}>
-          <View style={[styles.headerAvatar, { backgroundColor: Colors.accentNavy }]}>
-            <Text style={styles.headerAvatarText}>{getInitials(displayName)}</Text>
-          </View>
-          <View>
-            <Text style={styles.headerName}>{displayName}</Text>
+          {profileImage ? (
+            <Image source={{ uri: profileImage }} style={styles.headerAvatar} />
+          ) : (
+            <View style={[styles.headerAvatar, { backgroundColor: Colors.accentNavy }]}>
+              <Text style={styles.headerAvatarText}>{getInitials(displayName)}</Text>
+            </View>
+          )}
+          <View style={styles.headerNameWrap}>
+            <Text style={styles.headerName} numberOfLines={1}>{displayName}</Text>
             <View style={styles.headerOnlineRow}>
               <View style={[styles.headerOnlineDot, { backgroundColor: isOtherOnline ? Colors.success : Colors.gray300 }]} />
-              <Text style={styles.headerOnlineLabel}>{isOtherOnline ? 'Online' : 'Offline'}</Text>
+              <Text style={styles.headerOnlineLabel}>
+                {isTyping ? 'typing...' : isOtherOnline ? 'Online' : 'Offline'}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* Action buttons: Video call + Milestones + Three-dot */}
+        {/* Action buttons: Milestones + Call + Three-dot */}
         <View style={styles.headerActions}>
-          {jobIdForMilestones && (
+          {isAssigned && jobIdForMilestones && (
             <TouchableOpacity
               style={styles.milestonesBtn}
               onPress={() => setMilestoneSheetVisible(true)}
@@ -341,6 +614,7 @@ export default function ChatDetailScreen() {
       <PinnedJobBar
         pinnedJob={pinnedJob}
         assigned={isAssigned}
+        assignLabel={depositRequired ? 'Deposit & Assign' : 'Assign Job'}
         onAssignPress={handleAssignPress}
       />
 
@@ -348,17 +622,83 @@ export default function ChatDetailScreen() {
       {assignLoading && (
         <View style={styles.assignOverlay}>
           <ActivityIndicator size="small" color={Colors.accent} />
-          <Text style={styles.assignOverlayText}>Checking payment status…</Text>
+          <Text style={styles.assignOverlayText}>Assigning…</Text>
         </View>
       )}
 
-      {/* Frozen banner */}
-      {isFrozen && (
-        <View style={styles.frozenBanner}>
-          <Icon name="lock" size={14} color='#92400E' />
-          <Text style={styles.frozenText}>
-            This conversation is frozen due to an active dispute.
-          </Text>
+      {/* Deposit required (Pay Later job) */}
+      {isClient && !isAssigned && depositRequired && (
+        <View style={styles.depositBanner}>
+          <Icon name="alert-triangle" size={16} color={Colors.accent} />
+          <View style={styles.flex}>
+            <Text style={styles.depositTitle}>Deposit Required to Assign</Text>
+            <Text style={styles.depositText}>
+              You posted this job with Pay Later. Fund deposit by matching the budget to release this assignment.
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* Escrow balance (client, once assigned) */}
+      {isClient && isAssigned && !!jobIdForMilestones && (
+        <EscrowBalanceBar jobId={jobIdForMilestones} currency={pinnedJob?.jobCurrency || 'INR'} />
+      )}
+
+      {/* Pinned messages */}
+      {pinnedMessages.length > 0 && (
+        <View style={styles.pinnedBar}>
+          <Icon name="bookmark" size={14} color={Colors.accentDark} />
+          <View style={styles.flex}>
+            <Text style={styles.pinnedTitle}>
+              Pinned {pinnedMessages.length > 1 ? `(${pinnedMessages.length})` : ''}
+            </Text>
+            <ScrollView style={styles.pinnedList} nestedScrollEnabled>
+              {pinnedMessages.map(pm => (
+                <View key={String(pm._id)} style={styles.pinnedRow}>
+                  <TouchableOpacity style={styles.flex} onPress={() => scrollToMessage(pm)}>
+                    <Text style={styles.pinnedText} numberOfLines={1}>
+                      {getMessageText(pm) || pm.fileName || 'Attachment'}
+                    </Text>
+                  </TouchableOpacity>
+                  {isClient && (
+                    <TouchableOpacity onPress={() => handlePin(pm)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Text style={styles.pinnedUnpin}>Unpin</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      )}
+
+      {/* Search inside the chat */}
+      {searchOpen && (
+        <View style={styles.searchBar}>
+          <Icon name="search" size={15} color={Colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search messages"
+            placeholderTextColor={Colors.textMuted}
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            autoFocus
+            returnKeyType="search"
+          />
+          {!!term && (
+            <Text style={styles.searchCount}>
+              {matchingIndices.length > 0 ? `${currentMatch + 1} of ${matchingIndices.length}` : 'No matches'}
+            </Text>
+          )}
+          <TouchableOpacity onPress={() => stepMatch(-1)} disabled={!matchingIndices.length} style={styles.searchBtn}>
+            <Icon name="chevron-up" size={18} color={Colors.accentNavy} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => stepMatch(1)} disabled={!matchingIndices.length} style={styles.searchBtn}>
+            <Icon name="chevron-down" size={18} color={Colors.accentNavy} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={closeSearch} style={styles.searchBtn}>
+            <Icon name="x" size={18} color={Colors.textMuted} />
+          </TouchableOpacity>
         </View>
       )}
 
@@ -376,7 +716,8 @@ export default function ChatDetailScreen() {
           <FlatList
             ref={flatListRef}
             data={messages}
-            keyExtractor={(item) => item._id?.toString()}
+            extraData={`${term}-${currentMatch}`}
+            keyExtractor={(item, index) => String(item.clientMsgId || item._id || index)}
             renderItem={renderMessage}
             ListFooterComponent={ListFooter}
             ListEmptyComponent={
@@ -387,89 +728,144 @@ export default function ChatDetailScreen() {
             }
             contentContainerStyle={styles.messagesList}
             showsVerticalScrollIndicator={false}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
+            onContentSizeChange={() => {
+              // Only the first layout jumps to the end; later jumps would fight
+              // the pinned bar and search.
+              if (!didInitialScrollRef.current && messages.length > 0) {
+                didInitialScrollRef.current = true;
+                flatListRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
+            onScrollToIndexFailed={info => {
+              // The row isn't laid out yet: get close, then aim again.
+              flatListRef.current?.scrollToOffset({
+                offset: info.averageItemLength * info.index,
+                animated: false,
+              });
+              setTimeout(() => {
+                flatListRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 });
+              }, 150);
+            }}
           />
         )}
 
         {/* Typing indicator */}
         <TypingIndicator visible={isTyping} />
 
-        {/* Input Bar */}
-        <View style={styles.inputBar}>
-          <TouchableOpacity style={styles.attachBtn} onPress={() => setAttachmentPickerVisible(true)}>
-            <Icon name="paperclip" size={20} color={Colors.textMuted} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.emojiBtn}
-            onPress={() => {
-              if (emojiPickerVisible) {
-                inputRef.current?.focus();
-              } else {
-                Keyboard.dismiss();
-                setEmojiPickerVisible(true);
-              }
-            }}
-          >
-            <Icon name="smile" size={20} color={emojiPickerVisible ? Colors.accent : Colors.textMuted} />
-          </TouchableOpacity>
-          <TextInput
-            ref={inputRef}
-            style={styles.input}
-            placeholder={isFrozen ? 'Chat is frozen due to dispute...' : 'Type your message...'}
-            placeholderTextColor={Colors.textMuted}
-            value={inputText}
-            onChangeText={handleInputChange}
-            onFocus={() => setEmojiPickerVisible(false)}
-            multiline
-            maxLength={2000}
-            editable={!isFrozen}
-          />
-          <TouchableOpacity
-            style={[
-              styles.sendBtn,
-              (!inputText.trim() || isFrozen) && styles.sendBtnDisabled,
-            ]}
-            onPress={handleSend}
-            disabled={!inputText.trim() || isFrozen || sendMessage.isPending}
-          >
-            {sendMessage.isPending ? (
-              <ActivityIndicator size="small" color={Colors.white} />
-            ) : (
-              <Icon name="send" size={16} color={Colors.white} />
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* Emoji picker bottom tray */}
-        {emojiPickerVisible && (
-          <View style={styles.emojiPickerContainer}>
-            <FlatList
-              data={[
-                '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚',
-                '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🤩', '🥳', '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😣',
-                '😖', '😫', '😩', '🥺', '😢', '😭', '😤', '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓', '🤗',
-                '🤔', '🤭', '🤫', '🤥', '😶', '😐', '😑', '😬', '🙄', '😯', '😦', '😧', '😮', '😲', '🥱', '😴', '🤤', '😪', '😵', '🤐',
-                '🥴', '🤢', '🤮', '🤧', '😷', '🤒', '🤕', '🤑', '🤠', '😈', '👿', '👹', '👺', '🤡', '💩', '👻', '💀', '☠️', '👽', '👾',
-                '🤖', '🎃', '👋', '🤚', '🖐️', '✋', '🖖', '👌', '🤏', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️',
-                '👍', '👎', '✊', '👊', '🤛', '🤜', '👏', '🙌', '👐', '🤲', '🤝', '🙏', '✍️', '💅', '🤳', '💪', '🧠', '🦷', '👀', '❤️',
-                '💖', '🔥', '✨', '🎉', '🌟', '💯', '👍', '🙏', '👏', '🙌', '🎈', '🎁', '🎂', '☕', '🍕', '🍔', '🍺', '🍷', '✈️', '🚗'
-              ]}
-              numColumns={8}
-              keyExtractor={(item, index) => index.toString()}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.emojiItem}
-                  onPress={() => setInputText(prev => prev + item)}
-                >
-                  <Text style={styles.emojiText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-              contentContainerStyle={styles.emojiListContent}
-              keyboardShouldPersistTaps="handled"
-            />
+        {/* Restriction / error banner */}
+        {!!restrictionError && (
+          <View style={styles.restrictionBanner}>
+            <Icon name="alert-triangle" size={15} color={Colors.error} />
+            <View style={styles.flex}>
+              <Text style={styles.restrictionTitle}>Message Blocked</Text>
+              <Text style={styles.restrictionText}>{restrictionError}</Text>
+            </View>
+            <TouchableOpacity onPress={() => setRestrictionError(null)}>
+              <Icon name="x" size={16} color={Colors.error} />
+            </TouchableOpacity>
           </View>
         )}
+
+        {chatLocked ? (
+          <View style={styles.frozenBar}>
+            <Icon name="lock" size={15} color="#92400E" />
+            <Text style={styles.frozenTitle}>Conversation Frozen</Text>
+            <View style={styles.frozenTag}>
+              <Text style={styles.frozenTagText}>Under Review</Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            {!!editingMessage && (
+              <View style={styles.editBanner}>
+                <Icon name="edit-2" size={15} color={Colors.accentNavy} />
+                <View style={styles.flex}>
+                  <Text style={styles.editTitle}>Editing message</Text>
+                  <Text style={styles.editPreview} numberOfLines={1}>{getMessageText(editingMessage)}</Text>
+                </View>
+                <TouchableOpacity onPress={cancelEditing} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Icon name="x" size={18} color={Colors.textMuted} />
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Input Bar */}
+            <View style={styles.inputBar}>
+              <TouchableOpacity
+                style={styles.attachBtn}
+                onPress={() => setAttachmentPickerVisible(true)}
+                disabled={uploadingFile}
+              >
+                {uploadingFile ? (
+                  <ActivityIndicator size="small" color={Colors.accentNavy} />
+                ) : (
+                  <Icon name="paperclip" size={20} color={Colors.textMuted} />
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.emojiBtn}
+                onPress={() => {
+                  if (emojiPickerVisible) {
+                    inputRef.current?.focus();
+                  } else {
+                    Keyboard.dismiss();
+                    setEmojiPickerVisible(true);
+                  }
+                }}
+              >
+                <Icon name="smile" size={20} color={emojiPickerVisible ? Colors.accent : Colors.textMuted} />
+              </TouchableOpacity>
+              <TextInput
+                ref={inputRef}
+                style={styles.input}
+                placeholder={editingMessage ? 'Edit your message...' : 'Type your message...'}
+                placeholderTextColor={Colors.textMuted}
+                value={inputText}
+                onChangeText={handleInputChange}
+                onFocus={() => setEmojiPickerVisible(false)}
+                multiline
+                maxLength={2000}
+              />
+              <TouchableOpacity
+                style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
+                onPress={editingMessage ? saveEdit : handleSend}
+                disabled={!inputText.trim()}
+              >
+                <Icon name={editingMessage ? 'check' : 'send'} size={16} color={Colors.white} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Emoji picker bottom tray */}
+            {emojiPickerVisible && (
+              <View style={styles.emojiPickerContainer}>
+                <FlatList
+                  data={EMOJIS}
+                  numColumns={8}
+                  keyExtractor={(_, index) => index.toString()}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={styles.emojiItem}
+                      onPress={() => setDraft(draftRef.current + item)}
+                    >
+                      <Text style={styles.emojiText}>{item}</Text>
+                    </TouchableOpacity>
+                  )}
+                  contentContainerStyle={styles.emojiListContent}
+                  keyboardShouldPersistTaps="handled"
+                />
+              </View>
+            )}
+          </>
+        )}
       </KeyboardAvoidingView>
+
+      {/* Long-press actions */}
+      <MessageActionSheet
+        visible={!!actionMessage && messageActions.length > 0}
+        preview={actionMessage ? getMessageText(actionMessage) || actionMessage.fileName : ''}
+        actions={messageActions}
+        onClose={() => setActionMessage(null)}
+      />
 
       {/* Participant Sheet */}
       <ChatParticipantSheet
@@ -480,49 +876,17 @@ export default function ChatDetailScreen() {
         chatId={chatId}
         pinnedJob={pinnedJob}
         myRole={user?.role || 'freelancer'}
+        onSearchMessages={() => {
+          setParticipantSheetVisible(false);
+          setSearchOpen(true);
+        }}
       />
 
       {/* Attachment Picker */}
       <AttachmentPicker
         visible={attachmentPickerVisible}
         onClose={() => setAttachmentPickerVisible(false)}
-        onPick={async (file) => {
-          setAttachmentPickerVisible(false);
-          try {
-            const formData = new FormData();
-            formData.append('file', {
-              uri: file.uri,
-              name: file.name,
-              type: file.type || 'application/octet-stream',
-            } as any);
-            formData.append('chatId', chatId);
-
-            // Trigger upload to web server
-            const uploadRes = await uploadChatFileMutation.mutateAsync(formData);
-            const serverFileUrl = uploadRes.url || (uploadRes as any).fileUrl;
-
-            if (!serverFileUrl) {
-              Alert.alert('Upload Failed', 'Failed to retrieve uploaded file path.');
-              return;
-            }
-
-            // Send message with remote server path
-            const message = {
-              senderId: user!.id,
-              receiverId: participant._id,
-              content: '',
-              fileUrl: serverFileUrl,
-              fileName: file.name,
-              fileType: file.type,
-              messageType: file.type?.startsWith('image') ? 'image' as const : 'file' as const,
-              readBy: [user!.id],
-            };
-            sendMessage.mutate({ chatId, message });
-          } catch (err: any) {
-            console.error('File upload error:', err);
-            Alert.alert('Error', err?.response?.data?.error || 'Failed to upload attachment.');
-          }
-        }}
+        onPick={handleAttachment}
       />
 
       {jobIdForMilestones && (
@@ -581,6 +945,9 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     fontWeight: Typography.bold,
   },
+  headerNameWrap: {
+    flexShrink: 1,
+  },
   headerName: {
     fontFamily: Fonts.family,
     fontSize: Typography.base,
@@ -629,22 +996,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     fontWeight: Typography.semibold,
     color: Colors.accentNavy,
-  },
-  frozenBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#FDE68A',
-  },
-  frozenText: {
-    flex: 1,
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    color: '#92400E',
   },
   messagesList: {
     paddingTop: 8,
@@ -744,5 +1095,200 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: Colors.textMuted,
+  },
+  footerSpacer: {
+    height: 12,
+  },
+  dateRow: {
+    alignItems: 'center',
+    marginVertical: 10,
+  },
+  dateText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    backgroundColor: Colors.gray100,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  systemNote: {
+    alignSelf: 'center',
+    maxWidth: '90%',
+    marginVertical: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    backgroundColor: '#EEF2FF',
+  },
+  systemNoteLabel: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    fontWeight: Typography.semibold,
+    color: Colors.accentNavy,
+    marginBottom: 4,
+  },
+  systemNoteText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    lineHeight: 17,
+    color: Colors.textSecondary,
+  },
+  depositBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 8,
+    backgroundColor: Colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+  },
+  depositTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    fontWeight: Typography.semibold,
+    color: Colors.text,
+  },
+  depositText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  pinnedBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 8,
+    backgroundColor: '#FFF4EE',
+    borderBottomWidth: 1,
+    borderBottomColor: '#FFD8C7',
+  },
+  pinnedTitle: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    fontWeight: Typography.semibold,
+    color: Colors.accentDark,
+    marginBottom: 2,
+  },
+  pinnedList: {
+    maxHeight: 66,
+  },
+  pinnedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 22,
+  },
+  pinnedText: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.text,
+  },
+  pinnedUnpin: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    fontWeight: Typography.semibold,
+    color: Colors.accentDark,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.base,
+    minHeight: 44,
+    backgroundColor: '#EEF2F8',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: Colors.text,
+    paddingVertical: 6,
+  },
+  searchCount: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.accentNavy,
+  },
+  searchBtn: {
+    padding: 4,
+  },
+  restrictionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: Spacing.sm,
+    marginBottom: 6,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+  },
+  restrictionTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    fontWeight: Typography.semibold,
+    color: '#B91C1C',
+  },
+  restrictionText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.error,
+    marginTop: 1,
+  },
+  frozenBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 14,
+    backgroundColor: '#FFFBEB',
+    borderTopWidth: 1,
+    borderTopColor: '#FDE68A',
+  },
+  frozenTitle: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semibold,
+    color: '#92400E',
+  },
+  frozenTag: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  frozenTagText: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: '#92400E',
+  },
+  editBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: 8,
+    backgroundColor: '#EEF2F8',
+    borderTopWidth: 1,
+    borderTopColor: Colors.gray200,
+  },
+  editTitle: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    fontWeight: Typography.semibold,
+    color: Colors.accentNavy,
+  },
+  editPreview: {
+    fontFamily: Fonts.family,
+    fontSize: 11,
+    color: Colors.textSecondary,
   },
 });

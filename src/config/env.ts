@@ -2,13 +2,14 @@
 
 // Local backend mapped via adb reverse over USB
 export const API_BASE_URL = 'http://127.0.0.1:4028';
-export const SOCKET_URL = 'http://127.0.0.1:3001';
+// Socket.IO shares the API's port (the server attaches to the same HTTP server).
+export const SOCKET_URL = API_BASE_URL;
 
 
 // Local Development fallback (not used by default when targeting website backend)
 const LAN_IP = '192.168.0.108';
 export const LOCAL_API_BASE_URL = `http://${LAN_IP}:4028`;
-export const LOCAL_SOCKET_URL = `http://${LAN_IP}:3001`;
+export const LOCAL_SOCKET_URL = LOCAL_API_BASE_URL;
 
 console.log('API_BASE_URL:', API_BASE_URL);
 // Public website pages (Help Center, Terms, Privacy). Served by the same Next.js

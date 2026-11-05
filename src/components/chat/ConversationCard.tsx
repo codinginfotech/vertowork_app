@@ -3,11 +3,12 @@
  * Privacy-aware: client names shown as initials to freelancers
  */
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { getPrivacyAwareName, getInitials, formatDate } from '../../utils/chatUtils';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
+import { DELETED_MESSAGE_TEXT, getMessageText, resolveFileUrl } from '../../utils/chatMessages';
 
 interface Props {
   conversation: any;
@@ -39,20 +40,21 @@ export default function ConversationCard({ conversation, onPress }: Props) {
   const isOnline = !!onlineUsers[participant?._id ?? ''];
   const unread = unreadCounts[conversation._id] ?? 0;
 
-  const lastMessage = conversation.messages?.[conversation.messages.length - 1];
-  const lastMessagePreview = lastMessage
-    ? lastMessage.messageType === 'text'
-      ? lastMessage.content?.substring(0, 50)
-      : lastMessage.messageType === 'image'
-      ? '📷 Image'
-      : lastMessage.messageType === 'file'
-      ? '📎 File'
-      : lastMessage.messageType === 'system' || lastMessage.messageType === 'system_intro'
-      ? '🔔 System message'
-      : lastMessage.content?.substring(0, 50)
-    : 'No messages yet';
+  // The list endpoint sends only `lastMessage`; `messages` is for older cached shapes.
+  const lastMessage =
+    conversation.lastMessage || conversation.messages?.[conversation.messages.length - 1];
+  const lastMessagePreview = !lastMessage
+    ? 'No messages yet'
+    : lastMessage.deletedAt
+    ? DELETED_MESSAGE_TEXT
+    : lastMessage.messageType === 'job_share'
+    ? 'Shared a job'
+    : lastMessage.messageType === 'file' || lastMessage.messageType === 'image'
+    ? `📎 ${lastMessage.fileName || getMessageText(lastMessage) || 'File'}`
+    : getMessageText(lastMessage).substring(0, 50) || 'No messages yet';
 
   const isOwnMessage = lastMessage?.senderId === user?.id;
+  const profileImage = resolveFileUrl(participant?.profileImage);
   const preview = isOwnMessage ? `You: ${lastMessagePreview}` : lastMessagePreview;
 
   const timestamp = conversation.lastMessageAt || conversation.createdAt;
@@ -61,7 +63,11 @@ export default function ConversationCard({ conversation, onPress }: Props) {
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.75}>
       {/* Avatar */}
       <View style={[styles.avatarContainer, { backgroundColor: avatarColor }]}>
-        <Text style={styles.avatarText}>{initials}</Text>
+        {profileImage ? (
+          <Image source={{ uri: profileImage }} style={styles.avatarImage} />
+        ) : (
+          <Text style={styles.avatarText}>{initials}</Text>
+        )}
         {isOnline && <View style={styles.onlineDot} />}
       </View>
 
@@ -75,7 +81,7 @@ export default function ConversationCard({ conversation, onPress }: Props) {
         </View>
 
         <Text style={styles.jobTitle} numberOfLines={1}>
-          {participant?.title || conversation.jobTitle || ''}
+          {conversation.jobTitle || 'General Chat'}
         </Text>
 
         <View style={styles.bottomRow}>
@@ -94,6 +100,11 @@ export default function ConversationCard({ conversation, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
+  avatarImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',

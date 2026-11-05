@@ -30,6 +30,7 @@ interface Props {
   chatId: string;
   pinnedJob: any;
   myRole: string;
+  onSearchMessages?: () => void;
 }
 
 type Section = 'main' | 'files' | 'proposal';
@@ -97,6 +98,7 @@ export default function ChatParticipantSheet({
   chatId,
   pinnedJob,
   myRole,
+  onSearchMessages,
 }: Props) {
   const { onlineUsers } = useChatStore();
   const [disputeVisible, setDisputeVisible] = useState(false);
@@ -121,7 +123,7 @@ export default function ChatParticipantSheet({
 
   return (
     <>
-      <Modal visible={visible} transparent animationType="slide">
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
         <TouchableOpacity style={styles.backdrop} onPress={handleClose} activeOpacity={1}>
           <TouchableOpacity style={styles.sheet} activeOpacity={1}>
             {/* Handle bar */}
@@ -165,6 +167,15 @@ export default function ChatParticipantSheet({
                     <Text style={styles.metaValue}>{getLocalTime()}</Text>
                   </View>
                 </View>
+
+                {/* Search messages */}
+                {!!onSearchMessages && (
+                  <TouchableOpacity style={styles.menuItem} onPress={onSearchMessages}>
+                    <Icon name="search" size={16} color={Colors.accentNavy} />
+                    <Text style={styles.menuItemText}>Search messages</Text>
+                    <Icon name="chevron-right" size={16} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                )}
 
                 {/* View Proposal */}
                 {pinnedJob?.jobId ? (

@@ -13,16 +13,12 @@ import { useAuthStore } from '../../store/authStore';
 interface Props {
   pinnedJob: any;
   assigned: boolean;
-  escrowBalance?: {
-    deposited: number;
-    released: number;
-    held: number;
-    currency: string;
-  } | null;
+  /** Label for the assign button ("Deposit & Assign" on a Pay Later job). */
+  assignLabel?: string;
   onAssignPress?: () => void;
 }
 
-export default function PinnedJobBar({ pinnedJob, assigned, escrowBalance, onAssignPress }: Props) {
+export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assign Job', onAssignPress }: Props) {
   const { user } = useAuthStore();
   const isClient = user?.role === 'client';
 
@@ -66,34 +62,6 @@ export default function PinnedJobBar({ pinnedJob, assigned, escrowBalance, onAss
             <Text style={styles.assignedBadgeText}>Assigned</Text>
           </View>
         </View>
-
-        {/* Escrow Balance Row */}
-        {escrowBalance && (
-          <View style={styles.escrowRow}>
-            <Icon name="credit-card" size={12} color={Colors.textMuted} style={{ marginRight: 6 }} />
-            <Text style={styles.escrowLabel}>Escrow balance</Text>
-            <View style={styles.escrowColumns}>
-              <View style={styles.escrowCol}>
-                <Text style={styles.escrowTitle}>Deposited</Text>
-                <Text style={styles.escrowValue}>
-                  {formatCurrency(escrowBalance.deposited, currency)}
-                </Text>
-              </View>
-              <View style={styles.escrowCol}>
-                <Text style={styles.escrowTitle}>Released</Text>
-                <Text style={[styles.escrowValue, { color: Colors.success }]}>
-                  {formatCurrency(escrowBalance.released, currency)}
-                </Text>
-              </View>
-              <View style={styles.escrowCol}>
-                <Text style={styles.escrowTitle}>Held</Text>
-                <Text style={[styles.escrowValue, { color: Colors.warning }]}>
-                  {formatCurrency(escrowBalance.held, currency)}
-                </Text>
-              </View>
-            </View>
-          </View>
-        )}
       </View>
     );
   }
@@ -117,7 +85,7 @@ export default function PinnedJobBar({ pinnedJob, assigned, escrowBalance, onAss
       </View>
       {isClient && onAssignPress && (
         <TouchableOpacity style={styles.assignBtn} onPress={onAssignPress} activeOpacity={0.8}>
-          <Text style={styles.assignBtnText}>Assign Job</Text>
+          <Text style={styles.assignBtnText}>{assignLabel}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -241,38 +209,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     fontWeight: Typography.semibold,
     color: '#166534',
-  },
-  escrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#BBF7D0',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: 8,
-  },
-  escrowLabel: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    marginRight: 'auto',
-  },
-  escrowColumns: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  escrowCol: {
-    alignItems: 'flex-end',
-  },
-  escrowTitle: {
-    fontFamily: Fonts.family,
-    fontSize: 10,
-    color: Colors.textMuted,
-  },
-  escrowValue: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.sm,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
   },
 
   // ── Job Completed ────────────────────────────────────────────────────────────

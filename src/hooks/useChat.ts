@@ -2,20 +2,27 @@
  * VertoWork Mobile — Chat React Query Hooks
  * All data fetching hooks with caching, background polling, and optimistic updates.
  */
+import { useCallback, useEffect } from 'react';
 import {
   useQuery,
   useMutation,
   useQueryClient,
-  useInfiniteQuery,
+  type QueryClient,
 } from '@tanstack/react-query';
 import {
   getChatList,
   getChatMessages,
   sendMessage,
+  editChatMessage,
+  deleteChatMessage,
+  pinChatMessage,
+  sendAutoMessage,
   markMessagesRead,
   findOrCreateChat,
   getAssignedJob,
   assignJob,
+  assignJobToFreelancer,
+  getEscrowStatus,
   getMilestones,
   proposeMilestones,
   approveMilestone,
@@ -33,6 +40,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useChatStore } from '../store/chatStore';
 import { markAllNotificationsAsRead } from '../api/profileApi';
+import { newClientMsgId, upsertMessage } from '../utils/chatMessages';
 
 // ─── Conversation List ────────────────────────────────────────────────────────
 
@@ -51,10 +59,37 @@ export function useChatList() {
 
 // ─── Messages ─────────────────────────────────────────────────────────────────
 
+const messagesKey = (chatId: string) => ['chat-messages', chatId];
+
+type MessagesCache = { messages: any[]; isFrozen: boolean; isAssigned: boolean };
+
+/** Apply a change to a chat's cached messages. */
+function updateMessages(
+  queryClient: QueryClient,
+  chatId: string,
+  recipe: (messages: any[]) => any[],
+) {
+  queryClient.setQueryData<MessagesCache>(messagesKey(chatId), old => ({
+    ...(old || { isFrozen: false, isAssigned: false }),
+    messages: recipe(old?.messages || []),
+  }));
+}
+
 export function useChatMessages(chatId: string | null) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['chat-messages', chatId],
-    queryFn: () => getChatMessages(chatId!),
+    queryFn: async () => {
+      const data = await getChatMessages(chatId!);
+      // A refetch must not wipe bubbles the server doesn't have yet.
+      const cached = queryClient.getQueryData<MessagesCache>(messagesKey(chatId!));
+      const unsent = (cached?.messages || []).filter(
+        m =>
+          (m.deliveryStatus === 'sending' || m.deliveryStatus === 'failed') &&
+          !data.messages.some((s: any) => s.clientMsgId && s.clientMsgId === m.clientMsgId),
+      );
+      return { ...data, messages: [...data.messages, ...unsent] };
+    },
     enabled: !!chatId,
     staleTime: 10_000,
     refetchOnMount: true,
@@ -63,50 +98,151 @@ export function useChatMessages(chatId: string | null) {
 
 // ─── Send Message ─────────────────────────────────────────────────────────────
 
+/** Why the server refused a message (restricted / blocked / suspended / frozen). */
+export interface SendRefusal {
+  error: string;
+  blocked?: boolean;
+  frozen?: boolean;
+}
+
+// Sends go out one after another per chat, so they keep their order, without
+// ever locking the composer: the next message can be typed and sent at once.
+const sendQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * Same flow as the website: optimistic bubble flagged "sending", POST with a
+ * clientMsgId, then the stored message replaces it. The server delivers it to
+ * the other side itself, so nothing is relayed over the socket from here.
+ */
 export function useSendMessage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
-  return useMutation({
-    mutationFn: ({ chatId, message }: { chatId: string; message: Partial<ChatMessage> }) =>
-      sendMessage(chatId, message),
-
-    // Optimistic update — add message immediately
-    onMutate: async ({ chatId, message }) => {
-      await queryClient.cancelQueries({ queryKey: ['chat-messages', chatId] });
-      const prev = queryClient.getQueryData(['chat-messages', chatId]);
-      const tempMessage = {
-        _id: `temp_${Date.now()}`,
+  return useCallback(
+    (
+      chatId: string,
+      fields: Partial<ChatMessage>,
+      onRefused?: (refusal: SendRefusal) => void,
+    ): Promise<void> => {
+      const message: any = {
+        clientMsgId: newClientMsgId(user?.id),
         senderId: user?.id,
-        content: message.content || '',
-        messageType: message.messageType || 'text',
-        timestamp: new Date().toISOString(),
+        messageType: 'text',
+        fileUrl: '',
+        fileName: '',
         readBy: [user?.id],
-        ...message,
+        timestamp: new Date().toISOString(),
+        ...fields,
       };
-      queryClient.setQueryData(['chat-messages', chatId], (old: any) => ({
-        ...(old || { isFrozen: false, isAssigned: false }),
-        messages: [...((old?.messages) || []), tempMessage],
-      }));
-      return { prev, tempMessage };
-    },
+      updateMessages(queryClient, chatId, list =>
+        upsertMessage(list, { ...message, deliveryStatus: 'sending' }),
+      );
+      const markFailed = () =>
+        updateMessages(queryClient, chatId, list =>
+          upsertMessage(list, { ...message, deliveryStatus: 'failed' }),
+        );
 
-    onError: (_err, { chatId }, context) => {
-      if (context?.prev) {
-        queryClient.setQueryData(['chat-messages', chatId], context.prev);
+      const post = async () => {
+        let data: any;
+        try {
+          data = await sendMessage(chatId, message);
+        } catch (err: any) {
+          // Refusals come back as 4xx with a JSON body. Only a missing response is a failed send.
+          data = err?.data;
+          if (!data || typeof data !== 'object') return markFailed();
+        }
+        if (data.restricted || data.blocked || data.suspended || data.frozen) {
+          // Pull the rejected bubble back off screen.
+          updateMessages(queryClient, chatId, list =>
+            list.filter(m => m.clientMsgId !== message.clientMsgId),
+          );
+          onRefused?.({ error: data.error || 'This message could not be sent.', blocked: data.blocked, frozen: data.frozen });
+          return;
+        }
+        if (!data.success) return markFailed();
+        const stored = {
+          ...message,
+          ...(data.message || {}),
+          _id: String(data.message?._id ?? data.messageId),
+          deliveryStatus: 'sent',
+        };
+        updateMessages(queryClient, chatId, list => upsertMessage(list, stored));
+        queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+      };
+
+      const queued = (sendQueues.get(chatId) || Promise.resolve()).then(post, post);
+      sendQueues.set(chatId, queued);
+      return queued;
+    },
+    [queryClient, user?.id],
+  );
+}
+
+// ─── Edit / Delete / Pin ──────────────────────────────────────────────────────
+
+export function useMessageActions(chatId: string) {
+  const queryClient = useQueryClient();
+  const patchMessage = useCallback(
+    (messageId: string, patch: any) =>
+      updateMessages(queryClient, chatId, list =>
+        list.map(m => (String(m._id) === String(messageId) ? { ...m, ...patch } : m)),
+      ),
+    [queryClient, chatId],
+  );
+  const refreshPreview = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ['chat-list'] }),
+    [queryClient],
+  );
+
+  const edit = useCallback(
+    async (msg: any, content: string) => {
+      const before = { content: msg.content, text: msg.text, editedAt: msg.editedAt };
+      patchMessage(msg._id, {
+        content,
+        ...(msg.text !== undefined ? { text: content } : {}),
+        editedAt: new Date().toISOString(),
+      });
+      try {
+        const saved = await editChatMessage(chatId, msg._id, content);
+        if (saved) updateMessages(queryClient, chatId, list => upsertMessage(list, saved));
+        refreshPreview();
+      } catch (err) {
+        patchMessage(msg._id, before);
+        throw err;
       }
     },
+    [chatId, patchMessage, queryClient, refreshPreview],
+  );
 
-    onSettled: (_data, _err, { chatId }) => {
-      queryClient.invalidateQueries({ queryKey: ['chat-messages', chatId] });
-      queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+  const remove = useCallback(
+    async (msg: any) => {
+      const saved = await deleteChatMessage(chatId, msg._id);
+      if (saved) updateMessages(queryClient, chatId, list => upsertMessage(list, saved));
+      refreshPreview();
     },
-  });
+    [chatId, queryClient, refreshPreview],
+  );
+
+  const togglePin = useCallback(
+    async (msg: any) => {
+      const pinned = !msg.pinned;
+      patchMessage(msg._id, { pinned });
+      try {
+        await pinChatMessage(chatId, msg._id, pinned);
+      } catch (err) {
+        patchMessage(msg._id, { pinned: !pinned });
+        throw err;
+      }
+    },
+    [chatId, patchMessage],
+  );
+
+  return { edit, remove, togglePin };
 }
 
 // ─── Mark Read ────────────────────────────────────────────────────────────────
 
-export function useMarkRead() {
+export function useMarkRead(peerId?: string) {
   const { user } = useAuthStore();
   const { clearUnread, socket } = useChatStore();
   const queryClient = useQueryClient();
@@ -134,7 +270,7 @@ export function useMarkRead() {
 
       // Tell the other side straight away so their ticks turn read.
       try {
-        socket?.emit('message:read', { chatId, userId: user?.id });
+        socket?.emit('message:read', { chatId, userId: user?.id, toUserId: peerId });
       } catch (err) {
         console.warn('[useMarkRead] socket emit failed:', err);
       }
@@ -146,10 +282,9 @@ export function useMarkRead() {
         queryClient.setQueryData(key, data),
       );
     },
-    onSettled: (_data, _err, chatId) => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
       queryClient.invalidateQueries({ queryKey: ['notificationsCount', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['chat-messages', chatId] });
     },
   });
 }
@@ -182,8 +317,20 @@ export function useAssignedJob(chatId: string | null) {
 export function useAssignJob() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ chatId, jobId, freelancerId }: { chatId: string; jobId: string; freelancerId: string }) =>
-      assignJob(chatId, jobId, freelancerId),
+    // Assign the job itself, then record it on the chat (one retry). The chat
+    // call alone leaves the job unassigned.
+    mutationFn: async ({ chatId, jobId, freelancerId }: { chatId: string; jobId: string; freelancerId: string }) => {
+      await assignJobToFreelancer(jobId, freelancerId);
+      try {
+        await assignJob(chatId, jobId, freelancerId);
+      } catch {
+        try {
+          await assignJob(chatId, jobId, freelancerId);
+        } catch {
+          throw new Error("Job assigned, but the chat didn't update. Please refresh.");
+        }
+      }
+    },
     onSuccess: (_data, { chatId }) => {
       queryClient.invalidateQueries({ queryKey: ['assigned-job', chatId] });
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
@@ -343,4 +490,31 @@ export function useChatFiles(chatId: string | null) {
     enabled: !!chatId,
     staleTime: 30_000,
   });
+}
+
+// ─── Escrow ───────────────────────────────────────────────────────────────────
+
+export function useEscrowStatus(jobId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['escrow-status', jobId],
+    queryFn: () => getEscrowStatus(jobId!),
+    enabled: !!jobId,
+    staleTime: 15_000,
+  });
+}
+
+// ─── System intro ─────────────────────────────────────────────────────────────
+
+export function useAutoIntroMessage(chatId: string | null, jobId?: string | null) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!chatId || !jobId) return;
+    sendAutoMessage(chatId, jobId)
+      .then(data => {
+        if (data?.sent && data.message) {
+          updateMessages(queryClient, chatId, list => upsertMessage(list, data.message));
+        }
+      })
+      .catch(() => {/* the intro is optional */});
+  }, [chatId, jobId, queryClient]);
 }
