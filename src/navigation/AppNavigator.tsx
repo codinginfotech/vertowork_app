@@ -1,10 +1,11 @@
 import React, {useEffect} from 'react';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {NavigationContainer, createNavigationContainerRef} from '@react-navigation/native';
+import {NavigationContainer} from '@react-navigation/native';
 import {View, StyleSheet} from 'react-native';
 
-export const navigationRef = createNavigationContainerRef<any>();
+import {navigationRef} from './navigationRef';
+export {navigationRef};
 
 import {useAuthStore} from '../store/authStore';
 import {Fonts, Colors} from '../theme';

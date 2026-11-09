@@ -30,6 +30,7 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
+import { useActingUserId } from '../../hooks/useAccount';
 import { useChatStore } from '../../store/chatStore';
 import { useCallStore } from '../../store/callStore';
 import { useSocket } from '../../hooks/useSocket';
@@ -92,6 +93,8 @@ export default function ChatDetailScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const { user } = useAuthStore();
+  // Agency mode: the agency is "me" here; user.id is the team member.
+  const me = useActingUserId();
   const { typingUsers, setActiveChatId, onlineUsers } = useChatStore();
   const socket = useSocket();
 
@@ -162,7 +165,7 @@ export default function ChatDetailScreen() {
   const participant = chat?.participantDetails?.[0] || {
     _id:
       otherUserId ||
-      chat?.participants?.find((p: any) => String(p) !== String(user?.id)),
+      chat?.participants?.find((p: any) => String(p) !== String(me)),
     name: otherUserName,
     role: user?.role === 'client' ? 'freelancer' : 'client',
   };
@@ -192,7 +195,7 @@ export default function ChatDetailScreen() {
 
   // Only the client may pin; the job's own client when a job is linked.
   const isClient = pinnedJob?.clientId
-    ? String(user?.id) === String(pinnedJob.clientId)
+    ? String(me) === String(pinnedJob.clientId)
     : user?.role === 'client';
 
   const showBanner = useCallback((text: string) => {
@@ -229,13 +232,13 @@ export default function ChatDetailScreen() {
     if (!chatId || messages.length === 0) return;
     const last = messages[messages.length - 1];
     if (!last?._id) return;
-    const fromOther = last.senderId && String(last.senderId) !== String(user?.id);
+    const fromOther = last.senderId && String(last.senderId) !== String(me);
     if (fromOther && lastMarkedIdRef.current !== last._id) {
       lastMarkedIdRef.current = last._id;
       markRead.mutate(chatId);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, chatId, user?.id]);
+  }, [messages, chatId, me]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -417,7 +420,7 @@ export default function ChatDetailScreen() {
   const messageActions: MessageAction[] = useMemo(() => {
     const msg = actionMessage;
     if (!msg?._id || msg.deletedAt) return [];
-    const own = String(msg.senderId) === String(user?.id);
+    const own = String(msg.senderId) === String(me);
     const now = Date.now();
     const actions: MessageAction[] = [];
     if (isClient) {
@@ -428,10 +431,10 @@ export default function ChatDetailScreen() {
         onPress: () => handlePin(msg),
       });
     }
-    if (own && !chatLocked && canChangeMessage(msg, user?.id, 'edit', now)) {
+    if (own && !chatLocked && canChangeMessage(msg, me, 'edit', now, user?.id)) {
       actions.push({ key: 'edit', label: 'Edit message', icon: 'edit-2', onPress: () => startEditing(msg) });
     }
-    if (own && !chatLocked && canChangeMessage(msg, user?.id, 'delete', now)) {
+    if (own && !chatLocked && canChangeMessage(msg, me, 'delete', now, user?.id)) {
       actions.push({ key: 'delete', label: 'Delete message', icon: 'trash-2', danger: true, onPress: () => confirmDelete(msg) });
     }
     if (!own && msg.messageType !== 'system') {
@@ -446,7 +449,7 @@ export default function ChatDetailScreen() {
     }
     return actions;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actionMessage, chatLocked, isClient, user?.id]);
+  }, [actionMessage, chatLocked, isClient, me, user?.id]);
 
   const openActions = useCallback((msg: any) => setActionMessage(msg), []);
 
@@ -462,7 +465,7 @@ export default function ChatDetailScreen() {
         type: file.type || 'application/octet-stream',
       } as any);
       formData.append('chatId', chatId);
-      formData.append('userId', user?.id || '');
+      formData.append('userId', me || '');
 
       const uploadRes = await uploadChatFileMutation.mutateAsync(formData);
       const serverFileUrl = uploadRes.url || (uploadRes as any).fileUrl;
@@ -544,7 +547,7 @@ export default function ChatDetailScreen() {
         />
       );
     }
-    const isOwn = String(item.senderId) === String(user?.id);
+    const isOwn = String(item.senderId) === String(me);
     const date = new Date(item.timestamp);
     const showDate =
       index === 0 ||
@@ -567,7 +570,7 @@ export default function ChatDetailScreen() {
         />
       </>
     );
-  }, [user?.id, messages, participant._id, displayName, term, currentMatch, matchingIndices, openActions, chatId, inCall, startCall]);
+  }, [me, messages, participant._id, displayName, term, currentMatch, matchingIndices, openActions, chatId, inCall, startCall]);
 
   // ── Footer: frozen note + review ─────────────────────────────────────────────
   const ListFooter = useMemo(() => (

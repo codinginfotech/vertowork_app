@@ -41,6 +41,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useCallStore } from '../../store/callStore';
 import { useChatStore } from '../../store/chatStore';
 import { useAuthStore } from '../../store/authStore';
+import { useActingUserId } from '../../hooks/useAccount';
 import { Fonts, Colors } from '../../theme';
 import { markScheduledCallConnected } from '../../api/scheduledCallsApi';
 
@@ -115,6 +116,8 @@ export default function GlobalCallOverlay() {
   const endCallStore = useCallStore(s => s.endCall);
   const socket = useChatStore(s => s.socket);
   const { user } = useAuthStore();
+  // Agency mode: calls are the agency's (website VideoCallModal localUserId).
+  const me = useActingUserId();
 
   const [callState, setCallState] = useState<'calling' | 'incoming' | 'connected' | 'ended'>('calling');
   const [localStream, setLocalStream] = useState<any>(null);
@@ -405,7 +408,7 @@ export default function GlobalCallOverlay() {
       await pc.setLocalDescription(offer);
       socket.emit('call:offer', {
         toUserId: activeCall.otherUserId,
-        fromUserId: user!.id,
+        fromUserId: me,
         fromName: user!.name,
         chatId: activeCall.chatId,
         callType: 'audio',
@@ -586,7 +589,7 @@ export default function GlobalCallOverlay() {
       await pc.setLocalDescription(offer);
       socket.emit('call:offer', {
         toUserId: activeCall.otherUserId,
-        fromUserId: user?.id,
+        fromUserId: me,
         fromName: user?.name,
         chatId: activeCall.chatId,
         offer,

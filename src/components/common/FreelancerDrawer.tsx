@@ -21,6 +21,8 @@ import { useNavigation } from '@react-navigation/native';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useFreelancerPlans } from '../../hooks/usePayment';
+import AccountSwitchCard from '../account/AccountSwitchCard';
+import { useAgencyMode } from '../../hooks/useAccount';
 
 const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.82, 320);
 
@@ -94,9 +96,11 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
 
+  // Agency mode: the agency's plan and bids (the server answers for the agency).
+  const agency = useAgencyMode();
   const subscription = planData?.subscription;
   const isOnPlus =
-    subscription?.planKey === 'plus' &&
+    (subscription?.planKey === 'plus' || subscription?.planKey === 'agency_plus') &&
     subscription?.isPlanActive &&
     !!subscription?.planExpiry &&
     new Date(subscription.planExpiry) > new Date();
@@ -216,12 +220,15 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
             </View>
           </View>
 
+          {/* Account switch: Freelancer, Client, client accounts, agencies */}
+          <AccountSwitchCard />
+
           {/* Plan badge */}
           <View style={styles.planBadgeRow}>
             <View style={[styles.planBadge, isOnPlus ? styles.planBadgePlus : styles.planBadgeFree]}>
               <Icon name={isOnPlus ? 'star' : 'zap'} size={12} color={isOnPlus ? Colors.white : '#1B365D'} />
               <Text style={[styles.planBadgeText, { color: isOnPlus ? Colors.white : '#1B365D' }]}>
-                {isOnPlus ? 'Plus Plan Active' : 'Basic Plan'}
+                {agency ? (isOnPlus ? 'Agency Plus' : 'Agency Basic') : isOnPlus ? 'Plus Plan Active' : 'Basic Plan'}
               </Text>
             </View>
             {subscription && (
@@ -234,7 +241,15 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
           <View style={styles.divider} />
 
           {/* Menu sections */}
-          {MENU_SECTIONS.map((section, si) => (
+          {/* Agency mode: agency plans and bids are bought on the website. */}
+          {(agency
+            ? MENU_SECTIONS.filter(s => s.title !== 'Plans & Billing').map(s =>
+                s.title === 'Main'
+                  ? { ...s, items: s.items.map(i => (i.id === 'overview' ? { ...i, label: 'Agency Dashboard' } : i)) }
+                  : s,
+              )
+            : MENU_SECTIONS
+          ).map((section, si) => (
             <View key={si} style={styles.section}>
               <Text style={styles.sectionTitle}>{section.title}</Text>
               {section.items.map(item => (

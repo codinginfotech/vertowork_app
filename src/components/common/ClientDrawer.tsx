@@ -20,6 +20,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useGetClientMembershipStatus } from '../../hooks/useProfile';
+import AccountSwitchCard from '../account/AccountSwitchCard';
 
 const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.82, 320);
 
@@ -201,6 +202,9 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
               <Text style={styles.userEmail} numberOfLines={1}>{user?.email || ''}</Text>
             </View>
           </View>
+
+          {/* Account switch: Freelancer, Client, client accounts, agencies */}
+          <AccountSwitchCard />
 
           {/* Plan badge */}
           <View style={styles.planBadgeRow}>

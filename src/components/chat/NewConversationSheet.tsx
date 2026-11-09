@@ -20,15 +20,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { acceptChatRequest, getChatRequests, sendChatRequest, type PendingRequest } from '../../api/chatApi';
-import { useAuthStore } from '../../store/authStore';
+import { useActingUserId } from '../../hooks/useAccount';
 import { useChatStore } from '../../store/chatStore';
 
 export function useChatRequests() {
-  const { user } = useAuthStore();
+  const me = useActingUserId();
   return useQuery({
-    queryKey: ['chat-requests', user?.id],
-    queryFn: () => getChatRequests(user!.id),
-    enabled: !!user?.id,
+    queryKey: ['chat-requests', me],
+    queryFn: () => getChatRequests(me),
+    enabled: !!me,
     staleTime: 30_000,
   });
 }
@@ -41,7 +41,7 @@ interface Props {
 }
 
 export default function NewConversationSheet({ visible, onClose, onConversationCreated }: Props) {
-  const { user } = useAuthStore();
+  const me = useActingUserId();
   const socket = useChatStore(s => s.socket);
   const queryClient = useQueryClient();
   const { data: requests = [], isLoading } = useChatRequests();
@@ -62,7 +62,7 @@ export default function NewConversationSheet({ visible, onClose, onConversationC
       if (!to) throw new Error('Please enter an email address');
       const data = await sendChatRequest(to);
       if (!data.requestId) throw new Error(data.message || 'Request already sent or failed');
-      socket?.emit('chat:request', { fromUserId: user?.id, toUserId: to, requestId: data.requestId });
+      socket?.emit('chat:request', { fromUserId: me, toUserId: to, requestId: data.requestId });
     },
     onSuccess: () => {
       setEmail('');

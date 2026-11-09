@@ -19,11 +19,15 @@ export function canChangeMessage(
   userId: string | undefined,
   action: 'edit' | 'delete',
   now = Date.now(),
+  /** The signed-in person when `userId` is an agency (agency inbox). */
+  personId?: string,
 ): boolean {
   if (!msg?._id || msg.deletedAt || msg.deliveryStatus === 'sending' || msg.deliveryStatus === 'failed') {
     return false;
   }
   if (String(msg.senderId) !== String(userId)) return false;
+  // Agency inbox: only the team member who wrote it (website chat.ts canChangeMessage).
+  if (personId && personId !== userId && String(msg.senderUserId ?? '') !== String(personId)) return false;
   const type = msg.messageType || 'text';
   if (!(action === 'edit' ? type === 'text' : ['text', 'file', 'image'].includes(type))) return false;
   const sentAt = new Date(msg.timestamp).getTime();

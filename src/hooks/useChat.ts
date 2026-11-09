@@ -39,17 +39,19 @@ import {
 } from '../api/chatApi';
 import { useAuthStore } from '../store/authStore';
 import { useChatStore } from '../store/chatStore';
+import { useActingUserId } from './useAccount';
 import { markAllNotificationsAsRead } from '../api/profileApi';
 import { newClientMsgId, upsertMessage } from '../utils/chatMessages';
 
 // ─── Conversation List ────────────────────────────────────────────────────────
 
 export function useChatList() {
-  const { user } = useAuthStore();
+  // Agency mode: the agency's shared inbox.
+  const me = useActingUserId();
   return useQuery({
-    queryKey: ['chat-list', user?.id],
-    queryFn: () => getChatList(user!.id),
-    enabled: !!user?.id,
+    queryKey: ['chat-list', me],
+    queryFn: () => getChatList(me),
+    enabled: !!me,
     staleTime: 30_000,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
@@ -117,6 +119,10 @@ const sendQueues = new Map<string, Promise<unknown>>();
 export function useSendMessage() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
+  const me = useActingUserId();
+  // Agency mode: the agency sends, and the message names the team member
+  // (the server records the same; website ChatWindow teamMemberName).
+  const teamMember = me && user?.id && me !== user.id ? { senderName: user.name || '', senderUserId: user.id } : null;
 
   return useCallback(
     (
@@ -125,12 +131,13 @@ export function useSendMessage() {
       onRefused?: (refusal: SendRefusal) => void,
     ): Promise<void> => {
       const message: any = {
-        clientMsgId: newClientMsgId(user?.id),
-        senderId: user?.id,
+        clientMsgId: newClientMsgId(me),
+        senderId: me,
         messageType: 'text',
         fileUrl: '',
         fileName: '',
-        readBy: [user?.id],
+        readBy: [me],
+        ...(teamMember || {}),
         timestamp: new Date().toISOString(),
         ...fields,
       };
@@ -150,6 +157,8 @@ export function useSendMessage() {
           // Refusals come back as 4xx with a JSON body. Only a missing response is a failed send.
           data = err?.data;
           if (!data || typeof data !== 'object') return markFailed();
+          // 403: e.g. an agency member without "Message clients".
+          if (err?.status === 403 && data.error) data = { ...data, restricted: true };
         }
         if (data.restricted || data.blocked || data.suspended || data.frozen) {
           // Pull the rejected bubble back off screen.
@@ -174,7 +183,7 @@ export function useSendMessage() {
       sendQueues.set(chatId, queued);
       return queued;
     },
-    [queryClient, user?.id],
+    [queryClient, me, teamMember?.senderUserId, teamMember?.senderName],
   );
 }
 
@@ -244,12 +253,13 @@ export function useMessageActions(chatId: string) {
 
 export function useMarkRead(peerId?: string) {
   const { user } = useAuthStore();
+  const me = useActingUserId();
   const { clearUnread, socket } = useChatStore();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (chatId: string) => {
-      await markMessagesRead(chatId, user!.id);
+      await markMessagesRead(chatId, me);
       await markAllNotificationsAsRead(chatId);
     },
     // WhatsApp behaviour: the badge must vanish the moment the chat is opened,
@@ -270,7 +280,7 @@ export function useMarkRead(peerId?: string) {
 
       // Tell the other side straight away so their ticks turn read.
       try {
-        socket?.emit('message:read', { chatId, userId: user?.id, toUserId: peerId });
+        socket?.emit('message:read', { chatId, userId: me, toUserId: peerId });
       } catch (err) {
         console.warn('[useMarkRead] socket emit failed:', err);
       }

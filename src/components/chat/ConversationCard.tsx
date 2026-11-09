@@ -7,6 +7,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { getPrivacyAwareName, getInitials, formatDate } from '../../utils/chatUtils';
 import { useAuthStore } from '../../store/authStore';
+import { useActingUserId } from '../../hooks/useAccount';
 import { useChatStore } from '../../store/chatStore';
 import { DELETED_MESSAGE_TEXT, getMessageText, resolveFileUrl } from '../../utils/chatMessages';
 
@@ -25,6 +26,7 @@ function getAvatarColor(name: string): string {
 
 export default function ConversationCard({ conversation, onPress }: Props) {
   const { user } = useAuthStore();
+  const me = useActingUserId();
   const { unreadCounts, onlineUsers } = useChatStore();
 
   const participant = conversation.participantDetails?.[0];
@@ -53,7 +55,7 @@ export default function ConversationCard({ conversation, onPress }: Props) {
     ? `📎 ${lastMessage.fileName || getMessageText(lastMessage) || 'File'}`
     : getMessageText(lastMessage).substring(0, 50) || 'No messages yet';
 
-  const isOwnMessage = lastMessage?.senderId === user?.id;
+  const isOwnMessage = String(lastMessage?.senderId) === String(me);
   const profileImage = resolveFileUrl(participant?.profileImage);
   const preview = isOwnMessage ? `You: ${lastMessagePreview}` : lastMessagePreview;
 

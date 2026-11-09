@@ -7,9 +7,26 @@ export interface HireHubUser {
   id: string;
   name: string;
   email: string;
+  /** The current mode ("freelancer" | "client"). The account switch changes it. */
   role: UserRole;
+  /** The account signed up as; a switch never changes it (website: session.user.accountRole). */
+  accountRole?: 'freelancer' | 'client';
   isVerified?: boolean;
   avatar?: string;
+}
+
+/** The agency this session works for (agency mode = freelancer role + agency). */
+export interface ActiveAgency {
+  _id: string;
+  name: string;
+  slug: string;
+  logo: string | null;
+}
+
+/** An extra client account (business page) the client side is working in. */
+export interface ActiveBusinessPage {
+  _id: string;
+  name: string;
 }
 
 interface AuthState {
@@ -19,9 +36,22 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   isHydrated: boolean;
+  /** Agency mode, or null. Set only by applyAccountSwitch. */
+  agency: ActiveAgency | null;
+  /** Client account in use on the client side; null = the default Client account. */
+  businessPage: ActiveBusinessPage | null;
 
   // Actions
   setAuth: (token: string, user: HireHubUser) => Promise<void>;
+  /** After POST /api/auth/mobile/switch-account: the new token, mode and workspace. */
+  applyAccountSwitch: (
+    token: string,
+    role: 'freelancer' | 'client',
+    agency: ActiveAgency | null,
+    businessPage: ActiveBusinessPage | null,
+  ) => Promise<void>;
+  setBusinessPage: (page: ActiveBusinessPage | null) => Promise<void>;
+  setAgency: (agency: ActiveAgency | null) => Promise<void>;
   clearAuth: () => Promise<void>;
   hydrateFromStorage: () => Promise<void>;
   setLoading: (loading: boolean) => void;
@@ -30,6 +60,17 @@ interface AuthState {
 
 const TOKEN_KEY = 'hirehub_token';
 const USER_KEY = 'hirehub_user';
+const MODE_KEY = 'vertowork_account_mode';
+
+const accountRoleOf = (user: any): 'freelancer' | 'client' | undefined => {
+  const r = user?.accountRole ?? user?.role;
+  return r === 'freelancer' || r === 'client' ? r : undefined;
+};
+
+const saveMode = (agency: ActiveAgency | null, businessPage: ActiveBusinessPage | null) =>
+  AsyncStorage.setItem(MODE_KEY, JSON.stringify({agency, businessPage})).catch(err =>
+    console.warn('[authStore] Failed to persist account mode:', err),
+  );
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   // Initial state
@@ -38,6 +79,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
   isLoading: false,
   isHydrated: false,
+  agency: null,
+  businessPage: null,
 
   setAuth: async (token: string, user: HireHubUser) => {
     if (!token || !user) {
@@ -45,17 +88,42 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ token: token || null, user: user || null, isAuthenticated: !!(token && user) });
       return;
     }
+    // Every sign-in starts in the account signed up as, like the website.
     const normalizedUser = {
       ...user,
       id: user.id || (user as any)._id || '',
+      accountRole: accountRoleOf(user),
     };
     try {
       await AsyncStorage.setItem(TOKEN_KEY, token);
       await AsyncStorage.setItem(USER_KEY, JSON.stringify(normalizedUser));
-      set({token, user: normalizedUser, isAuthenticated: true});
+      await AsyncStorage.removeItem(MODE_KEY);
+      set({token, user: normalizedUser, isAuthenticated: true, agency: null, businessPage: null});
     } catch (err) {
       console.error('[authStore] Failed to persist auth:', err);
     }
+  },
+
+  applyAccountSwitch: async (token, role, agency, businessPage) => {
+    const current = get().user;
+    if (!current) return;
+    const user = {...current, role, accountRole: accountRoleOf(current)};
+    const nextAgency = role === 'freelancer' ? agency : null;
+    const nextPage = role === 'client' ? businessPage : null;
+    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+    await saveMode(nextAgency, nextPage);
+    set({token, user, agency: nextAgency, businessPage: nextPage});
+  },
+
+  setBusinessPage: async page => {
+    await saveMode(get().agency, page);
+    set({businessPage: page});
+  },
+
+  setAgency: async agency => {
+    await saveMode(agency, get().businessPage);
+    set({agency});
   },
 
   // ─── Clear auth and remove from AsyncStorage ───
@@ -68,10 +136,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await AsyncStorage.removeItem(TOKEN_KEY);
       await AsyncStorage.removeItem(USER_KEY);
+      await AsyncStorage.removeItem(MODE_KEY);
     } catch (err) {
       console.error('[authStore] Failed to clear auth:', err);
     }
-    set({token: null, user: null, isAuthenticated: false});
+    set({token: null, user: null, isAuthenticated: false, agency: null, businessPage: null});
   },
 
   // ─── Restore auth from AsyncStorage on app launch ───
@@ -102,8 +171,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user = {
           ...user,
           id: user.id || (user as any)._id || '',
+          // Sessions from before the account switch: the role then was the sign-up role.
+          accountRole: accountRoleOf(user),
         };
-        set({token, user, isAuthenticated: true});
+        let mode: any = null;
+        try {
+          mode = JSON.parse((await AsyncStorage.getItem(MODE_KEY)) || 'null');
+        } catch (_) {}
+        set({
+          token,
+          user,
+          isAuthenticated: true,
+          agency: user.role === 'freelancer' ? mode?.agency ?? null : null,
+          businessPage: user.role === 'client' ? mode?.businessPage ?? null : null,
+        });
         console.log('[authStore] Authenticated user:', user.email);
       } else {
         // Token or user missing — ensure storage is fully cleared to avoid partial state
