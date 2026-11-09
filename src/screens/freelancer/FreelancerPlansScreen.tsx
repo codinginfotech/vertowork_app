@@ -80,7 +80,10 @@ support@freelancehub.com
 };
 
 // ── Main Screen ────────────────────────────────────────────────
-export default function FreelancerPlansScreen() {
+import {useAgencyMode} from '../../hooks/useAccount';
+import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
+
+function FreelancerPlansScreenInner() {
   const {width} = useWindowDimensions();
   const navigation = useNavigation();
   const {user} = useAuthStore();
@@ -696,3 +699,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 });
+
+/** Agency mode: agency plans and bids are bought on the website. */
+export default function FreelancerPlansScreen() {
+  const agency = useAgencyMode();
+  if (agency) return <AgencyPurchaseOnWebsite title="Agency Plans" path="/freelancer-plans" />;
+  return <FreelancerPlansScreenInner />;
+}

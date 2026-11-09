@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
+import AgencyResults from '../../components/agency/AgencyResults';
 import { useGetAllFreelancerProfiles, useGetSavedFreelancers, useSaveFreelancer, useUnsaveFreelancer } from '../../hooks/useProfile';
 import { useNavigation } from '@react-navigation/native';
 import { SkeletonTalentList } from '../../components/common/SkeletonLoader';
@@ -22,6 +23,13 @@ import { SkeletonTalentList } from '../../components/common/SkeletonLoader';
 export default function ClientFindTalentScreen() {
   const navigation = useNavigation<any>();
   const [search, setSearch] = useState('');
+  // Find Talent → Freelancers | Agencies, as on the website.
+  const [tab, setTab] = useState<'freelancers' | 'agencies'>('freelancers');
+  const [agencySearch, setAgencySearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setAgencySearch(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
   const [minRate, setMinRate] = useState('');
   const [maxRate, setMaxRate] = useState('');
   const [location, setLocation] = useState('');
@@ -194,7 +202,7 @@ export default function ClientFindTalentScreen() {
         <View style={styles.searchInputWrap}>
           <Icon name="search" size={16} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
-            placeholder="Search freelancers by title/skills..."
+            placeholder={tab === 'agencies' ? 'Search agencies by name, services, skills...' : 'Search freelancers by title/skills...'}
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
@@ -202,12 +210,36 @@ export default function ClientFindTalentScreen() {
             style={styles.searchInput}
           />
         </View>
-        <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFilterModal(true)}>
-          <Icon name="sliders" size={18} color={Colors.accentNavy} />
-        </TouchableOpacity>
+        {tab === 'freelancers' && (
+          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFilterModal(true)}>
+            <Icon name="sliders" size={18} color={Colors.accentNavy} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {isLoading ? (
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+        {(['freelancers', 'agencies'] as const).map(t => (
+          <TouchableOpacity
+            key={t}
+            onPress={() => setTab(t)}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 999,
+              backgroundColor: tab === t ? Colors.accentNavy : Colors.white,
+              borderWidth: 1,
+              borderColor: tab === t ? Colors.accentNavy : Colors.gray200,
+            }}>
+            <Text style={{ fontFamily: Fonts.family, fontSize: 13, color: tab === t ? Colors.white : Colors.text, fontWeight: '600' }}>
+              {t === 'freelancers' ? 'Freelancers' : 'Agencies'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {tab === 'agencies' ? (
+        <AgencyResults search={agencySearch} />
+      ) : isLoading ? (
         <SkeletonTalentList count={3} />
       ) : freelancers.length === 0 ? (
         <FlatList

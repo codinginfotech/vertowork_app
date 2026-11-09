@@ -75,6 +75,10 @@ export type MainStackParamList = {
   SkillzForm: {id?: string} | undefined;
   /** Account switch: a new client account (business page). */
   CreateBusinessPage: undefined;
+  /** Freelancer sign-ups only, one agency each. */
+  CreateAgency: undefined;
+  /** An agency's public profile (website: /agency/:slug). */
+  AgencyProfile: {slug: string};
 };
 
 // Re-export for use in screens
@@ -122,6 +126,8 @@ import SkillzFormScreen from '../screens/skillz/SkillzFormScreen';
 
 // Accounts: client accounts and agencies
 import CreateBusinessPageScreen from '../screens/account/CreateBusinessPageScreen';
+import CreateAgencyScreen from '../screens/account/CreateAgencyScreen';
+import AgencyProfileScreen from '../screens/account/AgencyProfileScreen';
 
 
 // ── Stack Navigators ─────────────────────────────────────────
@@ -193,6 +199,8 @@ function MainNavigator() {
       <MainStack.Screen name="MySkillz" component={MySkillzScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="SkillzForm" component={SkillzFormScreen} options={{animation: 'slide_from_bottom'}} />
       <MainStack.Screen name="CreateBusinessPage" component={CreateBusinessPageScreen} options={{animation: 'slide_from_right'}} />
+      <MainStack.Screen name="CreateAgency" component={CreateAgencyScreen} options={{animation: 'slide_from_right'}} />
+      <MainStack.Screen name="AgencyProfile" component={AgencyProfileScreen} options={{animation: 'slide_from_right'}} />
     </MainStack.Navigator>
   );
 }

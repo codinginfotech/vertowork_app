@@ -1,0 +1,285 @@
+/**
+ * The agency's dashboard (website: /agency-dashboard). Agency mode opens here
+ * instead of the freelancer Overview. Same sections, permissions and wording.
+ */
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
+import { useNavigation } from '@react-navigation/native';
+import { Colors, Fonts, Spacing, Typography } from '../../theme';
+import { WEB_BASE_URL } from '../../config/env';
+import { useAccountSwitch, useActiveAgency } from '../../hooks/useAccount';
+import { useFreelancerPlans } from '../../hooks/usePayment';
+import type { MyAgency } from '../../api/agencyApi';
+import AgencyLogo, { AgencyTag } from '../../components/account/AgencyLogo';
+import FreelancerDrawer from '../../components/common/FreelancerDrawer';
+import { agencyStyles as s, Btn, NoPermission, SectionTitle } from '../../components/agency/TeamUi';
+import AgencyTeamSection from '../../components/agency/AgencyTeamSection';
+import AgencyPermissionsSection from '../../components/agency/AgencyPermissionsSection';
+import AgencyProfileEditor from '../../components/agency/AgencyProfileEditor';
+import AgencyDocumentsSection from '../../components/agency/AgencyDocumentsSection';
+import AgencyProposalsSection from '../../components/agency/AgencyProposalsSection';
+import AgencyRecommendedJobs from '../../components/agency/AgencyRecommendedJobs';
+
+const SECTIONS = [
+  { label: 'Overview', value: 'overview' },
+  { label: 'Agency Profile', value: 'profile' },
+  { label: 'Current Jobs', value: 'current' },
+  { label: 'Completed Jobs', value: 'completed' },
+  { label: 'Proposals', value: 'proposals' },
+  { label: 'Team', value: 'team' },
+  { label: 'Payments', value: 'settings-payments' },
+  { label: 'Team & Permissions', value: 'settings-permissions' },
+  { label: 'Verification', value: 'settings-verification' },
+];
+
+export default function AgencyDashboardScreen() {
+  const navigation = useNavigation<any>();
+  const { agency, memberCount, isLoading, isError, refetch, active } = useActiveAgency();
+  const { switchAccount, switching } = useAccountSwitch();
+  const [section, setSection] = useState('overview');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const openPublic = () => agency && navigation.navigate('AgencyProfile', { slug: agency.slug });
+
+  const header = (
+    <View style={styles.header}>
+      <TouchableOpacity onPress={() => setDrawerOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <Icon name="menu" size={22} color={Colors.text} />
+      </TouchableOpacity>
+      <Text style={styles.headerTitle} numberOfLines={1}>{agency?.name || active?.name || 'Agency'}</Text>
+      <TouchableOpacity onPress={() => navigation.navigate('Notifications')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <Icon name="bell" size={20} color={Colors.text} />
+      </TouchableOpacity>
+    </View>
+  );
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        {header}
+        <ActivityIndicator color={Colors.accent} style={{ marginTop: 40 }} />
+      </SafeAreaView>
+    );
+  }
+
+  // Removed from the agency since the switch, or it was closed.
+  if (isError || !agency) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        {header}
+        <View style={{ padding: Spacing.xl, alignItems: 'center', gap: Spacing.md }}>
+          <Icon name="briefcase" size={34} color={Colors.accentNavy} />
+          <Text style={s.strong}>This agency isn't available</Text>
+          <Text style={[s.body, { textAlign: 'center' }]}>You may have been removed from it. Switch back to your freelancer account.</Text>
+          <Btn label="Switch to Freelancer" loading={!!switching} onPress={() => switchAccount({ kind: 'freelancer' })} />
+        </View>
+        <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      </SafeAreaView>
+    );
+  }
+
+  const perms = agency.myPermissions;
+  const content = (() => {
+    switch (section) {
+      case 'profile':
+        return <AgencyProfileEditor agency={agency} onOpenPublic={openPublic} />;
+      case 'team':
+        return <AgencyTeamSection agency={agency} />;
+      case 'current':
+      case 'completed':
+        // The freelancer job lists: in agency mode the server returns the agency's jobs.
+        return perms.view_jobs ? (
+          <View style={s.card}>
+            <SectionTitle title={section === 'current' ? 'Current Jobs' : 'Completed Jobs'} sub="The agency's jobs and contracts." />
+            <Btn label="Open" onPress={() => navigation.navigate('FreelancerHome', { screen: section === 'current' ? 'Current' : 'Completed' })} />
+          </View>
+        ) : (
+          <NoPermission what="the agency's jobs" />
+        );
+      case 'proposals':
+        return perms.view_jobs ? <AgencyProposalsSection agency={agency} /> : <NoPermission what="the agency's proposals" />;
+      case 'settings-permissions':
+        return <AgencyPermissionsSection agency={agency} />;
+      case 'settings-verification':
+        return perms.manage_documents ? <AgencyDocumentsSection agencyId={agency._id} /> : <NoPermission what="the agency's verification documents" />;
+      case 'settings-payments':
+        return perms.view_payments ? (
+          <View style={s.card}>
+            <SectionTitle
+              title="Agency payments"
+              sub="Earnings from the agency's jobs, payments in progress, transactions and the agency wallet are in the Payment Center."
+            />
+            <Btn label="Open Payment Center" onPress={() => navigation.navigate('PaymentCenter')} />
+          </View>
+        ) : (
+          <NoPermission what="the agency's payments" />
+        );
+      default:
+        return <AgencyOverview agency={agency} memberCount={memberCount} onOpen={setSection} />;
+    }
+  })();
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      {header}
+      <ScrollView
+        contentContainerStyle={{ padding: Spacing.base, paddingBottom: Spacing['4xl'] }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={Colors.accent}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await refetch();
+              setRefreshing(false);
+            }}
+          />
+        }>
+        <AgencySummary agency={agency} memberCount={memberCount} onOpenPublic={openPublic} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+          {SECTIONS.map(it => (
+            <TouchableOpacity
+              key={it.value}
+              onPress={() => setSection(it.value)}
+              style={[styles.chip, section === it.value && styles.chipActive]}>
+              <Text style={[styles.chipText, section === it.value && styles.chipTextActive]}>{it.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+        {content}
+      </ScrollView>
+      <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
+    </SafeAreaView>
+  );
+}
+
+/** Sidebar of the website's dashboard: identity, team, role, bids, plan. */
+function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency; memberCount: number; onOpenPublic: () => void }) {
+  const { data: plans } = useFreelancerPlans();
+  const bids = plans?.subscription?.bidsRemaining;
+  const plan = agency.plan;
+  return (
+    <View style={s.card}>
+      <View style={s.row}>
+        <AgencyLogo name={agency.name} logo={agency.logo} size={56} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name} numberOfLines={1}>{agency.name}</Text>
+          <AgencyTag verified={agency.verified} />
+          {agency.tagline ? <Text style={[s.muted, { marginTop: 4 }]} numberOfLines={2}>{agency.tagline}</Text> : null}
+          {agency.location ? (
+            <View style={[s.row, { gap: 4, marginTop: 2 }]}>
+              <Icon name="map-pin" size={12} color={Colors.gray500} />
+              <Text style={s.muted}>{agency.location}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <View style={[s.row, { marginTop: 12 }]}>
+        <Stat value={String(memberCount)} label="Team members" />
+        <Stat value={agency.myRole} label="Your role" />
+        <Stat value={bids == null ? '…' : String(bids)} label="Agency bids" />
+      </View>
+      <View style={styles.planBox}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.muted}>Plan</Text>
+          <Text style={s.strong}>{plan?.isPlus ? '👑 Agency Plus' : 'Agency Basic'}</Text>
+          <Text style={s.muted}>
+            {plan?.isPlus
+              ? `Unlimited team members${plan.planExpiry ? ` · renews by ${new Date(plan.planExpiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+              : `Up to ${plan?.memberLimit ?? 3} team members and basic bids.`}
+          </Text>
+        </View>
+        {/* Agency plans and bids are bought on the website. */}
+        <Btn
+          small
+          kind={plan?.isPlus ? 'secondary' : 'accent'}
+          label={plan?.isPlus ? 'Manage on website' : 'Upgrade on website'}
+          onPress={() => Linking.openURL(`${WEB_BASE_URL}/freelancer-plans`).catch(() => {})}
+        />
+      </View>
+      <Btn kind="secondary" label="View public profile" onPress={onOpenPublic} style={{ marginTop: 10 }} />
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[s.strong, { textTransform: 'capitalize' }]}>{value}</Text>
+      <Text style={s.muted}>{label}</Text>
+    </View>
+  );
+}
+
+function AgencyOverview({ agency, memberCount, onOpen }: { agency: MyAgency; memberCount: number; onOpen: (s: string) => void }) {
+  const steps = [
+    { done: !!agency.logo, label: 'Add your agency logo', section: 'profile' },
+    { done: agency.about.trim().length >= 50, label: 'Write an “About” of at least 50 characters', section: 'profile' },
+    { done: agency.services.length > 0, label: 'List the services you offer', section: 'profile' },
+    { done: agency.portfolio.length > 0, label: 'Add a portfolio project', section: 'profile' },
+    { done: memberCount > 1, label: 'Invite your first team member', section: 'team' },
+    { done: agency.verified, label: 'Verify your agency', section: 'settings-verification' },
+  ];
+  const done = steps.filter(x => x.done).length;
+  return (
+    <View>
+      <SectionTitle
+        title={`Welcome to ${agency.name}`}
+        sub="You're working as your agency. Switch back to Freelancer anytime from the menu."
+      />
+      <View style={s.card}>
+        <View style={[s.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
+          <Text style={s.strong}>Set up your agency</Text>
+          <Text style={s.muted}>{done} of {steps.length} done</Text>
+        </View>
+        {steps.map(st => (
+          <TouchableOpacity key={st.label} style={[s.row, { paddingVertical: 7 }]} onPress={() => onOpen(st.section)}>
+            <View style={[styles.check, st.done && styles.checkDone]}>
+              {st.done ? <Icon name="check" size={12} color={Colors.white} /> : null}
+            </View>
+            <Text style={[s.body, st.done && { color: Colors.gray400 }]}>{st.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <AgencyRecommendedJobs />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: Colors.primaryLight },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+  },
+  headerTitle: { flex: 1, fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
+  name: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text, marginBottom: 4 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: Colors.primaryLight, borderRadius: 10, paddingVertical: 8 },
+  planBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.gray200 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray200, marginRight: 6 },
+  chipActive: { backgroundColor: Colors.accentNavy, borderColor: Colors.accentNavy },
+  chipText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text },
+  chipTextActive: { color: Colors.white, fontWeight: Typography.semibold },
+  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Colors.gray300, alignItems: 'center', justifyContent: 'center' },
+  checkDone: { backgroundColor: Colors.accentNavy, borderColor: Colors.accentNavy },
+});

@@ -8,6 +8,7 @@ import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { useNavigation } from '@react-navigation/native';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -17,6 +18,7 @@ const getInitials = (name: string = '') => {
 const AVATAR_COLORS = ['#6366f1', '#22c55e', '#f97316', '#3b82f6', '#ec4899', '#14b8a6'];
 
 export default function ClientCompletedJobsScreen() {
+  const navigation = useNavigation<any>();
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -76,7 +78,12 @@ export default function ClientCompletedJobsScreen() {
                     <Text style={styles.avatarText}>{getInitials(freelancer.name)}</Text>
                   </View>
                   <View style={styles.freelancerInfo}>
-                    <Text style={styles.freelancerName}>{freelancer.name || 'Anonymous'}</Text>
+                    <Text
+                      style={styles.freelancerName}
+                      onPress={freelancer.accountType === 'agency' && freelancer.slug ? () => navigation.navigate('AgencyProfile', { slug: freelancer.slug }) : undefined}>
+                      {freelancer.name || 'Anonymous'}
+                      {freelancer.accountType === 'agency' ? ' (Agency)' : ''}
+                    </Text>
                     <Text style={styles.freelancerLocation}>{freelancer.location || 'Unknown'}</Text>
                   </View>
                   <View style={styles.completedBadge}>

@@ -30,6 +30,7 @@ import {
   useGetResumeVideosByUserId,
 } from '../../hooks/useProfile';
 import {findOrCreateChat} from '../../api/chatApi';
+import AgencyLogo, {AgencyTag} from '../../components/account/AgencyLogo';
 import {formatBudget} from '../../utils/currency';
 import {API_BASE_URL} from '../../config/env';
 import {MainStackParamList} from '../../navigation/AppNavigator';
@@ -272,6 +273,9 @@ function ProposalCard({
   const hasVideo = videos.length > 0;
   const isShortlisted = p.status === 'shortlisted';
   const name = p.freelancerProfile?.name || 'Freelancer';
+  // A proposal from an agency: its logo, tag and public profile (website job page).
+  const agency = p.freelancerProfile?.accountType === 'agency' ? p.freelancerProfile : null;
+  const cardNavigation = useNavigation<any>();
   const initials = name
     .split(' ')
     .slice(0, 2)
@@ -282,11 +286,20 @@ function ProposalCard({
   return (
     <View style={[styles.card, isShortlisted && styles.cardShortlisted]}>
       <View style={styles.cardTop}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
-        </View>
+        {agency ? (
+          <AgencyLogo name={name} logo={agency.logoUrl || agency.logo} size={44} />
+        ) : (
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+        )}
         <View style={{flex: 1}}>
-          <Text style={styles.name}>{name}</Text>
+          <Text
+            style={[styles.name, agency && {textDecorationLine: 'underline'}]}
+            onPress={agency?.slug ? () => cardNavigation.navigate('AgencyProfile', {slug: agency.slug}) : undefined}>
+            {name}
+          </Text>
+          {agency ? <AgencyTag verified={!!agency.verified} /> : null}
           <Text style={styles.subtle}>
             {formatBudget(p.bidAmount, p.currency)}
             {p.estimatedDuration ? ` · ${p.estimatedDuration}` : ''}

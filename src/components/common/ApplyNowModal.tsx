@@ -54,7 +54,10 @@ interface Props {
 
 const MIN_COVER_LENGTH = 50;
 
-export default function ApplyNowModal({visible, job, onClose, onSuccess}: Props) {
+import {useActiveAgency} from '../../hooks/useAccount';
+import {NoProposalPermissionModal} from '../agency/AgencyGates';
+
+function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
   const queryClient = useQueryClient();
   const {user} = useAuthStore();
   const {data: membershipStatus} = useGetFreelancerMembershipStatus();
@@ -1387,3 +1390,15 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
 });
+
+/**
+ * Agency mode: the agency applies with its bids, which needs "Send proposals"
+ * (the server checks it too).
+ */
+export default function ApplyNowModal(props: Props) {
+  const {active, agency} = useActiveAgency();
+  if (active && agency && !agency.myPermissions.send_proposals) {
+    return <NoProposalPermissionModal visible={props.visible} agencyName={agency.name} onClose={props.onClose} />;
+  }
+  return <ApplyNowModalInner {...props} />;
+}

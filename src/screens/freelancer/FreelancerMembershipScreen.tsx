@@ -35,7 +35,10 @@ import {
 import {useAuthStore} from '../../store/authStore';
 import {SkeletonCard, SkeletonText, SkeletonBox} from '../../components/common/SkeletonLoader';
 
-export default function FreelancerMembershipScreen() {
+import {useAgencyMode} from '../../hooks/useAccount';
+import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
+
+function FreelancerMembershipScreenInner() {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const {user} = useAuthStore();
@@ -770,3 +773,10 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
 });
+
+/** Agency mode: agency plans and bids are bought on the website. */
+export default function FreelancerMembershipScreen() {
+  const agency = useAgencyMode();
+  if (agency) return <AgencyPurchaseOnWebsite title="Buy Bids for Your Agency" path="/freelancer-membership" />;
+  return <FreelancerMembershipScreenInner />;
+}

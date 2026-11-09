@@ -11,8 +11,37 @@ import FreelancerCompletedJobsScreen from '../screens/freelancer/FreelancerCompl
 import FreelancerBidInsightsScreen from '../screens/freelancer/FreelancerBidInsightsScreen';
 import MessagesScreen from '../screens/chat/MessagesScreen';
 import {useChatStore} from '../store/chatStore';
+import AgencyDashboardScreen from '../screens/account/AgencyDashboardScreen';
+import {useActiveAgency, useAgencyMode} from '../hooks/useAccount';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
+
+/** Agency mode opens the agency's dashboard (website: /agency-dashboard). */
+function OverviewTab() {
+  return useAgencyMode() ? <AgencyDashboardScreen /> : <FreelancerOverviewScreen />;
+}
+
+/** In agency mode the job lists are the agency's: "See jobs & contracts" needed. */
+function withJobsPermission(Screen: React.ComponentType<any>) {
+  return function JobsTab(props: any) {
+    const {active, agency} = useActiveAgency();
+    if (active && agency && !agency.myPermissions.view_jobs) {
+      return (
+        <SafeAreaView style={styles.noAccess}>
+          <Icon name="lock" size={28} color={Colors.accentNavy} />
+          <Text style={styles.noAccessTitle}>No access</Text>
+          <Text style={styles.noAccessText}>
+            You don't have permission to see the agency's jobs. Ask the agency owner or an admin.
+          </Text>
+        </SafeAreaView>
+      );
+    }
+    return <Screen {...props} />;
+  };
+}
+const CurrentTab = withJobsPermission(FreelancerCurrentJobsScreen);
+const CompletedTab = withJobsPermission(FreelancerCompletedJobsScreen);
 
 function MessageTabIcon({color, size}: {color: string; size: number}) {
   const {totalUnread} = useChatStore();
@@ -54,9 +83,9 @@ export default function FreelancerNavigator() {
           return <Icon name="home" size={size} color={color} />;
         },
       })}>
-      <Tab.Screen name="Overview" component={FreelancerOverviewScreen} />
-      <Tab.Screen name="Current" component={FreelancerCurrentJobsScreen} />
-      <Tab.Screen name="Completed" component={FreelancerCompletedJobsScreen} />
+      <Tab.Screen name="Overview" component={OverviewTab} />
+      <Tab.Screen name="Current" component={CurrentTab} />
+      <Tab.Screen name="Completed" component={CompletedTab} />
       <Tab.Screen name="Bids" component={FreelancerBidInsightsScreen} />
       <Tab.Screen name="Messages" component={MessagesScreen} />
     </Tab.Navigator>
@@ -64,6 +93,9 @@ export default function FreelancerNavigator() {
 }
 
 const styles = StyleSheet.create({
+  noAccess: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8, backgroundColor: Colors.primaryLight},
+  noAccessTitle: {fontFamily: Fonts.family, fontSize: 17, fontWeight: '700', color: Colors.text},
+  noAccessText: {fontFamily: Fonts.family, fontSize: 13, color: Colors.textSecondary, textAlign: 'center'},
   badge: {
     position: 'absolute',
     top: -4,
