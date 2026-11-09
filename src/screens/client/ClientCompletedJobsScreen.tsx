@@ -7,6 +7,7 @@ import { SkeletonJobList } from '../../components/common/SkeletonLoader';
 import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import HireForJobModal from '../../components/common/HireForJobModal';
+import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -24,7 +25,8 @@ export default function ClientCompletedJobsScreen() {
   // Rehire modal state
   const [hireFreelancer, setHireFreelancer] = useState<{ id: string; name: string } | null>(null);
 
-  const { data, isLoading, refetch } = useCompletedJobs(page, 10);
+  const businessId = useActiveBusinessPageId();
+  const { data, isLoading, refetch } = useCompletedJobs(page, 10, businessId);
   const jobs = data?.jobs || [];
 
   const onRefresh = async () => {

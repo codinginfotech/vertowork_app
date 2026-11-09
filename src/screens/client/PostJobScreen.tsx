@@ -15,6 +15,7 @@ import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../..
 import ClientHeader from '../../components/common/ClientHeader';
 import { useCreateJobDraft, useUpdateJobDraft, useFreelancerCategories } from '../../hooks/useProfile';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
 export default function PostJobScreen() {
   const route = useRoute<any>();
@@ -36,6 +37,9 @@ export default function PostJobScreen() {
 
   const { data: catData, isLoading: catLoading } = useFreelancerCategories();
   const createDraft = useCreateJobDraft();
+  // Posting from a client account tags the job with it (website: ?businessId=).
+  const activeBusinessId = useActiveBusinessPageId();
+  const businessPageId: string | undefined = draftData?.businessPageId || activeBusinessId;
   const updateDraft = useUpdateJobDraft();
 
   const categories = catData?.categories || [];
@@ -86,6 +90,7 @@ export default function PostJobScreen() {
       projectDuration: duration,
       experienceLevel: expLevel,
       paymentOption,
+      ...(businessPageId ? { businessPageId } : {}),
     };
   };
 

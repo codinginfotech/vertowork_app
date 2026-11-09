@@ -73,6 +73,8 @@ export type MainStackParamList = {
   MySkillz: undefined;
   /** No id = post a new Skillz; id = edit that one. */
   SkillzForm: {id?: string} | undefined;
+  /** Account switch: a new client account (business page). */
+  CreateBusinessPage: undefined;
 };
 
 // Re-export for use in screens
@@ -117,6 +119,9 @@ import SkillzBrowseScreen from '../screens/skillz/SkillzBrowseScreen';
 import SkillzDetailScreen from '../screens/skillz/SkillzDetailScreen';
 import MySkillzScreen from '../screens/skillz/MySkillzScreen';
 import SkillzFormScreen from '../screens/skillz/SkillzFormScreen';
+
+// Accounts: client accounts and agencies
+import CreateBusinessPageScreen from '../screens/account/CreateBusinessPageScreen';
 
 
 // ── Stack Navigators ─────────────────────────────────────────
@@ -187,6 +192,7 @@ function MainNavigator() {
       <MainStack.Screen name="SkillzDetail" component={SkillzDetailScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="MySkillz" component={MySkillzScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="SkillzForm" component={SkillzFormScreen} options={{animation: 'slide_from_bottom'}} />
+      <MainStack.Screen name="CreateBusinessPage" component={CreateBusinessPageScreen} options={{animation: 'slide_from_right'}} />
     </MainStack.Navigator>
   );
 }

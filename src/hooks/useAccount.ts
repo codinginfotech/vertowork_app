@@ -46,6 +46,14 @@ export const actingUserId = (): string => {
   return s.user?.role === 'freelancer' && s.agency?._id ? s.agency._id : s.user?.id || '';
 };
 
+/**
+ * The client account the client side works in (website: /business-dashboard/:id),
+ * or undefined for the default Client account. Job lists and new jobs use it.
+ */
+export function useActiveBusinessPageId(): string | undefined {
+  return useAuthStore(s => (s.user?.role === 'client' ? s.businessPage?._id : undefined));
+}
+
 /** True when the account was signed up as a freelancer (website: hasBusinessPages). */
 export function useIsFreelancerSignup(): boolean {
   return useAuthStore(s => s.user?.accountRole === 'freelancer');

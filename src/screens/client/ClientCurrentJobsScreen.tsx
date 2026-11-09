@@ -8,6 +8,7 @@ import { SkeletonJobList } from '../../components/common/SkeletonLoader';
 import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import { useNavigation } from '@react-navigation/native';
+import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   active: { bg: '#dcfce7', text: '#16a34a' },
@@ -22,7 +23,9 @@ export default function ClientCurrentJobsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
 
-  const { data, isLoading, refetch } = useCurrentJobsClients();
+  // A client account shows only its own jobs (website: business dashboard).
+  const businessId = useActiveBusinessPageId();
+  const { data, isLoading, refetch } = useCurrentJobsClients(businessId);
   const jobs = data?.jobs || [];
 
   const onRefresh = async () => {

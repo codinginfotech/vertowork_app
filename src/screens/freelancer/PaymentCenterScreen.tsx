@@ -43,6 +43,8 @@ import {
   type WalletTransaction,
 } from '../../hooks/usePayment';
 import {useAuthStore} from '../../store/authStore';
+import {useActiveAgency, useBusinessPages} from '../../hooks/useAccount';
+import ClientSpendingSummary from '../../components/account/ClientSpendingSummary';
 import type {MainStackParamList} from '../../navigation/AppNavigator';
 import {SkeletonJobList, SkeletonCard} from '../../components/common/SkeletonLoader';
 
@@ -125,6 +127,16 @@ export default function PaymentCenterScreen() {
     refetch: refetchTx,
   } = useWalletTransactions(txFilter);
   const {data: earnings, isLoading: earningsLoading, refetch: refetchEarnings} = useEarningsDashboard();
+
+  // Agency mode: the agency's wallet (needs "View payments page"); it only
+  // receives job earnings, so there's no Add Money (website PaymentCenter).
+  const {active: agencyMode, agency} = useActiveAgency();
+  // Freelancer sign-ups with client accounts also see their client spending.
+  const isFreelancerMode = user?.role === 'freelancer';
+  const {data: pagesData} = useBusinessPages(isFreelancerMode && !agencyMode);
+  const pageCount = pagesData?.businessPages.length ?? 0;
+  const hasBusinessPages = isFreelancerMode && !agencyMode && pageCount > 0;
+  const [viewMode, setViewMode] = useState<'freelancer' | 'business'>('freelancer');
 
   const createOrder = useCreateWalletOrder();
   const verifyPayment = useVerifyWalletPayment();
@@ -237,6 +249,27 @@ export default function PaymentCenterScreen() {
     );
   };
 
+  if (agencyMode && agency && !agency.myPermissions.view_payments) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Icon name="arrow-left" size={20} color={Colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Payment Center</Text>
+          <View style={{width: 36}} />
+        </View>
+        <View style={{padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm}}>
+          <Icon name="lock" size={32} color={Colors.accentNavy} />
+          <Text style={[styles.headerTitle, {textAlign: 'center'}]}>No access to {agency.name}'s payments</Text>
+          <Text style={{fontFamily: Fonts.family, color: Colors.textSecondary, textAlign: 'center'}}>
+            Ask the agency owner or an admin for the “View payments page” permission. Your own earnings are on your freelancer account.
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
@@ -276,7 +309,33 @@ export default function PaymentCenterScreen() {
         {/* ════════════════════════════════════════
             TAB 1 — OVERVIEW (Earnings Dashboard)
         ════════════════════════════════════════ */}
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && hasBusinessPages && (
+          <View style={[styles.walletTabBar, {marginBottom: Spacing.md}]}>
+            {([
+              {id: 'freelancer', label: 'Freelancer Earnings', icon: 'trending-up'},
+              {id: 'business', label: 'Client Account Spending', icon: 'briefcase'},
+            ] as const).map(t => (
+              <TouchableOpacity
+                key={t.id}
+                style={[styles.walletTabBtn, viewMode === t.id && styles.walletTabBtnActive]}
+                onPress={() => setViewMode(t.id)}>
+                <Icon name={t.icon} size={14} color={viewMode === t.id ? '#1B365D' : Colors.textMuted} />
+                <Text style={[styles.walletTabText, viewMode === t.id && styles.walletTabTextActive]} numberOfLines={1}>
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {activeTab === 'overview' && hasBusinessPages && viewMode === 'business' && (
+          <View style={{gap: Spacing.sm}}>
+            <Text style={{fontFamily: Fonts.family, color: Colors.textSecondary, fontSize: Typography.sm}}>
+              Spending across {pageCount} client account{pageCount > 1 ? 's' : ''}
+            </Text>
+            <ClientSpendingSummary />
+          </View>
+        )}
+        {activeTab === 'overview' && (!hasBusinessPages || viewMode === 'freelancer') && (
           <View style={{gap: Spacing.md}}>
 
             {/* ── Earnings Stats Cards ── */}
@@ -388,7 +447,7 @@ export default function PaymentCenterScreen() {
 
             {/* ── Quick Actions ── */}
             <View style={styles.quickActionsRow}>
-              <TouchableOpacity
+              {!agencyMode && <TouchableOpacity
                 style={styles.quickAction}
                 onPress={() => { setActiveTab('wallet'); setWalletTab('add'); }}>
                 <View style={[styles.quickActionIcon, {backgroundColor: '#eff6ff'}]}>
@@ -396,7 +455,7 @@ export default function PaymentCenterScreen() {
                 </View>
                 <Text style={styles.quickActionTitle}>Add Money</Text>
                 <Text style={styles.quickActionSub}>UPI · Card · Net Banking</Text>
-              </TouchableOpacity>
+              </TouchableOpacity>}
               <TouchableOpacity
                 style={styles.quickAction}
                 onPress={() => setActiveTab('withdraw')}>
@@ -505,7 +564,7 @@ export default function PaymentCenterScreen() {
                 {id: 'balance', label: 'Balance', icon: 'credit-card'},
                 {id: 'add', label: 'Add Money', icon: 'plus-circle'},
                 {id: 'history', label: 'History', icon: 'clock'},
-              ] as {id: WalletTab; label: string; icon: string}[]).map(t => (
+              ] as {id: WalletTab; label: string; icon: string}[]).filter(t => !(agencyMode && t.id === 'add')).map(t => (
                 <TouchableOpacity
                   key={t.id}
                   style={[styles.walletTabBtn, walletTab === t.id && styles.walletTabBtnActive]}
@@ -561,13 +620,13 @@ export default function PaymentCenterScreen() {
 
                 {/* Quick actions */}
                 <View style={styles.quickActionsRow}>
-                  <TouchableOpacity style={styles.quickAction} onPress={() => setWalletTab('add')}>
+                  {!agencyMode && <TouchableOpacity style={styles.quickAction} onPress={() => setWalletTab('add')}>
                     <View style={[styles.quickActionIcon, {backgroundColor: '#eff6ff'}]}>
                       <Icon name="plus-circle" size={22} color="#1B365D" />
                     </View>
                     <Text style={styles.quickActionTitle}>Add Money</Text>
                     <Text style={styles.quickActionSub}>UPI · Card · Net Banking</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity>}
                   <TouchableOpacity style={styles.quickAction} onPress={() => setWalletTab('history')}>
                     <View style={[styles.quickActionIcon, {backgroundColor: '#fff7ed'}]}>
                       <Icon name="clock" size={22} color={Colors.accent} />
@@ -599,7 +658,7 @@ export default function PaymentCenterScreen() {
             )}
 
             {/* ── Add Money Tab ── */}
-            {walletTab === 'add' && (
+            {!agencyMode && walletTab === 'add' && (
               <View style={{gap: Spacing.md}}>
                 {/* Quick amounts */}
                 <View style={styles.addCard}>

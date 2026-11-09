@@ -18,6 +18,7 @@ import ClientDrawer from '../../components/common/ClientDrawer';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import HireForJobModal from '../../components/common/HireForJobModal';
+import ClientAccountCard from '../../components/account/ClientAccountCard';
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(/\s+/);
@@ -75,6 +76,9 @@ export default function ClientOverviewScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
+
+        {/* Working in an extra client account: which one */}
+        <ClientAccountCard />
 
         {/* Header Title */}
         <View style={styles.header}>
