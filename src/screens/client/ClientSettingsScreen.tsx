@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import {
-  useGetClientMembershipPlan,
+  useGetClientMembershipStatus,
   useGetContactsInfo,
   useContactsInfoEdit,
 } from '../../hooks/useProfile';
@@ -79,16 +79,22 @@ const openWebPage = async (path: string) => {
 export default function ClientSettingsScreen() {
   const { user, clearAuth } = useAuthStore();
   const navigation = useNavigation<any>();
-  const { data: plan } = useGetClientMembershipPlan();
+  // The user's own subscription (…/membership/plan is the plans catalogue).
+  const { data: statusData } = useGetClientMembershipStatus();
+  const subscription = statusData?.subscription;
   const { data: contactInfo } = useGetContactsInfo({ userId: user?.id || '' });
   const contactEdit = useContactsInfoEdit();
 
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
 
-  useEffect(() => {
+  // Seed the form from the saved contact (also on open, dropping unsaved edits).
+  const seedContactForm = () => {
     const c = (contactInfo as any)?.contact;
-    if (!c) return;
+    if (!c) {
+      setContactForm(EMPTY_CONTACT);
+      return;
+    }
     setContactForm({
       phone: c.phone ?? '',
       companyName: c.companyName ?? '',
@@ -99,7 +105,12 @@ export default function ClientSettingsScreen() {
       zipCode: c.location?.zipCode ?? '',
       country: c.location?.country ?? '',
     });
-  }, [contactInfo]);
+  };
+
+  const openContactModal = () => {
+    seedContactForm();
+    setContactModalOpen(true);
+  };
 
   const handleSaveContact = async () => {
     if (!user?.id) return;
@@ -120,7 +131,7 @@ export default function ClientSettingsScreen() {
       { text: 'Sign Out', style: 'destructive', onPress: () => clearAuth() },
     ]);
   };
-  66
+
   const sections: Array<{ title: string; items: SettingItem[] }> = [
     {
       title: 'Account',
@@ -131,15 +142,15 @@ export default function ClientSettingsScreen() {
           icon: '📍',
           label: 'Contact Info',
           sub: (contactInfo as any)?.contact?.phone || 'Add phone & address',
-          onPress: () => setContactModalOpen(true),
+          onPress: openContactModal,
         },
       ],
     },
     {
       title: 'Membership',
       items: [
-        { icon: '💎', label: 'Current Plan', sub: plan?.planName || plan?.plan || 'Free Plan', onPress: () => openWebPage('/client-membership') },
-        { icon: '🪙', label: 'Bits Balance', sub: `${plan?.bitsRemaining ?? plan?.subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
+        { icon: '💎', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan`, onPress: () => openWebPage('/client-membership') },
+        { icon: '🪙', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
         { icon: '💳', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
         { icon: '📊', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
       ],
@@ -148,7 +159,7 @@ export default function ClientSettingsScreen() {
       title: 'Support',
       items: [
         { icon: '❓', label: 'Help Center', sub: 'FAQs and guides', onPress: () => openWebPage('/help-center') },
-        { icon: '📝', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-%26-conditions') },
+        { icon: '📝', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-and-conditions') },
         { icon: '🔒', label: 'Privacy Policy', sub: 'How we use your data', onPress: () => openWebPage('/privacy-policy') },
       ],
     },

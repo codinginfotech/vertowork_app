@@ -1,6 +1,10 @@
 import {Dimensions, PixelRatio} from 'react-native';
 
-const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
+// Read the window size on every call (not once at module load) so values stay
+// correct after rotation / split-screen. Callers that bake results into a
+// module-level StyleSheet still need useWindowDimensions() to re-render.
+const screenWidth = () => Dimensions.get('window').width;
+const screenHeight = () => Dimensions.get('window').height;
 
 // Base dimensions (design reference — standard phone)
 const BASE_WIDTH = 375;
@@ -11,7 +15,7 @@ const BASE_HEIGHT = 812;
  * @param percent — 0 to 100
  */
 export const wp = (percent: number): number => {
-  return (SCREEN_WIDTH * percent) / 100;
+  return (screenWidth() * percent) / 100;
 };
 
 /**
@@ -19,14 +23,14 @@ export const wp = (percent: number): number => {
  * @param percent — 0 to 100
  */
 export const hp = (percent: number): number => {
-  return (SCREEN_HEIGHT * percent) / 100;
+  return (screenHeight() * percent) / 100;
 };
 
 /**
  * Scale a size relative to screen width (for layout sizes)
  */
 export const scale = (size: number): number => {
-  return (SCREEN_WIDTH / BASE_WIDTH) * size;
+  return (screenWidth() / BASE_WIDTH) * size;
 };
 
 /**
@@ -42,19 +46,19 @@ export const moderateScale = (size: number, factor = 0.5): number => {
  * Vertical scale relative to screen height
  */
 export const verticalScale = (size: number): number => {
-  return (SCREEN_HEIGHT / BASE_HEIGHT) * size;
+  return (screenHeight() / BASE_HEIGHT) * size;
 };
 
 /**
  * Returns true if device is a tablet (width > 600)
  */
-export const isTablet = (): boolean => SCREEN_WIDTH >= 600;
+export const isTablet = (): boolean => screenWidth() >= 600;
 
 /**
  * Returns number of columns for grid layouts based on screen width
  */
 export const gridColumns = (minCardWidth = 160): number => {
-  return Math.max(1, Math.floor(SCREEN_WIDTH / minCardWidth));
+  return Math.max(1, Math.floor(screenWidth() / minCardWidth));
 };
 
 export default {wp, hp, scale, moderateScale, verticalScale, isTablet, gridColumns};

@@ -31,6 +31,7 @@ export default function ClientWalletScreen() {
   const [loading, setLoading] = useState(true);
   const [txLoading, setTxLoading] = useState(false);
   const [filter, setFilter] = useState<'all' | 'credit' | 'debit'>('all');
+  const [loadError, setLoadError] = useState(false);
 
   const [topUpModalVisible, setTopUpModalVisible] = useState(false);
   const [amount, setAmount] = useState('');
@@ -42,6 +43,7 @@ export default function ClientWalletScreen() {
 
   const fetchData = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const balanceRes = await getWalletStatus();
       setBalance(balanceRes.balance || 0);
@@ -50,6 +52,7 @@ export default function ClientWalletScreen() {
       setTransactions(txRes.transactions || []);
     } catch (err) {
       console.log('Error fetching wallet details:', err);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -165,7 +168,9 @@ export default function ClientWalletScreen() {
           {/* Balance Widget */}
           <View style={styles.balanceWidget}>
             <Text style={styles.balanceLabel}>Total Balance</Text>
-            <Text style={styles.balanceVal}>${balance?.toFixed(2) || '0.00'}</Text>
+            <Text style={styles.balanceVal}>
+              {balance !== null ? `₹${balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+            </Text>
 
             <TouchableOpacity style={styles.addMoneyBtn} onPress={() => setTopUpModalVisible(true)}>
               <Icon name="plus" size={16} color={Colors.white} />
@@ -198,10 +203,20 @@ export default function ClientWalletScreen() {
               data={[]}
               renderItem={null}
               ListEmptyComponent={
-                <View style={styles.emptyState}>
-                  <Icon name="file-text" size={40} color={Colors.gray300} />
-                  <Text style={styles.emptyText}>No transaction history found.</Text>
-                </View>
+                loadError ? (
+                  <View style={styles.emptyState}>
+                    <Icon name="alert-circle" size={40} color={Colors.gray300} />
+                    <Text style={styles.emptyText}>Couldn't load your wallet.</Text>
+                    <TouchableOpacity onPress={fetchData}>
+                      <Text style={[styles.emptyText, { color: Colors.accent }]}>Try again</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.emptyState}>
+                    <Icon name="file-text" size={40} color={Colors.gray300} />
+                    <Text style={styles.emptyText}>No transaction history found.</Text>
+                  </View>
+                )
               }
             />
           ) : (
@@ -217,7 +232,11 @@ export default function ClientWalletScreen() {
       )}
 
       {/* Top up modal */}
-      <Modal visible={topUpModalVisible} animationType="slide" transparent>
+      <Modal
+        visible={topUpModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => { if (!submitting) setTopUpModalVisible(false); }}>
         <View style={styles.backdrop}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -228,9 +247,9 @@ export default function ClientWalletScreen() {
             </View>
 
             <View style={styles.modalBody}>
-              <Text style={styles.inputLabel}>Enter Amount (USD)</Text>
+              <Text style={styles.inputLabel}>Enter Amount (INR)</Text>
               <View style={styles.inputBox}>
-                <Text style={styles.dollarSign}>$</Text>
+                <Text style={styles.dollarSign}>₹</Text>
                 <TextInput
                   placeholder="e.g. 50"
                   placeholderTextColor={Colors.textMuted}

@@ -16,6 +16,12 @@ import {
   getFreelancerMembershipCatalog,
   createFreelancerMembershipOrder,
   verifyFreelancerMembershipPayment,
+  getWithdrawalOverview,
+  addPayoutMethod,
+  setPrimaryPayoutMethod,
+  deletePayoutMethod,
+  requestWithdrawal,
+  type NewPayoutMethod,
 } from '../api/profileApi';
 
 // ── Plan types (matching web) ──────────────────────────────────
@@ -119,6 +125,9 @@ export function useVerifyPlanPayment() {
     mutationFn: verifyPlanPayment,
     onSuccess: () => {
       qc.invalidateQueries({queryKey: ['freelancerPlans']});
+      // Overview plan badge and the Plus checks (Apply modal, Profile videos).
+      qc.invalidateQueries({queryKey: ['freelancer-plans']});
+      qc.invalidateQueries({queryKey: ['freelancer-membership-status']});
     },
   });
 }
@@ -216,7 +225,57 @@ export function useVerifyFreelancerMembershipPayment() {
     mutationFn: verifyFreelancerMembershipPayment,
     onSuccess: () => {
       qc.invalidateQueries({queryKey: ['freelancerPlans']});
+      qc.invalidateQueries({queryKey: ['freelancer-plans']});
       qc.invalidateQueries({queryKey: ['freelancer-membership-status']});
+    },
+  });
+}
+
+// ── Withdrawals (website: services/api/withdrawals.ts) ─────────────
+export function useWithdrawalOverview(enabled = true) {
+  return useQuery({
+    queryKey: ['withdrawalOverview'],
+    queryFn: getWithdrawalOverview,
+    enabled,
+    staleTime: 15000,
+  });
+}
+
+export function useAddPayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewPayoutMethod) => addPayoutMethod(body),
+    onSuccess: () => qc.invalidateQueries({queryKey: ['withdrawalOverview']}),
+  });
+}
+
+export function useSetPrimaryPayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => setPrimaryPayoutMethod(id),
+    onSuccess: () => qc.invalidateQueries({queryKey: ['withdrawalOverview']}),
+  });
+}
+
+export function useDeletePayoutMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deletePayoutMethod(id),
+    onSuccess: () => qc.invalidateQueries({queryKey: ['withdrawalOverview']}),
+  });
+}
+
+export function useRequestWithdrawal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {amount: number; payoutMethodId: string}) => requestWithdrawal(body),
+    retry: 0,
+    // Settled, not success: on a lost response the money may still have moved.
+    onSettled: () => {
+      qc.invalidateQueries({queryKey: ['withdrawalOverview']});
+      qc.invalidateQueries({queryKey: ['walletBalance']});
+      qc.invalidateQueries({queryKey: ['walletTransactions']});
+      qc.invalidateQueries({queryKey: ['walletStats']});
     },
   });
 }

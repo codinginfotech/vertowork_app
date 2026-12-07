@@ -17,12 +17,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
-import { useProfileDetails, useGetSavedFreelancers, useSaveFreelancer, useUnsaveFreelancer, useGetResumeVideosByUserId } from '../../hooks/useProfile';
+import { useProfileDetails, useGetSavedFreelancers, useSaveFreelancer, useGetResumeVideosByUserId } from '../../hooks/useProfile';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import HireForJobModal from '../../components/common/HireForJobModal'; // re-trigger TS cache
 import { SkeletonProfile } from '../../components/common/SkeletonLoader';
 
-import { API_BASE_URL } from '../../config/env';
+import { API_BASE_URL, WEB_BASE_URL } from '../../config/env';
 
 export default function ClientFreelancerProfileScreen() {
   const route = useRoute<any>();
@@ -34,33 +34,31 @@ export default function ClientFreelancerProfileScreen() {
   const [hireModalVisible, setHireModalVisible] = useState(false);
   const [playingVideoUrl, setPlayingVideoUrl] = useState<string | null>(null);
 
-  const { data, isLoading, refetch } = useProfileDetails(userId);
+  const { data, isLoading, isError, refetch } = useProfileDetails(userId);
   const { data: videosData } = useGetResumeVideosByUserId(userId);
   const { data: savedData, refetch: refetchSaved } = useGetSavedFreelancers();
-  const saveMut = useSaveFreelancer();
-  const unsaveMut = useUnsaveFreelancer();
+  // POST /api/client/saved-freelancers toggles (save <-> unsave); there is no DELETE route.
+  const toggleMut = useSaveFreelancer();
 
   const profile = data?.profile || {};
   const stats = data?.stats || {};
   const videos = videosData?.data || [];
-  const isSaved = savedData?.savedFreelancers?.some((s: any) => (s.freelancerProfile?._id || s.freelancerId || s._id) === userId);
+  const savedList = savedData?.freelancers || savedData?.savedFreelancers || [];
+  const isSaved = savedList.some((s: any) => (s.freelancerProfile?._id || s.userId || s.freelancerId || s._id) === userId);
 
   const handleToggleSave = () => {
-    if (isSaved) {
-      unsaveMut.mutate(userId, {
-        onSuccess: () => refetchSaved(),
-      });
-    } else {
-      saveMut.mutate(userId, {
-        onSuccess: () => refetchSaved(),
-      });
-    }
+    // A second tap while the first is in flight would toggle it straight back.
+    if (toggleMut.isPending) return;
+    toggleMut.mutate(userId, {
+      onSuccess: () => refetchSaved(),
+      onError: () => Alert.alert('Error', 'Failed to update saved freelancers. Please try again.'),
+    });
   };
 
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Check out ${profile.name || 'this freelancer'} on VertoWork: ${API_BASE_URL}/user-profile/${userId}`,
+        message: `Check out ${profile.name || 'this freelancer'} on VertoWork: ${WEB_BASE_URL}/user-profile/${userId}`,
       });
     } catch (error) {
       console.log('Error sharing:', error);
@@ -81,6 +79,21 @@ export default function ClientFreelancerProfileScreen() {
         <ScrollView showsVerticalScrollIndicator={false}>
           <SkeletonProfile />
         </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  if (isError && !data) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ClientHeader title="Profile" showBack={true} showMenu={false} />
+        <View style={styles.emptyMedia}>
+          <Icon name="alert-circle" size={40} color={Colors.gray300} />
+          <Text style={styles.emptyMediaTitle}>Couldn't load this profile.</Text>
+          <TouchableOpacity onPress={() => refetch()}>
+            <Text style={[styles.emptyMediaTitle, { color: Colors.accent }]}>Try again</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     );
   }

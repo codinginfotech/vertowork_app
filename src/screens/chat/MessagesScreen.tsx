@@ -165,7 +165,7 @@ export default function MessagesScreen() {
               <Text style={styles.emptySubtitle}>
                 {search
                   ? 'Try a different search term'
-                  : 'Your conversations with clients will appear here.'}
+                  : `Your conversations with ${user?.role === 'client' ? 'freelancers' : 'clients'} will appear here.`}
               </Text>
             </View>
           }
@@ -181,7 +181,9 @@ export default function MessagesScreen() {
           navigation.navigate('ChatDetail', {
             chatId,
             otherUserId: otherUserId || '',
-            otherUserName: request.fromUserId,
+            // Not request.fromUserId: that is the sender's email. The header
+            // takes the (privacy-aware) name from the chat list.
+            otherUserName: '',
           });
         }}
       />

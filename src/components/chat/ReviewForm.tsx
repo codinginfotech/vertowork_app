@@ -17,6 +17,9 @@ import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../..
 import { useSubmitReview, useJobReview } from '../../hooks/useChat';
 import { useAuthStore } from '../../store/authStore';
 
+// The job's own currency; jobs without one are INR (as on the website).
+const currencySymbols: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', INR: '₹' };
+
 interface Props {
   jobId: string;
   reviewedUserId: string; // the OTHER party (client reviews freelancer, freelancer reviews client)
@@ -33,6 +36,7 @@ export default function ReviewForm({ jobId, reviewedUserId, reviewedUserName, pi
   const [comment, setComment] = useState('');
 
   const hasReviewed = reviewData?.hasReviewed;
+  const symbol = currencySymbols[pinnedJob?.jobCurrency] || '₹';
 
   const handleSubmit = () => {
     if (!comment.trim()) {
@@ -61,14 +65,14 @@ export default function ReviewForm({ jobId, reviewedUserId, reviewedUserName, pi
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Total paid to freelancer</Text>
           <Text style={styles.summaryValue}>
-            {pinnedJob?.jobCurrency === 'INR' ? '₹' : '$'}
+            {symbol}
             {Number(pinnedJob?.jobBudget || 0).toLocaleString('en-IN')}
           </Text>
         </View>
         <View style={[styles.summaryRow, styles.summaryHighlight]}>
           <Text style={styles.summaryHighlightLabel}>Freelancer received</Text>
           <Text style={styles.summaryHighlightValue}>
-            {pinnedJob?.jobCurrency === 'INR' ? '₹' : '$'}
+            {symbol}
             {/* 10% platform fee deducted */}
             {Math.round(Number(pinnedJob?.jobBudget || 0) * 0.9).toLocaleString('en-IN')}
           </Text>

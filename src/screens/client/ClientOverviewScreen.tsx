@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import ClientAccountCard from '../../components/account/ClientAccountCard';
+import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(/\s+/);
@@ -41,8 +42,10 @@ export default function ClientOverviewScreen() {
   const [hireFreelancer, setHireFreelancer] = useState<{ id: string; name: string } | null>(null);
 
   const { data: freelancerProfiles, isLoading: profilesLoading, refetch: refetchProfiles } = useGetAllFreelancerProfiles({ limit: 4 });
-  const { data: drafts, isLoading: draftsLoading, refetch: refetchDrafts } = useGetClientDrafts();
-  const { data: completedJobsData, refetch: refetchCompleted } = useCompletedJobs(1, 1);
+  // Scoped to the active client account, like the Drafts and Completed tabs.
+  const businessId = useActiveBusinessPageId();
+  const { data: drafts, isLoading: draftsLoading, isError: draftsError, refetch: refetchDrafts } = useGetClientDrafts(businessId);
+  const { data: completedJobsData, refetch: refetchCompleted } = useCompletedJobs(1, 1, businessId);
 
   const freelancerProfilesData = freelancerProfiles?.profiles?.slice(0, 4) || [];
   const draftsData = drafts?.drafts?.slice(0, 1) || [];
@@ -108,8 +111,10 @@ export default function ClientOverviewScreen() {
           ) : (
             <View style={[styles.overviewCard, styles.emptyCard]}>
               <Text style={styles.emptyEmoji}>📋</Text>
-              <Text style={styles.emptyTitle}>No drafts yet</Text>
-              <Text style={styles.emptySub}>Save job posts as drafts to finish them later.</Text>
+              <Text style={styles.emptyTitle}>{draftsError ? "Couldn't load drafts" : 'No drafts yet'}</Text>
+              <Text style={styles.emptySub}>
+                {draftsError ? 'Pull down to try again.' : 'Save job posts as drafts to finish them later.'}
+              </Text>
             </View>
           )}
 

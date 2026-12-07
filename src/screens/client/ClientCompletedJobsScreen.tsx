@@ -9,6 +9,7 @@ import ClientDrawer from '../../components/common/ClientDrawer';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 import { useNavigation } from '@react-navigation/native';
+import { formatBudget } from '../../utils/currency';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -22,14 +23,16 @@ export default function ClientCompletedJobsScreen() {
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
-  const [page] = useState(1);
+  const [page, setPage] = useState(1);
 
   // Rehire modal state
   const [hireFreelancer, setHireFreelancer] = useState<{ id: string; name: string } | null>(null);
 
   const businessId = useActiveBusinessPageId();
-  const { data, isLoading, refetch } = useCompletedJobs(page, 10, businessId);
+  const { data, isLoading, isError, refetch } = useCompletedJobs(page, 10, businessId);
   const jobs = data?.jobs || [];
+  const total: number = data?.pagination?.total ?? jobs.length;
+  const totalPages: number = data?.pagination?.totalPages ?? 1;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -58,9 +61,14 @@ export default function ClientCompletedJobsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
         <Text style={styles.pageTitle}>Completed Jobs</Text>
-        <Text style={styles.pageSub}>{jobs.length} completed project{jobs.length !== 1 ? 's' : ''}</Text>
+        <Text style={styles.pageSub}>{total} completed project{total !== 1 ? 's' : ''}</Text>
 
-        {jobs.length === 0 ? (
+        {isError && jobs.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Couldn't load completed jobs</Text>
+            <Text style={styles.emptySub}>Check your connection and pull down to try again.</Text>
+          </View>
+        ) : jobs.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>✅</Text>
             <Text style={styles.emptyTitle}>No completed jobs yet</Text>
@@ -110,7 +118,7 @@ export default function ClientCompletedJobsScreen() {
                   )}
                   {job.totalEarned != null && (
                     <View style={styles.statItem}>
-                      <Text style={styles.statValue}>${job.totalEarned}</Text>
+                      <Text style={styles.statValue}>{formatBudget(job.totalEarned, job.currency || 'INR')}</Text>
                       <Text style={styles.statLabel}>Paid</Text>
                     </View>
                   )}
@@ -137,6 +145,23 @@ export default function ClientCompletedJobsScreen() {
               </View>
             );
           })
+        )}
+        {totalPages > 1 && (
+          <View style={styles.pager}>
+            <TouchableOpacity
+              style={[styles.pagerBtn, page <= 1 && styles.pagerBtnDisabled]}
+              disabled={page <= 1}
+              onPress={() => setPage(p => p - 1)}>
+              <Text style={styles.pagerBtnText}>Previous</Text>
+            </TouchableOpacity>
+            <Text style={styles.pagerText}>Page {page} of {totalPages}</Text>
+            <TouchableOpacity
+              style={[styles.pagerBtn, page >= totalPages && styles.pagerBtnDisabled]}
+              disabled={page >= totalPages}
+              onPress={() => setPage(p => p + 1)}>
+              <Text style={styles.pagerBtnText}>Next</Text>
+            </TouchableOpacity>
+          </View>
         )}
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -184,5 +209,10 @@ const styles = StyleSheet.create({
   descLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginBottom: 2 },
   descText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text },
   rehireBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.sm },
+  pagerBtn: { borderWidth: 1, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 8, paddingHorizontal: 14 },
+  pagerBtnDisabled: { opacity: 0.4 },
+  pagerBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
+  pagerText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   rehireBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
 });

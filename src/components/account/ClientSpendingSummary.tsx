@@ -12,12 +12,16 @@ import { Colors, Fonts, Spacing, Typography } from '../../theme';
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
 export default function ClientSpendingSummary() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['payment-center', 'client-stats'],
     queryFn: async () => (await axiosInstance.get('/api/payment-center/client-stats')).data,
   });
   const s = data?.success ? data.stats : null;
   if (isLoading) return <ActivityIndicator color={Colors.accent} style={{ marginVertical: Spacing.lg }} />;
+  // Don't show ₹0 totals when the stats simply failed to load.
+  if (isError || (data && !data.success)) {
+    return <Text style={styles.label}>Couldn't load spending totals. Please try again later.</Text>;
+  }
   const cards = [
     { label: 'Total Spent', value: inr(s?.totalSpent), icon: 'credit-card' },
     { label: 'This Month', value: inr(s?.thisMonthSpent), icon: 'calendar' },

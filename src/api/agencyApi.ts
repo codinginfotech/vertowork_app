@@ -144,14 +144,27 @@ export type AgencyProfileInput = Partial<
   >
 > & { hideBudgets?: boolean; hideEarnings?: boolean };
 
+/** A GSTIN's last character is a check digit over the first 14 (the server's check). */
+export function validGstinChecksum(gstin: string) {
+  const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = chars.indexOf(gstin[i]);
+    if (v < 0) return false;
+    const p = v * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(p / 36) + (p % 36);
+  }
+  return chars[(36 - (sum % 36)) % 36] === gstin[14];
+}
+
 /** Business documents an agency can verify with, and the number each carries. */
 export const AGENCY_DOC_TYPES: {
   value: string;
   label: string;
-  number?: { label: string; required: boolean; placeholder?: string; pattern?: RegExp };
+  number?: { label: string; required: boolean; placeholder?: string; pattern?: RegExp; check?: (v: string) => boolean };
 }[] = [
-  { value: 'gst', label: 'GST Certificate', number: { label: 'GSTIN', required: true, placeholder: '23ABCDE1234F1Z8', pattern: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/ } },
-  { value: 'incorporation', label: 'Certificate of Incorporation / Registration', number: { label: 'CIN / Registration number', required: false, placeholder: 'U72900MP2020PTC012345' } },
+  { value: 'gst', label: 'GST Certificate', number: { label: 'GSTIN', required: true, placeholder: '23ABCDE1234F1Z8', pattern: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, check: validGstinChecksum } },
+  { value: 'incorporation', label: 'Certificate of Incorporation / Registration', number: { label: 'CIN / Registration number', required: false, placeholder: 'U72900MP2020PTC012345', pattern: /^[A-Z0-9/-]{4,30}$/ } },
   { value: 'udyam', label: 'Udyam / MSME Certificate', number: { label: 'Udyam registration number', required: false, placeholder: 'UDYAM-MP-00-0000000', pattern: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/ } },
   { value: 'business_pan', label: 'Business PAN', number: { label: 'PAN', required: false, placeholder: 'ABCDE1234F', pattern: /^[A-Z]{5}\d{4}[A-Z]$/ } },
   { value: 'partnership_deed', label: 'Partnership Deed' },

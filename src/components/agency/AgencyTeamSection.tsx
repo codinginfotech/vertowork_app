@@ -359,14 +359,24 @@ function LeaveDialog({ visible, agency, onClose }: { visible: boolean; agency: M
   const { switchAccount } = useAccountSwitch();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [left, setLeft] = useState(false);
   const confirm = async () => {
+    setError('');
     setBusy(true);
-    try {
-      await leaveAgency(agency._id);
-      // Out of agency mode, back to the freelancer side.
-      await switchAccount({ kind: 'freelancer' });
-    } catch (err) {
-      setError(apiErrorText(err, "Couldn't leave the agency."));
+    if (!left) {
+      try {
+        await leaveAgency(agency._id);
+        setLeft(true);
+      } catch (err) {
+        setError(apiErrorText(err, "Couldn't leave the agency."));
+        setBusy(false);
+        return;
+      }
+    }
+    // Out of agency mode, back to the freelancer side. switchAccount reports
+    // failure by returning false; the leave itself is done, so only retry the switch.
+    if (!(await switchAccount({ kind: 'freelancer' }))) {
+      setError("You've left the agency, but couldn't switch back to your freelancer account. Please try again.");
       setBusy(false);
     }
   };
@@ -379,7 +389,11 @@ function LeaveDialog({ visible, agency, onClose }: { visible: boolean; agency: M
       footer={
         <>
           <Btn label="Cancel" kind="secondary" onPress={onClose} disabled={busy} />
-          <Btn label={busy ? 'Leaving…' : 'Leave agency'} kind="danger" onPress={confirm} loading={busy} />
+          {left ? (
+            <Btn label={busy ? 'Switching…' : 'Switch to Freelancer'} onPress={confirm} loading={busy} />
+          ) : (
+            <Btn label={busy ? 'Leaving…' : 'Leave agency'} kind="danger" onPress={confirm} loading={busy} />
+          )}
         </>
       }>
       <Text style={s.body}>You'll lose access to this agency's jobs and conversations. To rejoin, you'll need a new invitation.</Text>

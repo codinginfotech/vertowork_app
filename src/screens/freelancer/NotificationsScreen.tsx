@@ -1,4 +1,4 @@
-import React, {useCallback, useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   View,
   Text,
@@ -76,11 +76,125 @@ function AnimatedNotificationRow({
   );
 }
 
+const getIconConfig = (type: string) => {
+  switch (type) {
+    case 'message':
+      return {name: 'message-square', color: '#3b82f6', bg: '#eff6ff'};
+    case 'missed_call':
+      return {name: 'phone-missed', color: '#ef4444', bg: '#fef2f2'};
+    case 'scheduled_call':
+      return {name: 'calendar', color: '#FF6B35', bg: '#fff4ee'};
+    case 'job_invite':
+      return {name: 'mail', color: '#a855f7', bg: '#f3e8ff'};
+    case 'proposal_update':
+      return {name: 'check-circle', color: '#22c55e', bg: '#f0fdf4'};
+    case 'recommended_job':
+      return {name: 'zap', color: '#eab308', bg: '#fef9c3'};
+    case 'payment':
+      return {name: 'dollar-sign', color: '#10b981', bg: '#ecfdf5'};
+    case 'review':
+      return {name: 'star', color: '#f59e0b', bg: '#fffbeb'};
+    default:
+      return {name: 'bell', color: '#64748b', bg: '#f8fafc'};
+  }
+};
+
+/** One notification row. A module-level component, so rows keep their identity (and do not replay the entry animation) across re-renders. */
+function NotifRow({
+  item,
+  index,
+  onPress,
+  onDelete,
+  deleteDisabled,
+}: {
+  item: Notification;
+  index: number;
+  onPress: (item: Notification) => void;
+  onDelete: (id: string) => void;
+  deleteDisabled: boolean;
+}) {
+  const icon = getIconConfig(item.type);
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  const onPressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.98,
+      tension: 80,
+      friction: 6,
+      useNativeDriver: true,
+    }).start();
+  };
+  const onPressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      tension: 60,
+      friction: 7,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <AnimatedNotificationRow index={index}>
+      <TouchableOpacity
+        activeOpacity={1}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        onPress={() => onPress(item)}>
+        <Animated.View
+          style={[
+            styles.itemCard,
+            !item.isRead && styles.itemCardUnread,
+            {transform: [{scale: pressScale}]},
+          ]}>
+          {/* Unread left border accent */}
+          {!item.isRead && <View style={styles.unreadAccent} />}
+
+          {/* Left Indicator and Icon */}
+          <View style={styles.leftCol}>
+            {!item.isRead && <View style={styles.unreadDot} />}
+            <View style={[styles.iconWrap, {backgroundColor: icon.bg}]}>
+              <Icon name={icon.name} size={16} color={icon.color} />
+            </View>
+          </View>
+
+          {/* Content */}
+          <View style={styles.contentCol}>
+            <Text style={[styles.title, !item.isRead && styles.titleUnread]}>
+              {item.title}
+            </Text>
+            <Text style={styles.body}>{item.body}</Text>
+            <Text style={styles.time}>{formatTimeAgo(item.createdAt)}</Text>
+          </View>
+
+          {/* Delete button */}
+          <TouchableOpacity
+            style={styles.deleteBtn}
+            onPress={() => onDelete(item._id)}
+            disabled={deleteDisabled}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Icon name="trash-2" size={14} color={Colors.textMuted} />
+          </TouchableOpacity>
+        </Animated.View>
+      </TouchableOpacity>
+    </AnimatedNotificationRow>
+  );
+}
+
 export default function NotificationsScreen() {
   const navigation = useNavigation<any>();
   const {user} = useAuthStore();
 
-  const {data: notifications = [], isLoading, refetch} = useNotificationsList(user?.id);
+  const {data: notifications = [], isLoading, isError, refetch} = useNotificationsList(user?.id);
+  // Local state: isLoading stays false during a pull-to-refresh refetch.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const markAsRead = useMarkNotificationAsRead();
   const markAllAsRead = useMarkAllNotificationsAsRead();
   const deleteNotif = useDeleteNotification();
@@ -109,8 +223,10 @@ export default function NotificationsScreen() {
   const isClient = user?.role === 'client';
   const homeRoute = isClient ? 'ClientHome' : 'FreelancerHome';
 
+  // popTo: go back to the home screen already in the stack instead of pushing
+  // another copy of the tab navigator on top of Notifications.
   const goHome = (tab: string = 'Overview') =>
-    navigation.navigate(homeRoute as never, {screen: tab} as never);
+    navigation.popTo(homeRoute as never, {screen: tab} as never);
 
   const handleBack = () => {
     if (navigation.canGoBack()) {
@@ -188,104 +304,12 @@ export default function NotificationsScreen() {
   };
 
   const handleDelete = (id: string) => {
-    deleteNotif.mutate(id);
+    deleteNotif.mutate(id, {
+      onError: () => Alert.alert('Error', 'Could not delete the notification. Please try again.'),
+    });
   };
 
-  const getIconConfig = (type: string) => {
-    switch (type) {
-      case 'message':
-        return {name: 'message-square', color: '#3b82f6', bg: '#eff6ff'};
-      case 'missed_call':
-        return {name: 'phone-missed', color: '#ef4444', bg: '#fef2f2'};
-      case 'scheduled_call':
-        return {name: 'calendar', color: '#FF6B35', bg: '#fff4ee'};
-      case 'job_invite':
-        return {name: 'mail', color: '#a855f7', bg: '#f3e8ff'};
-      case 'proposal_update':
-        return {name: 'check-circle', color: '#22c55e', bg: '#f0fdf4'};
-      case 'recommended_job':
-        return {name: 'zap', color: '#eab308', bg: '#fef9c3'};
-      case 'payment':
-        return {name: 'dollar-sign', color: '#10b981', bg: '#ecfdf5'};
-      case 'review':
-        return {name: 'star', color: '#f59e0b', bg: '#fffbeb'};
-      default:
-        return {name: 'bell', color: '#64748b', bg: '#f8fafc'};
-    }
-  };
 
-  /** Individual row with press animation */
-  const NotifRow = useCallback(
-    ({item, index}: {item: Notification; index: number}) => {
-      const icon = getIconConfig(item.type);
-      const pressScale = new Animated.Value(1);
-
-      const onPressIn = () => {
-        Animated.spring(pressScale, {
-          toValue: 0.98,
-          tension: 80,
-          friction: 6,
-          useNativeDriver: true,
-        }).start();
-      };
-      const onPressOut = () => {
-        Animated.spring(pressScale, {
-          toValue: 1,
-          tension: 60,
-          friction: 7,
-          useNativeDriver: true,
-        }).start();
-      };
-
-      return (
-        <AnimatedNotificationRow index={index}>
-          <TouchableOpacity
-            activeOpacity={1}
-            onPressIn={onPressIn}
-            onPressOut={onPressOut}
-            onPress={() => handleNotificationPress(item)}>
-            <Animated.View
-              style={[
-                styles.itemCard,
-                !item.isRead && styles.itemCardUnread,
-                {transform: [{scale: pressScale}]},
-              ]}>
-              {/* Unread left border accent */}
-              {!item.isRead && <View style={styles.unreadAccent} />}
-
-              {/* Left Indicator and Icon */}
-              <View style={styles.leftCol}>
-                {!item.isRead && <View style={styles.unreadDot} />}
-                <View style={[styles.iconWrap, {backgroundColor: icon.bg}]}>
-                  <Icon name={icon.name} size={16} color={icon.color} />
-                </View>
-              </View>
-
-              {/* Content */}
-              <View style={styles.contentCol}>
-                <Text style={[styles.title, !item.isRead && styles.titleUnread]}>
-                  {item.title}
-                </Text>
-                <Text style={styles.body}>{item.body}</Text>
-                <Text style={styles.time}>{formatTimeAgo(item.createdAt)}</Text>
-              </View>
-
-              {/* Delete button */}
-              <TouchableOpacity
-                style={styles.deleteBtn}
-                onPress={() => handleDelete(item._id)}
-                disabled={deleteNotif.isPending}
-                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                <Icon name="trash-2" size={14} color={Colors.textMuted} />
-              </TouchableOpacity>
-            </Animated.View>
-          </TouchableOpacity>
-        </AnimatedNotificationRow>
-      );
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deleteNotif.isPending],
-  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -324,23 +348,45 @@ export default function NotificationsScreen() {
           <ActivityIndicator size="large" color={Colors.accent} />
           <Text style={styles.loadingText}>Loading notifications...</Text>
         </View>
-      ) : notifications.length === 0 ? (
-        <Animated.View style={[styles.emptyContainer, {opacity: headerFade}]}>
-          <View style={styles.bellIconBox}>
-            <Icon name="bell-off" size={40} color={Colors.textMuted} />
-          </View>
-          <Text style={styles.emptyTitle}>All caught up!</Text>
-          <Text style={styles.emptySub}>You have no notifications right now.</Text>
-        </Animated.View>
       ) : (
         <FlatList
           data={notifications}
           keyExtractor={item => item._id}
-          renderItem={({item, index}) => <NotifRow item={item} index={index} />}
-          contentContainerStyle={styles.listContent}
+          renderItem={({item, index}) => (
+            <NotifRow
+              item={item}
+              index={index}
+              onPress={handleNotificationPress}
+              onDelete={handleDelete}
+              deleteDisabled={deleteNotif.isPending}
+            />
+          )}
+          contentContainerStyle={[styles.listContent, notifications.length === 0 && {flexGrow: 1}]}
           showsVerticalScrollIndicator={false}
-          refreshing={isLoading}
-          onRefresh={refetch}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          ListEmptyComponent={
+            isError ? (
+              <View style={styles.emptyContainer}>
+                <View style={styles.bellIconBox}>
+                  <Icon name="wifi-off" size={40} color={Colors.textMuted} />
+                </View>
+                <Text style={styles.emptyTitle}>Couldn't load notifications</Text>
+                <Text style={styles.emptySub}>Pull down or tap below to try again.</Text>
+                <TouchableOpacity onPress={() => refetch()} style={styles.markAllBtn}>
+                  <Text style={styles.markAllText}>Try Again</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Animated.View style={[styles.emptyContainer, {opacity: headerFade}]}>
+                <View style={styles.bellIconBox}>
+                  <Icon name="bell-off" size={40} color={Colors.textMuted} />
+                </View>
+                <Text style={styles.emptyTitle}>All caught up!</Text>
+                <Text style={styles.emptySub}>You have no notifications right now.</Text>
+              </Animated.View>
+            )
+          }
         />
       )}
     </SafeAreaView>

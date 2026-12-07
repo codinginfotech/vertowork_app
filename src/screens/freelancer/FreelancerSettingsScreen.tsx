@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState} from 'react';
 import {
   View,
   Text,
@@ -26,6 +26,7 @@ import {
 } from '../../hooks/useProfile';
 import {MainStackParamList} from '../../navigation/AppNavigator';
 import {WEB_BASE_URL} from '../../config/env';
+import {useAgencyMode} from '../../hooks/useAccount';
 
 // Matches the PUT /api/contacts/[id] contract on the website.
 interface ContactForm {
@@ -87,10 +88,16 @@ export default function FreelancerSettingsScreen() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
 
-  // Seed the form from whatever the API already has for this user.
-  useEffect(() => {
+  // Agency mode: the agency's plan and bids, bought on the website (as in the drawer).
+  const agency = useAgencyMode();
+
+  // Seed the form from the saved contact (also on open, dropping unsaved edits).
+  const seedContactForm = () => {
     const c = (contactInfo as any)?.contact;
-    if (!c) return;
+    if (!c) {
+      setContactForm(EMPTY_CONTACT);
+      return;
+    }
     setContactForm({
       phone: c.phone ?? '',
       companyName: c.companyName ?? '',
@@ -101,7 +108,12 @@ export default function FreelancerSettingsScreen() {
       zipCode: c.location?.zipCode ?? '',
       country: c.location?.country ?? '',
     });
-  }, [contactInfo]);
+  };
+
+  const openContactModal = () => {
+    seedContactForm();
+    setContactModalOpen(true);
+  };
 
   const handleSaveContact = async () => {
     if (!user?.id) return;
@@ -129,6 +141,13 @@ export default function FreelancerSettingsScreen() {
     membershipData?.subscription?.bitsRemaining ??
     null;
 
+  const planKey = membershipData?.planKey ?? membershipData?.subscription?.planKey;
+  const isOnPlus = planKey === 'plus' || planKey === 'agency_plus';
+  const planLabel =
+    membershipData?.planLabel ??
+    membershipData?.subscription?.planLabel ??
+    (agency ? 'Agency Basic' : 'Basic');
+
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       {text: 'Cancel', style: 'cancel'},
@@ -146,16 +165,19 @@ export default function FreelancerSettingsScreen() {
           icon: '📍',
           label: 'Contact Info',
           sub: (contactInfo as any)?.contact?.phone || 'Add phone & address',
-          onPress: () => setContactModalOpen(true),
+          onPress: openContactModal,
         },
       ],
     },
     {
       title: 'Membership & Bids',
       items: [
-        {icon: '⭐', label: 'Current Plan', sub: membershipData?.subscription?.planKey === 'plus' ? 'Plus Plan (Active)' : 'Basic Plan', onPress: () => navigation.navigate('FreelancerPlans')},
-        {icon: '🪙', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: () => navigation.navigate('FreelancerMembership')},
-        {icon: '💳', label: 'Upgrade Plan', sub: 'Get more bids & features', onPress: () => navigation.navigate('FreelancerPlans')},
+        // The server reports the plan in force (an expired Plus comes back as Basic).
+        {icon: '⭐', label: 'Current Plan', sub: isOnPlus ? `${planLabel} Plan (Active)` : `${planLabel} Plan`, onPress: agency ? undefined : () => navigation.navigate('FreelancerPlans')},
+        {icon: '🪙', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: agency ? undefined : () => navigation.navigate('FreelancerMembership')},
+        ...(agency
+          ? []
+          : [{icon: '💳', label: 'Upgrade Plan', sub: 'Get more bids & features', onPress: () => navigation.navigate('FreelancerPlans')}]),
         {icon: '📊', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'transactions'})},
       ],
     },
@@ -189,7 +211,7 @@ export default function FreelancerSettingsScreen() {
           icon: '📝',
           label: 'Terms of Service',
           sub: 'View terms',
-          onPress: () => openWebPage('/terms-%26-conditions'),
+          onPress: () => openWebPage('/terms-and-conditions'),
         },
         {
           icon: '🔒',
@@ -237,11 +259,13 @@ export default function FreelancerSettingsScreen() {
               <Text style={styles.bidsSub}> bids remaining</Text>
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.bidsBtn}
-            onPress={() => navigation.navigate('FreelancerMembership')}>
-            <Text style={styles.bidsBtnText}>Buy More</Text>
-          </TouchableOpacity>
+          {!agency && (
+            <TouchableOpacity
+              style={styles.bidsBtn}
+              onPress={() => navigation.navigate('FreelancerMembership')}>
+              <Text style={styles.bidsBtnText}>Buy More</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Sections */}

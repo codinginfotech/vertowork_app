@@ -18,7 +18,12 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
+  Platform,
 } from 'react-native';
+
+// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
+// iOS cancel = 2 (on Android 2 is a network error).
+const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
@@ -93,11 +98,14 @@ function FreelancerMembershipScreenInner() {
   const handleTextChange = (text: string) => {
     // Only allow positive integers
     const cleanText = text.replace(/[^0-9]/g, '');
-    setInputText(cleanText);
     const val = parseInt(cleanText, 10);
     if (!isNaN(val) && val >= 1) {
-      setCustomBidsCount(Math.min(10000, val));
+      // Same cap as the website (max 10000); keep the input in step with it.
+      const capped = Math.min(10000, val);
+      setInputText(String(capped));
+      setCustomBidsCount(capped);
     } else {
+      setInputText(cleanText);
       setCustomBidsCount(0);
     }
   };
@@ -161,7 +169,7 @@ function FreelancerMembershipScreenInner() {
         queryClient.invalidateQueries({queryKey: ['freelancerPlans']}),
       ]);
     } catch (e: any) {
-      if (e?.code === 0) {
+      if (isRazorpayCancel(e)) {
         // User dismissed payment screen
         return;
       }

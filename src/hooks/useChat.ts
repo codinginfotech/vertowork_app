@@ -130,6 +130,8 @@ export function useSendMessage() {
       fields: Partial<ChatMessage>,
       onRefused?: (refusal: SendRefusal) => void,
     ): Promise<void> => {
+      // A retry passes the failed bubble back in: it keeps its clientMsgId, so
+      // the server stores it once even if the first attempt did land.
       const message: any = {
         clientMsgId: newClientMsgId(me),
         senderId: me,
@@ -246,7 +248,14 @@ export function useMessageActions(chatId: string) {
     [chatId, patchMessage],
   );
 
-  return { edit, remove, togglePin };
+  /** Takes a bubble that never reached the server off screen (it has no _id). */
+  const discard = useCallback(
+    (msg: any) =>
+      updateMessages(queryClient, chatId, list => list.filter(m => m.clientMsgId !== msg.clientMsgId)),
+    [chatId, queryClient],
+  );
+
+  return { edit, remove, togglePin, discard };
 }
 
 // ─── Mark Read ────────────────────────────────────────────────────────────────

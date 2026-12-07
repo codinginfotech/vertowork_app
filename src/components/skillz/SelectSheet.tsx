@@ -52,6 +52,8 @@ export default function SelectSheet({
         style={[styles.field, disabled && {opacity: 0.5}]}
         disabled={disabled}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${label || title || 'Select'}: ${selected?.label || placeholder}`}
         onPress={() => setOpen(true)}>
         <Text style={[styles.fieldText, !selected && {color: Colors.textMuted}]} numberOfLines={1}>
           {selected?.label || placeholder}

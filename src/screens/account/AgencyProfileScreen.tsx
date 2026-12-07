@@ -22,7 +22,7 @@ import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useMyAgencies } from '../../hooks/useAccount';
 import { useCurrentJobsClients } from '../../hooks/useProfile';
-import { getPublicAgency, getPublicAgencyTeam, type Agency } from '../../api/agencyApi';
+import { apiErrorText, getPublicAgency, getPublicAgencyTeam, type Agency } from '../../api/agencyApi';
 import { findOrCreateChat } from '../../api/chatApi';
 import { getCurrencySymbol } from '../../utils/currency';
 import AgencyLogo, { AgencyTag, agencyLogoUri } from '../../components/account/AgencyLogo';
@@ -217,6 +217,7 @@ function HireActions({ agency }: { agency: Agency }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const { data, isLoading } = useCurrentJobsClients();
   const openJobs = (data?.jobs ?? []).filter(
     (j: any) => !j.hiredFreelancer && !j.freelancerId && j.status !== 'closed',
@@ -224,6 +225,7 @@ function HireActions({ agency }: { agency: Agency }) {
 
   const proceed = async () => {
     if (!selected) return;
+    setError('');
     setBusy(true);
     try {
       const r = await findOrCreateChat(agency._id, selected);
@@ -237,9 +239,12 @@ function HireActions({ agency }: { agency: Agency }) {
       });
     } catch (err: any) {
       const chatId = err?.data?.chatId;
-      setOpen(false);
       if (chatId) {
+        setOpen(false);
         navigation.navigate('ChatDetail', { chatId, otherUserId: agency._id, otherUserName: agency.name, jobId: selected });
+      } else {
+        // Offline, blocked, job closed…: say so and keep the dialog open.
+        setError(apiErrorText(err, "Couldn't open the chat. Please try again."));
       }
     } finally {
       setBusy(false);
@@ -252,11 +257,14 @@ function HireActions({ agency }: { agency: Agency }) {
       <Dialog
         visible={open}
         title={`Hire ${agency.name}`}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          setError('');
+        }}
         busy={busy}
         footer={
           <>
-            <Btn label="Cancel" kind="secondary" onPress={() => setOpen(false)} disabled={busy} />
+            <Btn label="Cancel" kind="secondary" onPress={() => { setOpen(false); setError(''); }} disabled={busy} />
             <Btn label={busy ? 'Opening chat…' : 'Proceed to Chat'} onPress={proceed} disabled={!selected} loading={busy} />
           </>
         }>
@@ -282,6 +290,7 @@ function HireActions({ agency }: { agency: Agency }) {
             </TouchableOpacity>
           ))
         )}
+        {!!error && <Text style={s.error}>{error}</Text>}
       </Dialog>
     </>
   );

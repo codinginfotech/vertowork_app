@@ -15,12 +15,17 @@ export interface ActiveCallParams {
 
 interface CallStoreState {
   activeCall: ActiveCallParams | null;
+  /** Media is flowing (not ringing any more). */
+  connected: boolean;
   startCall: (params: ActiveCallParams) => void;
+  markConnected: () => void;
   endCall: () => void;
 }
 
 export const useCallStore = create<CallStoreState>((set) => ({
   activeCall: null,
-  startCall: (params) => set({ activeCall: params }),
-  endCall: () => set({ activeCall: null }),
+  connected: false,
+  startCall: (params) => set({ activeCall: params, connected: false }),
+  markConnected: () => set({ connected: true }),
+  endCall: () => set({ activeCall: null, connected: false }),
 }));

@@ -9,8 +9,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from '../../api/axiosInstance';
 import { Colors } from '../../theme';
-import { getCurrencySymbol } from '../../utils/currency';
+import { formatBudget, getCurrencySymbol } from '../../utils/currency';
 import type { MyAgency } from '../../api/agencyApi';
+import JobDetailsDrawer, { type OverviewJob } from '../common/JobDetailsDrawer';
 import { agencyStyles as s, Btn, SectionTitle } from './TeamUi';
 
 const FILTERS = ['all', 'pending', 'shortlisted', 'accepted', 'rejected', 'withdrawn'] as const;
@@ -25,6 +26,7 @@ const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
 export default function AgencyProposalsSection({ agency }: { agency: MyAgency }) {
   const navigation = useNavigation<any>();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const [openJob, setOpenJob] = useState<OverviewJob | null>(null);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['agency', agency._id, 'proposals', filter],
     queryFn: async () =>
@@ -71,13 +73,25 @@ export default function AgencyProposalsSection({ agency }: { agency: MyAgency })
         const status = String(p.status || 'pending');
         const st = STATUS_STYLE[status] ?? STATUS_STYLE.pending;
         const jobId = job?._id ?? job?.id;
+        // The job the proposal is for (website: the "Job" link), read-only.
+        const showJob = () =>
+          setOpenJob({
+            id: String(jobId),
+            title: job.title ?? '',
+            budget: job.budget == null ? 'Not specified' : formatBudget(job.budget, job.currency),
+            currency: job.currency,
+            category: job.experienceLevel || job.subCategory || job.category || '',
+            description: job.description || 'No description provided.',
+            skills: Array.isArray(job.skills) ? job.skills : Array.isArray(job.skillsRequired) ? job.skillsRequired : [],
+            hasApplied: true,
+          });
         return (
           <TouchableOpacity
             key={String(p._id ?? p.id)}
             style={s.card}
             disabled={!jobId}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('FreelancerSearch', { jobId })}>
+            onPress={showJob}>
             <Text style={s.strong} numberOfLines={2}>{job?.title ?? 'Job no longer available'}</Text>
             <Text style={s.muted}>
               {getCurrencySymbol(p.currency || job?.currency || 'INR')}
@@ -95,6 +109,7 @@ export default function AgencyProposalsSection({ agency }: { agency: MyAgency })
           </TouchableOpacity>
         );
       })}
+      <JobDetailsDrawer visible={!!openJob} job={openJob} onClose={() => setOpenJob(null)} showApply={false} />
     </View>
   );
 }

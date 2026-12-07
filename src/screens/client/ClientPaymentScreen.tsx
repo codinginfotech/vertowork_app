@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,48 +12,80 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useCreateJobPaymentOrder,
   useVerifyJobPayment,
   usePayJobFromWallet,
-  useGetJobPaymentStatus,
 } from '../../hooks/useProfile';
 import { getWalletStatus, deleteClientDraft } from '../../api/profileApi';
+import axiosInstance from '../../api/axiosInstance';
 import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const inr = (n: number) =>
+  `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ClientPaymentScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
+  const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const { jobPayload, budget, paymentOption, draftId } = route.params || {};
 
   const [loading, setLoading] = useState(false);
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
+  const [walletError, setWalletError] = useState(false);
+  // Card payment captured by Razorpay but not yet confirmed by the server.
+  const [awaitingVerify, setAwaitingVerify] = useState(false);
+
+  // Pay Now: /payment/create inserts a job on every call, so the order (and its
+  // job) is created once per screen and reused when the client retries after a
+  // cancelled or failed checkout. Razorpay accepts further attempts on an order.
+  const orderRef = useRef<any>(null);
+  const checkoutRef = useRef<any>(null);
+  const doneRef = useRef(false);
+  // Wallet: the server replays a repeated key instead of charging twice.
+  const walletKeyRef = useRef(`job-wallet-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   const createOrder = useCreateJobPaymentOrder();
   const verifyPayment = useVerifyJobPayment();
   const payWallet = usePayJobFromWallet();
-  const { data: statusData } = useGetJobPaymentStatus();
 
-  useEffect(() => {
-    if (paymentOption === 'pay_wallet') {
-      fetchWallet();
-    }
-  }, [paymentOption]);
+  // Same amounts the server charges (jobs.routes.js / razorpay-payment.controller):
+  // budget + 2% platform fee now, or nothing now with Pay Later.
+  const budgetNum = Number(budget) || 0;
+  const platformFee = round2(budgetNum * 0.02);
+  const fundedTotal = round2(budgetNum + platformFee);
+  const isPayLater = paymentOption === 'pay_later';
+  const totalNow = isPayLater ? 0 : fundedTotal;
 
-  const fetchWallet = async () => {
+  const fetchWallet = useCallback(async () => {
+    setWalletError(false);
     try {
       const res = await getWalletStatus();
-      setWalletBalance(res.balance || 0);
+      setWalletBalance(Number(res.balance) || 0);
     } catch (err) {
       console.log('Error fetching wallet balance:', err);
+      setWalletError(true);
     }
-  };
+  }, []);
 
-  // The draft was only a safety net; once the payment endpoint has created the
-  // real job, remove it so it does not linger in the client's drafts list.
+  // Refresh on focus too, so the balance is current after a wallet top-up.
+  useFocusEffect(
+    useCallback(() => {
+      if (paymentOption === 'pay_wallet') {
+        fetchWallet();
+      }
+    }, [paymentOption, fetchWallet]),
+  );
+
+  const walletShort = walletBalance !== null && Math.round(walletBalance * 100) < Math.round(fundedTotal * 100);
+
+  // The draft was only a safety net; once the real job exists, remove it so it
+  // does not linger in the client's drafts list.
   const cleanupDraft = async () => {
     if (!draftId) return;
     try {
@@ -61,62 +93,92 @@ export default function ClientPaymentScreen() {
     } catch (err) {
       console.log('[ClientPayment] Draft cleanup skipped:', err);
     }
+    queryClient.invalidateQueries({ queryKey: ['client-drafts'] });
   };
 
+  const goToCurrentJobs = () => navigation.navigate('ClientHome', { screen: 'Current' });
+
   const handlePayNow = async () => {
+    if (loading || doneRef.current) return;
     setLoading(true);
     try {
-      // 1. Create the job + Razorpay order in one call (website contract:
-      //    the endpoint creates the job from the payload and returns its id).
-      const orderData = await createOrder.mutateAsync(jobPayload);
-      if (!orderData?.success && !orderData?.orderId) {
-        throw new Error(orderData?.message || 'Failed to create payment order');
+      if (!checkoutRef.current) {
+        // 1. Create the job + Razorpay order once (website contract: the
+        //    endpoint creates the job from the payload and returns its id).
+        if (!orderRef.current) {
+          const created = await createOrder.mutateAsync(jobPayload);
+          if (!created?.orderId) {
+            throw new Error(created?.message || 'Failed to create payment order');
+          }
+          orderRef.current = created;
+        }
+        const orderData = orderRef.current;
+
+        // 2. Configure Razorpay checkout from the real response fields.
+        const options: any = {
+          key: orderData.razorpayKeyId,
+          amount: String(orderData.amountInPaise),
+          currency: orderData.currency || 'INR',
+          order_id: orderData.orderId,
+          name: 'VertoWork - Job Posting',
+          description: `Job: ${jobPayload?.title} | Budget: ₹${orderData.jobBudget} + ₹${Number(
+            orderData.platformCommission || 0,
+          ).toFixed(2)} commission`,
+          prefill: {
+            name: orderData.clientName || user?.name || '',
+            email: orderData.clientEmail || user?.email || '',
+          },
+          theme: { color: '#FF6B35' },
+        };
+
+        // 3. Open RazorpayCheckout
+        checkoutRef.current = await RazorpayCheckout.open(options);
       }
 
-      // 2. Configure Razorpay checkout from the real response fields.
-      const options: any = {
-        key: orderData.razorpayKeyId,
-        amount: String(orderData.amountInPaise),
-        currency: orderData.currency || 'INR',
-        order_id: orderData.orderId,
-        name: 'VertoWork - Job Posting',
-        description: `Job: ${jobPayload?.title} | Budget: ₹${orderData.jobBudget} + ₹${Number(
-          orderData.platformCommission || 0,
-        ).toFixed(2)} commission`,
-        prefill: {
-          name: orderData.clientName || user?.name || '',
-          email: orderData.clientEmail || user?.email || '',
-        },
-        theme: { color: '#FF6B35' },
-      };
+      // 4. Verify transaction against the job the order created. A captured
+      //    payment is kept, so a failed verify is retried without paying again.
+      const response = checkoutRef.current;
+      try {
+        await verifyPayment.mutateAsync({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+          jobId: orderRef.current.jobId,
+        });
+      } catch (verifyErr: any) {
+        const status = verifyErr?.response?.status;
+        const message = verifyErr?.response?.data?.message;
+        // 409 "Payment already processed": an earlier verify went through.
+        if (!(status === 409 && /already processed/i.test(message || ''))) {
+          setAwaitingVerify(true);
+          Alert.alert(
+            'Payment Verification Failed',
+            `${message || 'Payment verification failed.'} Contact support with payment ID: ${response.razorpay_payment_id}`,
+          );
+          return;
+        }
+      }
 
-      // 3. Open RazorpayCheckout
-      const response = await RazorpayCheckout.open(options);
-
-      // 4. Verify transaction against the job the order created.
-      await verifyPayment.mutateAsync({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        jobId: orderData.jobId,
-      });
-
+      doneRef.current = true;
+      checkoutRef.current = null;
+      setAwaitingVerify(false);
       await cleanupDraft();
 
       Alert.alert('Payment Verified! 🎉', 'Your milestone budget has been funded successfully.', [
-        { text: 'View Jobs', onPress: () => navigation.navigate('ClientHome', { screen: 'Current' }) }
+        { text: 'View Jobs', onPress: goToCurrentJobs }
       ]);
 
     } catch (err: any) {
       console.log('Payment checkout failure:', err);
-      Alert.alert('Payment Failed', err?.description || err?.response?.data?.message || 'Transaction could not be completed.');
+      Alert.alert('Payment Failed', err?.description || err?.response?.data?.message || err?.message || 'Transaction could not be completed.');
     } finally {
       setLoading(false);
     }
   };
 
   const handlePayWallet = async () => {
-    if (walletBalance === null || walletBalance < budget) {
+    if (loading || doneRef.current) return;
+    if (walletBalance === null || walletShort) {
       Alert.alert('Insufficient Balance', 'Please top up your wallet or select a different payment option.');
       return;
     }
@@ -124,22 +186,46 @@ export default function ClientPaymentScreen() {
     setLoading(true);
     try {
       // Creates the job AND debits the wallet in one call.
-      await payWallet.mutateAsync(jobPayload);
+      await payWallet.mutateAsync({ ...jobPayload, idempotencyKey: walletKeyRef.current });
+      doneRef.current = true;
       await cleanupDraft();
       Alert.alert('Paid! 🎉', 'Job funded successfully using platform wallet.', [
-        { text: 'View Jobs', onPress: () => navigation.navigate('ClientHome', { screen: 'Current' }) }
+        { text: 'View Jobs', onPress: goToCurrentJobs }
       ]);
     } catch (err: any) {
       Alert.alert('Wallet Error', err?.response?.data?.message || 'Transaction failed.');
+      fetchWallet();
     } finally {
       setLoading(false);
     }
   };
 
-  const handlePayLaterConfirm = () => {
-    Alert.alert('Job Published', 'Your job post is now active. Funding can be completed in chat later.', [
-      { text: 'Ok', onPress: () => navigation.navigate('ClientHome', { screen: 'Current' }) }
-    ]);
+  // Website (post-page handlePostJob): Pay Later posts to /api/jobs with
+  // payLater:true and the server publishes the job right away, nothing charged.
+  const handlePayLaterConfirm = async () => {
+    if (loading || doneRef.current) return;
+    setLoading(true);
+    try {
+      await axiosInstance.post('/api/jobs', {
+        ...jobPayload,
+        // The app's wizard has a single category step; the route requires both.
+        subCategory: jobPayload?.subCategory || jobPayload?.category,
+        freelancerSource: jobPayload?.freelancerSource || 'any',
+        jobVisibility: jobPayload?.jobVisibility || 'public',
+        payLater: true,
+      });
+      doneRef.current = true;
+      queryClient.invalidateQueries({ queryKey: ['current-jobs-clients'] });
+      queryClient.invalidateQueries({ queryKey: ['open-client-jobs'] });
+      await cleanupDraft();
+      Alert.alert('Job Published', 'Your job post is now active. Funding can be completed in chat later.', [
+        { text: 'Ok', onPress: goToCurrentJobs }
+      ]);
+    } catch (err: any) {
+      Alert.alert('Error', err?.response?.data?.message || 'Failed to post job. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -149,21 +235,27 @@ export default function ClientPaymentScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Order Details Card */}
         <View style={styles.orderCard}>
-          <Text style={styles.sectionTitle}>Milestone Escrow Summary</Text>
+          <Text style={styles.sectionTitle}>Payment Summary</Text>
           <View style={styles.divider} />
-          
+
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Contract Budget</Text>
-            <Text style={styles.detailVal}>₹{Number(budget || 0).toLocaleString('en-IN')}</Text>
+            <Text style={styles.detailLabel}>Job Budget{isPayLater ? ' (Deferred to Assignment)' : ''}</Text>
+            <Text style={[styles.detailVal, isPayLater && styles.deferredVal]}>{inr(budgetNum)}</Text>
           </View>
           <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Platform Escrow Fee</Text>
-            <Text style={styles.detailVal}>$0.00</Text>
+            <Text style={styles.detailLabel}>Platform Fee (2%){isPayLater ? ' (Deferred)' : ''}</Text>
+            <Text style={[styles.detailVal, isPayLater && styles.deferredVal]}>{inr(platformFee)}</Text>
           </View>
+          {isPayLater && (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Due at Assignment (Escrow Deposit)</Text>
+              <Text style={styles.detailVal}>{inr(fundedTotal)}</Text>
+            </View>
+          )}
           <View style={styles.divider} />
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total Due</Text>
-            <Text style={styles.totalVal}>₹{Number(budget || 0).toLocaleString('en-IN')}</Text>
+            <Text style={styles.totalLabel}>Total Payable Now</Text>
+            <Text style={styles.totalVal}>{inr(totalNow)}</Text>
           </View>
         </View>
 
@@ -180,7 +272,9 @@ export default function ClientPaymentScreen() {
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Fund Milestone Contract</Text>
+                  <Text style={styles.primaryBtnText}>
+                    {awaitingVerify ? 'Retry Payment Verification' : 'Fund Milestone Contract'}
+                  </Text>
                   <Icon name="shield" size={16} color={Colors.white} />
                 </>
               )}
@@ -196,9 +290,15 @@ export default function ClientPaymentScreen() {
               Your job will be listed immediately. You will be requested to fund this contract before you can assign a freelancer inside the workspace chat.
             </Text>
 
-            <TouchableOpacity style={styles.primaryBtn} onPress={handlePayLaterConfirm}>
-              <Text style={styles.primaryBtnText}>Complete & Post Job</Text>
-              <Icon name="check" size={16} color={Colors.white} />
+            <TouchableOpacity style={styles.primaryBtn} onPress={handlePayLaterConfirm} disabled={loading}>
+              {loading ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <>
+                  <Text style={styles.primaryBtnText}>Complete & Post Job</Text>
+                  <Icon name="check" size={16} color={Colors.white} />
+                </>
+              )}
             </TouchableOpacity>
           </View>
         )}
@@ -214,11 +314,18 @@ export default function ClientPaymentScreen() {
             <View style={styles.walletCard}>
               <Text style={styles.walletLabel}>Available Balance</Text>
               <Text style={styles.walletVal}>
-                {walletBalance !== null ? `$${walletBalance}` : 'Loading...'}
+                {walletBalance !== null ? inr(walletBalance) : walletError ? '—' : 'Loading...'}
               </Text>
             </View>
 
-            {walletBalance !== null && walletBalance < budget ? (
+            {walletError && walletBalance === null ? (
+              <View style={styles.insufficientBlock}>
+                <Text style={styles.insufficientText}>Couldn't load your wallet balance.</Text>
+                <TouchableOpacity style={styles.topUpBtn} onPress={fetchWallet}>
+                  <Text style={styles.topUpBtnText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : walletShort ? (
               <View style={styles.insufficientBlock}>
                 <Text style={styles.insufficientText}>Insufficient Wallet Funds</Text>
                 <TouchableOpacity
@@ -248,6 +355,7 @@ export default function ClientPaymentScreen() {
     </SafeAreaView>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {
@@ -283,6 +391,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   detailLabel: {
+    flexShrink: 1,
+    marginRight: Spacing.sm,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.textSecondary,
@@ -292,6 +402,10 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,
     color: Colors.text,
+  },
+  deferredVal: {
+    color: Colors.textMuted,
+    textDecorationLine: 'line-through',
   },
   totalRow: {
     flexDirection: 'row',

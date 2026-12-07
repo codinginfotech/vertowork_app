@@ -3,7 +3,7 @@
  * Mirrors web project's src/app/hook/useProfile.ts
  * Uses @tanstack/react-query for data fetching & caching
  */
-import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
+import {useQuery, useMutation, useQueryClient, keepPreviousData} from '@tanstack/react-query';
 import {
   getFreelancerProfile,
   updateFreelancerProfile,
@@ -50,6 +50,8 @@ import {
   payJobFromWallet,
   getOpenClientJobs,
   type ResumeVideoItem,
+  getMyInvitations,
+  markInvitationsSeen,
 } from '../api/profileApi';
 
 // ── Freelancer Profile ─────────────────────────────────────────
@@ -345,18 +347,24 @@ export const useFreelancerCurrentJobs = (page = 1, limit = 10) =>
   useQuery({
     queryKey: ['freelancer-current-jobs', page, limit],
     queryFn: () => getFreelancerCurrentJobs(page, limit),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 
 export const useFreelancerCompletedJobs = (page = 1, limit = 10) =>
   useQuery({
     queryKey: ['freelancer-completed-jobs', page, limit],
     queryFn: () => getFreelancerCompletedJobs(page, limit),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 
 export const useBidInsights = (page = 1, limit = 10) =>
   useQuery({
     queryKey: ['bid-insights', page, limit],
     queryFn: () => getBidInsights(page, limit),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 
 // ── Client Saved Freelancers ────────────────────────────────────
@@ -444,3 +452,18 @@ export const usePayJobFromWallet = () => {
   });
 };
 
+
+// ── Freelancer job invitations (website: GET /freelancer/invitations) ──
+export const useMyInvitations = () =>
+  useQuery({
+    queryKey: ['my-invitations'],
+    queryFn: getMyInvitations,
+  });
+
+export const useMarkInvitationsSeen = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markInvitationsSeen,
+    onSuccess: () => queryClient.invalidateQueries({queryKey: ['my-invitations']}),
+  });
+};

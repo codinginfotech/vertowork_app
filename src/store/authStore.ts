@@ -1,5 +1,7 @@
 import {create} from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {isTokenExpired, notifySessionExpired} from '../utils/session';
+import {queryClient} from '../api/queryClient';
 
 export type UserRole = 'freelancer' | 'client' | 'admin';
 
@@ -84,7 +86,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setAuth: async (token: string, user: HireHubUser) => {
     if (!token || !user) {
-      console.warn('[authStore] Warning: setAuth called with undefined/null token or user:', { token, user });
+      if (__DEV__) console.warn('[authStore] setAuth called without a token or user');
       set({ token: token || null, user: user || null, isAuthenticated: !!(token && user) });
       return;
     }
@@ -141,16 +143,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.error('[authStore] Failed to clear auth:', err);
     }
     set({token: null, user: null, isAuthenticated: false, agency: null, businessPage: null});
+    // Drop the signed-out account's cached data so the next account never sees it.
+    queryClient.clear();
   },
 
   // ─── Restore auth from AsyncStorage on app launch ───
   hydrateFromStorage: async () => {
-    console.log('[authStore] hydrateFromStorage start');
     set({isLoading: true});
     try {
-      console.log('[authStore] Getting TOKEN_KEY...');
       const token = await AsyncStorage.getItem(TOKEN_KEY);
-      console.log('[authStore] Token retrieved:', token);
 
       // ── Guard: discard stale mock tokens from old Google Sign-In ──
       // Real tokens are JWTs from the Express backend. Mock tokens start
@@ -162,9 +163,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return; // isHydrated set in finally block below
       }
 
-      console.log('[authStore] Getting USER_KEY...');
       const userStr = await AsyncStorage.getItem(USER_KEY);
-      console.log('[authStore] User retrieved:', userStr);
+
+      // An expired session at launch: back to Welcome with a message (no failed calls first).
+
+      if (token && userStr && isTokenExpired(token)) {
+
+        await AsyncStorage.removeItem(TOKEN_KEY);
+
+        await AsyncStorage.removeItem(USER_KEY);
+
+        await AsyncStorage.removeItem(MODE_KEY);
+
+        set({token: null, user: null, isAuthenticated: false, agency: null, businessPage: null});
+
+        notifySessionExpired();
+
+        return; // isHydrated is set in the finally block
+
+      }
+
 
       if (token && userStr) {
         let user: HireHubUser = JSON.parse(userStr);
@@ -185,7 +203,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           agency: user.role === 'freelancer' ? mode?.agency ?? null : null,
           businessPage: user.role === 'client' ? mode?.businessPage ?? null : null,
         });
-        console.log('[authStore] Authenticated user:', user.email);
+        if (__DEV__) console.log('[authStore] Session restored');
       } else {
         // Token or user missing — ensure storage is fully cleared to avoid partial state
         if (!token && userStr) {
@@ -198,7 +216,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       console.warn('[authStore] Failed to hydrate from storage:', err);
     } finally {
       set({isLoading: false, isHydrated: true});
-      console.log('[authStore] hydrateFromStorage finally, isHydrated=true');
     }
   },
 

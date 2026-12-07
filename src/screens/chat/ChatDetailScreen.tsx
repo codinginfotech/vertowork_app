@@ -73,7 +73,12 @@ import {
 } from '../../utils/chatMessages';
 
 const TYPING_TIMEOUT = 2000;
+// Re-sent while typing, so the peer's "typing..." (which expires on its own) stays up.
+const TYPING_REFRESH_MS = 3000;
 const BANNER_MS = 5000;
+// Banner titles: a refused message vs. an edit / delete / pin / upload that failed.
+const BLOCKED_TITLE = 'Message Blocked';
+const ACTION_FAILED_TITLE = "Couldn't complete that";
 
 const EMOJIS = [
   '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰', '😘', '😗', '😙', '😚',
@@ -95,7 +100,7 @@ export default function ChatDetailScreen() {
   const { user } = useAuthStore();
   // Agency mode: the agency is "me" here; user.id is the team member.
   const me = useActingUserId();
-  const { typingUsers, setActiveChatId, onlineUsers } = useChatStore();
+  const { typingUsers, setActiveChatId, onlineUsers, appActive } = useChatStore();
   const socket = useSocket();
 
   const { chatId, otherUserId, otherUserName, jobId, conversation } = route.params || {};
@@ -108,6 +113,7 @@ export default function ChatDetailScreen() {
   const [assignLoading, setAssignLoading] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [restrictionError, setRestrictionError] = useState<string | null>(null);
+  const [bannerTitle, setBannerTitle] = useState(BLOCKED_TITLE);
   // Editing one of my messages in the composer, and the message whose actions are open.
   const [editingMessage, setEditingMessage] = useState<any | null>(null);
   const [actionMessage, setActionMessage] = useState<any | null>(null);
@@ -129,8 +135,10 @@ export default function ChatDetailScreen() {
   const inputRef = useRef<TextInput>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const lastTypingSentRef = useRef(0);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const didInitialScrollRef = useRef(false);
+  const assigningRef = useRef(false);
   // The composer's text as of the last keystroke. Read and cleared synchronously
   // on send, so a fast double tap can't send the same text twice.
   const draftRef = useRef('');
@@ -144,7 +152,7 @@ export default function ChatDetailScreen() {
   const { data: messagesData, isLoading: messagesLoading } = useChatMessages(chatId);
   const { data: assignedJobData, refetch: refetchJob } = useAssignedJob(chatId);
   const sendMessage = useSendMessage();
-  const { edit: editMessage, remove: deleteMessage, togglePin } = useMessageActions(chatId);
+  const { edit: editMessage, remove: deleteMessage, togglePin, discard: discardMessage } = useMessageActions(chatId);
   const uploadChatFileMutation = useUploadChatFile();
   const assignJobMutation = useAssignJob();
 
@@ -198,7 +206,8 @@ export default function ChatDetailScreen() {
     ? String(me) === String(pinnedJob.clientId)
     : user?.role === 'client';
 
-  const showBanner = useCallback((text: string) => {
+  const showBanner = useCallback((text: string, title: string = BLOCKED_TITLE) => {
+    setBannerTitle(title);
     setRestrictionError(text);
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = setTimeout(() => setRestrictionError(null), BANNER_MS);
@@ -227,9 +236,11 @@ export default function ChatDetailScreen() {
   // the chat counts as seen immediately — re-mark read whenever the newest
   // message is from the other person. Guarded on the message id so this fires
   // once per incoming message, not on every render.
+  // Not while the app is in the background: that would show the sender ✓✓
+  // for a message nobody has seen. It runs again when the app comes back.
   const lastMarkedIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!chatId || messages.length === 0) return;
+    if (!chatId || messages.length === 0 || !appActive) return;
     const last = messages[messages.length - 1];
     if (!last?._id) return;
     const fromOther = last.senderId && String(last.senderId) !== String(me);
@@ -238,7 +249,7 @@ export default function ChatDetailScreen() {
       markRead.mutate(chatId);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, chatId, me]);
+  }, [messages, chatId, me, appActive]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -318,8 +329,9 @@ export default function ChatDetailScreen() {
   const handleInputChange = useCallback((text: string) => {
     setDraft(text);
     if (editingMessage) return;
-    if (!isTypingRef.current) {
+    if (!isTypingRef.current || Date.now() - lastTypingSentRef.current > TYPING_REFRESH_MS) {
       isTypingRef.current = true;
+      lastTypingSentRef.current = Date.now();
       socket.startTyping(chatId);
     }
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
@@ -381,7 +393,7 @@ export default function ChatDetailScreen() {
     try {
       await editMessage(msg, text);
     } catch (err: any) {
-      showBanner(err?.message || "Couldn't edit the message.");
+      showBanner(err?.message || "Couldn't edit the message.", ACTION_FAILED_TITLE);
     }
   };
 
@@ -401,7 +413,7 @@ export default function ChatDetailScreen() {
               await deleteMessage(msg);
               if (editingMessage?._id === msg._id) cancelEditing();
             } catch (err: any) {
-              showBanner(err?.message || "Couldn't delete the message.");
+              showBanner(err?.message || "Couldn't delete the message.", ACTION_FAILED_TITLE);
             }
           },
         },
@@ -413,12 +425,29 @@ export default function ChatDetailScreen() {
     try {
       await togglePin(msg);
     } catch (err: any) {
-      showBanner(err?.message || "Couldn't update the pinned message.");
+      showBanner(err?.message || "Couldn't update the pinned message.", ACTION_FAILED_TITLE);
     }
+  };
+
+  // A send that never reached the server: try again (same clientMsgId) or drop it.
+  const retrySend = (msg: any) => {
+    const { deliveryStatus: _status, timestamp: _sentAt, ...fields } = msg;
+    sendMessage(chatId, fields, refusal => {
+      showBanner(refusal.error);
+      if (refusal.blocked) refreshBlock();
+    });
   };
 
   const messageActions: MessageAction[] = useMemo(() => {
     const msg = actionMessage;
+    if (msg?.deliveryStatus === 'failed' && String(msg.senderId) === String(me)) {
+      return chatLocked
+        ? [{ key: 'discard', label: 'Remove message', icon: 'trash-2', danger: true, onPress: () => discardMessage(msg) }]
+        : [
+            { key: 'retry', label: 'Try sending again', icon: 'refresh-cw', onPress: () => retrySend(msg) },
+            { key: 'discard', label: 'Remove message', icon: 'trash-2', danger: true, onPress: () => discardMessage(msg) },
+          ];
+    }
     if (!msg?._id || msg.deletedAt) return [];
     const own = String(msg.senderId) === String(me);
     const now = Date.now();
@@ -470,7 +499,7 @@ export default function ChatDetailScreen() {
       const uploadRes = await uploadChatFileMutation.mutateAsync(formData);
       const serverFileUrl = uploadRes.url || (uploadRes as any).fileUrl;
       if (!serverFileUrl) {
-        showBanner('File upload failed. Please try again.');
+        showBanner('File upload failed. Please try again.', ACTION_FAILED_TITLE);
         return;
       }
 
@@ -488,7 +517,7 @@ export default function ChatDetailScreen() {
         refusal => showBanner(refusal.error),
       );
     } catch (err: any) {
-      showBanner(err?.response?.data?.error || 'Network error while uploading file.');
+      showBanner(err?.response?.data?.error || 'Network error while uploading file.', ACTION_FAILED_TITLE);
     } finally {
       setUploadingFile(false);
     }
@@ -497,7 +526,9 @@ export default function ChatDetailScreen() {
   // ── Assign Job with payment gate ─────────────────────────────────────────────
   const runAssign = async () => {
     const jobIdToAssign = pinnedJob?.jobId;
-    if (!jobIdToAssign) return;
+    // A ref, not assignLoading: a second confirm dialog holds a stale copy of the state.
+    if (!jobIdToAssign || assigningRef.current) return;
+    assigningRef.current = true;
     setAssignLoading(true);
     try {
       // Pay Later job: escrow first, then the assignment.
@@ -518,13 +549,15 @@ export default function ChatDetailScreen() {
       }
       Alert.alert('Assignment Failed', err?.message || 'Could not assign job. Please try again.');
     } finally {
+      assigningRef.current = false;
       setAssignLoading(false);
       refetchJob();
     }
   };
 
   const handleAssignPress = () => {
-    if (!pinnedJob || isAssigned) return;
+    // One assign (and one escrow order on Pay Later jobs) at a time.
+    if (!pinnedJob || isAssigned || assigningRef.current) return;
     Alert.alert(
       'Assign Job',
       `Are you sure you want to assign "${pinnedJob.jobTitle}" to ${displayName}?\n\nThis will move the job to "In Progress" and the freelancer will be notified. This action cannot be undone.`,
@@ -803,7 +836,7 @@ export default function ChatDetailScreen() {
           <View style={styles.restrictionBanner}>
             <Icon name="alert-triangle" size={15} color={Colors.error} />
             <View style={styles.flex}>
-              <Text style={styles.restrictionTitle}>Message Blocked</Text>
+              <Text style={styles.restrictionTitle}>{bannerTitle}</Text>
               <Text style={styles.restrictionText}>{restrictionError}</Text>
             </View>
             <TouchableOpacity onPress={() => setRestrictionError(null)}>

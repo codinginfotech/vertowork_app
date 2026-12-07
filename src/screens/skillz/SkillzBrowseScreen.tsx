@@ -55,12 +55,14 @@ export default function SkillzBrowseScreen() {
   const listRef = useRef<FlatList>(null);
 
   // A category tapped on a detail page's breadcrumb re-opens this screen with it.
+  // `crumbAt` changes on every tap, so tapping the same crumb again still
+  // re-applies the category even if a different filter was picked in between.
   useEffect(() => {
     if (route.params?.category !== undefined) {
       setCategory(route.params.category);
       setPage(1);
     }
-  }, [route.params?.category]);
+  }, [route.params?.category, route.params?.crumbAt]);
 
   // Debounce the search box like the website (350ms).
   useEffect(() => {
@@ -155,14 +157,23 @@ export default function SkillzBrowseScreen() {
             returnKeyType="search"
           />
           {!!search && (
-            <TouchableOpacity onPress={() => setSearch('')} hitSlop={8}>
+            <TouchableOpacity
+              onPress={() => setSearch('')}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search">
               <Icon name="x" size={16} color={Colors.textSecondary} />
             </TouchableOpacity>
           )}
         </View>
         <TouchableOpacity
           style={[styles.filterToggle, showFilters && styles.filterToggleActive]}
-          onPress={() => setShowFilters(s => !s)}>
+          onPress={() => setShowFilters(s => !s)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'
+          }
+          accessibilityState={{expanded: showFilters}}>
           <Icon name="sliders" size={18} color={showFilters ? Colors.white : Colors.accentNavy} />
           {activeFilterCount > 0 && (
             <View style={styles.filterBadge}>
@@ -276,7 +287,11 @@ export default function SkillzBrowseScreen() {
         <TouchableOpacity
           style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
           disabled={page <= 1}
-          onPress={() => goToPage(page - 1)}>
+          onPress={() => goToPage(page - 1)}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Previous page"
+          accessibilityState={{disabled: page <= 1}}>
           <Icon name="chevron-left" size={18} color={Colors.textSecondary} />
         </TouchableOpacity>
         <Text style={styles.pageInfo}>
@@ -285,7 +300,11 @@ export default function SkillzBrowseScreen() {
         <TouchableOpacity
           style={[styles.pageBtn, !pagination.hasMore && styles.pageBtnDisabled]}
           disabled={!pagination.hasMore}
-          onPress={() => goToPage(page + 1)}>
+          onPress={() => goToPage(page + 1)}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Next page"
+          accessibilityState={{disabled: !pagination.hasMore}}>
           <Icon name="chevron-right" size={18} color={Colors.textSecondary} />
         </TouchableOpacity>
       </View>
@@ -296,7 +315,12 @@ export default function SkillzBrowseScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
           <Icon name="arrow-left" size={20} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Skillz</Text>

@@ -14,6 +14,8 @@ import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../..
 import { useGetOpenClientJobs, useSendInviteJobs } from '../../hooks/useProfile';
 import { findOrCreateChat } from '../../api/chatApi';
 import { useNavigation } from '@react-navigation/native';
+import { formatBudget } from '../../utils/currency';
+import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
 interface HireForJobModalProps {
   visible: boolean;
@@ -33,10 +35,19 @@ export default function HireForJobModal({
   const [submitting, setSubmitting] = useState(false);
 
   const { data, isLoading } = useGetOpenClientJobs();
+  // Inside a client account, offer only that account's jobs.
+  const businessId = useActiveBusinessPageId();
   const sendInvite = useSendInviteJobs();
 
-  // Retrieve client's open jobs
-  const openJobs = data?.jobs || [];
+  // /client/jobs/current also returns assigned (in-progress) and expired jobs.
+  // Website (user-profile Hire modal) drops hired and expired ones; only open,
+  // unassigned jobs can take a new hire.
+  const openJobs = (data?.jobs || []).filter(
+    (job: any) =>
+      job.status === 'open' &&
+      !job.freelancerId &&
+      (!businessId || String(job.businessPageId) === String(businessId)),
+  );
 
   const handleProceed = async () => {
     if (!selectedJobId) {
@@ -74,7 +85,11 @@ export default function HireForJobModal({
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={() => { if (!submitting) onClose(); }}>
       <View style={styles.backdrop}>
         <View style={styles.modalContent}>
           {/* Header */}
@@ -129,7 +144,7 @@ export default function HireForJobModal({
                       </Text>
                     </View>
                     <View style={styles.budgetBadge}>
-                      <Text style={styles.budgetText}>Budget: ${job.budget}</Text>
+                      <Text style={styles.budgetText}>Budget: {formatBudget(job.budget, job.currency || 'INR')}</Text>
                     </View>
                   </TouchableOpacity>
                 );

@@ -1,7 +1,7 @@
 import React from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import Icon from 'react-native-vector-icons/Feather';
-import {View, Text, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet, ActivityIndicator} from 'react-native';
 import {Fonts, Colors} from '../theme';
 
 // Screens
@@ -25,8 +25,15 @@ function OverviewTab() {
 /** In agency mode the job lists are the agency's: "See jobs & contracts" needed. */
 function withJobsPermission(Screen: React.ComponentType<any>) {
   return function JobsTab(props: any) {
-    const {active, agency} = useActiveAgency();
-    if (active && agency && !agency.myPermissions.view_jobs) {
+    const {active, agency, isLoading} = useActiveAgency();
+    if (active && isLoading) {
+      return (
+        <SafeAreaView style={styles.noAccess}>
+          <ActivityIndicator color={Colors.accent} />
+        </SafeAreaView>
+      );
+    }
+    if (active && !agency?.myPermissions.view_jobs) {
       return (
         <SafeAreaView style={styles.noAccess}>
           <Icon name="lock" size={28} color={Colors.accentNavy} />

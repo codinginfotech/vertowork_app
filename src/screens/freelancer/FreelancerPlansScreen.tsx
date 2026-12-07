@@ -20,7 +20,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   useWindowDimensions,
-  Linking,
+  Platform,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -37,7 +37,6 @@ import {
 } from '../../hooks/usePayment';
 import {useAuthStore} from '../../store/authStore';
 import {SkeletonCard, SkeletonText, SkeletonBox} from '../../components/common/SkeletonLoader';
-import {API_BASE_URL} from '../../config/env';
 
 // ── Helpers ────────────────────────────────────────────────────
 const formatDate = (d: string) =>
@@ -45,6 +44,10 @@ const formatDate = (d: string) =>
 
 const formatShortDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
+
+// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
+// iOS cancel = 2 (on Android 2 is a network error).
+const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 
 // Generate invoice text for sharing
 const generateInvoiceText = (inv: Invoice, userName: string, userEmail: string): string => {
@@ -75,7 +78,7 @@ TOTAL:        ${amount}
 ══════════════════════════════
 
 Thank you for your business!
-support@freelancehub.com
+support@vertowork.com
   `.trim();
 };
 
@@ -182,7 +185,7 @@ function FreelancerPlansScreenInner() {
       setSuccessMsg(`🎉 Plus Plan activated! You now have ${bidsTotal} bids.`);
       await refetch();
     } catch (e: any) {
-      if (e?.code === 0) {
+      if (isRazorpayCancel(e)) {
         // User dismissed — not an error
         return;
       }
@@ -193,27 +196,19 @@ function FreelancerPlansScreenInner() {
   };
 
   // ── Invoice download ─────────────────────────────────────────
+  // The website builds the invoice on the device (html2pdf). The app has no
+  // PDF writer, so it shares the same invoice details as text. The old flow
+  // put the login token in a browser URL, which leaked it into history/logs.
   const handleDownloadInvoice = async (inv: Invoice) => {
     const id = inv.orderId || inv.paymentId || String(Date.now());
     setSharingInvoiceId(id);
     try {
-      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-      const token = await AsyncStorage.getItem('hirehub_token');
-      const paramName = inv.orderId ? 'orderId' : 'paymentId';
-      const paramVal = inv.orderId || inv.paymentId || '';
-      
-      const pdfUrl = `${API_BASE_URL}/api/freelancer/plans/invoice/pdf?${paramName}=${paramVal}&token=${token}`;
-      console.log('[handleDownloadInvoice] Opening PDF URL:', pdfUrl);
-      
-      const supported = await Linking.canOpenURL(pdfUrl);
-      if (supported) {
-        await Linking.openURL(pdfUrl);
-      } else {
-        Alert.alert('Error', 'Cannot open download URL on this device.');
-      }
+      await Share.share({
+        title: `VertoWork Invoice ${inv.orderId || inv.paymentId || ''}`.trim(),
+        message: generateInvoiceText(inv, user?.name || 'Customer', user?.email || ''),
+      });
     } catch (e: any) {
-      console.error('[handleDownloadInvoice] Error:', e);
-      Alert.alert('Download Error', 'Could not download PDF invoice.');
+      Alert.alert('Download Error', e?.message || 'Could not share the invoice.');
     } finally {
       setSharingInvoiceId(null);
     }

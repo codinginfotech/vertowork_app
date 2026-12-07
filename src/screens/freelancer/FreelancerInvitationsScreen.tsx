@@ -1,4 +1,10 @@
-import React, {useState} from 'react';
+/**
+ * FreelancerInvitationsScreen
+ * Mirrors the website's freelancer-dashboard InvitationsSection:
+ * jobs clients invited this freelancer to (GET /api/freelancer/invitations).
+ * Opening the screen marks them seen. The client is shown as initials only.
+ */
+import React, {useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -8,216 +14,124 @@ import {
   RefreshControl,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import Icon from 'react-native-vector-icons/Feather';
+import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {useMyInvitations, useMarkInvitationsSeen} from '../../hooks/useProfile';
+import {getCurrencySymbol} from '../../utils/currency';
+import {SkeletonJobList} from '../../components/common/SkeletonLoader';
+import type {MyInvitation} from '../../api/profileApi';
 
-type InvitationStatus = 'pending' | 'accepted' | 'declined';
+const timeAgo = (iso: string | null) => {
+  if (!iso) return '';
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 60) return `${Math.max(1, mins)} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+};
 
-interface Invitation {
-  id: string;
-  clientName: string;
-  clientLocation: string;
-  clientInitials: string;
-  clientColor: string;
-  clientRating: number;
-  clientReviews: number;
-  clientSpent: string;
-  jobTitle: string;
-  jobDescription: string;
-  budget: string;
-  budgetType: string;
-  skills: string[];
-  postedTime: string;
-  invitedTime: string;
-  deadline: string;
-}
-
-const mockInvitations: Invitation[] = [
-  {
-    id: '1',
-    clientName: 'Alpha Corp',
-    clientLocation: 'United States',
-    clientInitials: 'AC',
-    clientColor: '#3b82f6',
-    clientRating: 4.8,
-    clientReviews: 34,
-    clientSpent: '$12,400',
-    jobTitle: 'Frontend Developer Needed for SaaS Platform',
-    jobDescription:
-      "We're looking for an experienced React developer to help build our SaaS dashboard. The project involves building reusable components, integrating REST APIs, and optimizing performance for large datasets.",
-    budget: '$500 – $1,200',
-    budgetType: 'Fixed Price',
-    skills: ['React', 'TypeScript', 'Tailwind CSS', 'REST API'],
-    postedTime: '2 hours ago',
-    invitedTime: '1 hour ago',
-    deadline: '2 weeks',
-  },
-  {
-    id: '2',
-    clientName: 'TechNova Ltd',
-    clientLocation: 'United Kingdom',
-    clientInitials: 'TN',
-    clientColor: '#8b5cf6',
-    clientRating: 5.0,
-    clientReviews: 18,
-    clientSpent: '$8,900',
-    jobTitle: 'React Native Mobile App – Android & iOS',
-    jobDescription:
-      'Need an experienced React Native developer to update our existing mobile app for Android 15/16 compatibility and test on iOS with TestFlight. Codebase is well-structured and documented.',
-    budget: '$800 – $1,500',
-    budgetType: 'Fixed Price',
-    skills: ['React Native', 'Android', 'iOS', 'TestFlight'],
-    postedTime: '5 hours ago',
-    invitedTime: '3 hours ago',
-    deadline: '1 week',
-  },
-  {
-    id: '3',
-    clientName: 'GreenLeaf Inc.',
-    clientLocation: 'Canada',
-    clientInitials: 'GL',
-    clientColor: '#22c55e',
-    clientRating: 4.6,
-    clientReviews: 52,
-    clientSpent: '$31,200',
-    jobTitle: 'Full Stack Developer – E-commerce Platform',
-    jobDescription:
-      'We need a full stack developer to build new features on our Shopify-based e-commerce store, including custom checkout flows, third-party integrations, and performance improvements.',
-    budget: '$30/hr',
-    budgetType: 'Hourly',
-    skills: ['Shopify', 'JavaScript', 'Node.js', 'REST API'],
-    postedTime: '1 day ago',
-    invitedTime: '20 hours ago',
-    deadline: 'Ongoing',
-  },
-];
-
-const renderStars = (rating: number) =>
-  Array.from({length: 5}, (_, i) => (
-    <Text key={i} style={{color: i < Math.round(rating) ? '#f59e0b' : '#d1d5db', fontFamily: Fonts.family, fontSize: 12}}>
-      ★
-    </Text>
-  ));
+const skillName = (s: unknown) =>
+  typeof s === 'string' ? s : (s as {name?: string})?.name ?? '';
 
 export default function FreelancerInvitationsScreen() {
-  const [statuses, setStatuses] = useState<Record<string, InvitationStatus>>(
-    () => Object.fromEntries(mockInvitations.map(inv => [inv.id, 'pending'])),
-  );
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const navigation = useNavigation<any>();
+  const {data, isLoading, isError, refetch} = useMyInvitations();
+  const markSeen = useMarkInvitationsSeen();
   const [refreshing, setRefreshing] = useState(false);
+
+  const invitations = data?.invitations ?? [];
+  const unseen = data?.unseen ?? 0;
+
+  // Opening the screen marks every invitation as seen (website behaviour).
+  const {mutate: markSeenMutate} = markSeen;
+  useEffect(() => {
+    if (unseen > 0) markSeenMutate();
+  }, [unseen, markSeenMutate]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await new Promise<void>(resolve => setTimeout(() => resolve(), 800));
-    setRefreshing(false);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
-  const handleAccept = (id: string) => setStatuses(prev => ({...prev, [id]: 'accepted'}));
-  const handleDecline = (id: string) => setStatuses(prev => ({...prev, [id]: 'declined'}));
+  // "View job" / "Apply" open the job (drawer with Apply) like the website's /jobs/:id.
+  const openJob = (inv: MyInvitation) =>
+    navigation.navigate('FreelancerSearch', {jobId: inv.jobId});
 
-  const pending = mockInvitations.filter(i => statuses[i.id] === 'pending');
-  const responded = mockInvitations.filter(i => statuses[i.id] !== 'pending');
+  const open = invitations.filter(i => i.job?.open);
+  const closed = invitations.filter(i => !i.job?.open);
 
-  const pendingCount = pending.length;
-  const acceptedCount = responded.filter(i => statuses[i.id] === 'accepted').length;
-  const declinedCount = responded.filter(i => statuses[i.id] === 'declined').length;
-
-  const InvitationCard = ({invitation}: {invitation: Invitation}) => {
-    const status = statuses[invitation.id];
-    const isExpanded = expandedId === invitation.id;
-
+  const InvitationCard = ({inv}: {inv: MyInvitation}) => {
+    const skills = (inv.job?.skills ?? []).map(skillName).filter(Boolean).slice(0, 6);
+    const initials = inv.client?.initials || 'C';
     return (
-      <View
-        style={[
-          styles.inviteCard,
-          status === 'accepted' && styles.inviteCardAccepted,
-          status === 'declined' && styles.inviteCardDeclined,
-        ]}>
-        {/* Status Ribbon */}
-        {status !== 'pending' && (
-          <View style={[styles.ribbon, status === 'accepted' ? styles.ribbonAccepted : styles.ribbonDeclined]}>
-            <Text style={[styles.ribbonText, status === 'accepted' ? styles.ribbonTextAccepted : styles.ribbonTextDeclined]}>
-              {status === 'accepted' ? '✓ Invitation Accepted' : '✕ Invitation Declined'}
-            </Text>
-          </View>
-        )}
-
+      <View style={[styles.inviteCard, !inv.job.open && styles.inviteCardClosed]}>
         <View style={styles.inviteBody}>
-          {/* Header: Client + Time */}
           <View style={styles.inviteHeader}>
             <View style={styles.clientLeft}>
-              <View style={[styles.clientAvatar, {backgroundColor: invitation.clientColor}]}>
-                <Text style={styles.clientAvatarText}>{invitation.clientInitials}</Text>
+              <View style={styles.clientAvatar}>
+                <Text style={styles.clientAvatarText}>
+                  {initials.replace(/[.\s]/g, '').slice(0, 2) || 'C'}
+                </Text>
               </View>
               <View>
-                <Text style={styles.clientNameText}>{invitation.clientName}</Text>
-                <Text style={styles.clientLocation}>📍 {invitation.clientLocation}</Text>
-                <View style={styles.starsRow}>{renderStars(invitation.clientRating)}</View>
+                <Text style={styles.clientNameText}>{initials}</Text>
+                <Text style={styles.inviteTimeText}>Invited {timeAgo(inv.invitedAt)}</Text>
               </View>
             </View>
-            <View style={styles.inviteTimeCol}>
-              <Text style={styles.inviteTimeText}>🕐 {invitation.invitedTime}</Text>
+            {!inv.viewedAt && inv.job.open && (
               <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>New Invitation</Text>
+                <Text style={styles.newBadgeText}>New</Text>
               </View>
-            </View>
+            )}
           </View>
 
-          {/* Job Title */}
-          <Text style={styles.jobTitle}>{invitation.jobTitle}</Text>
+          <Text style={styles.jobTitle}>{inv.job.title}</Text>
 
-          {/* Description */}
-          <Text style={[styles.jobDesc, !isExpanded && {maxHeight: 60, overflow: 'hidden'}]} numberOfLines={isExpanded ? undefined : 3}>
-            {invitation.jobDescription}
-          </Text>
-          {invitation.jobDescription.length > 120 && (
-            <TouchableOpacity onPress={() => setExpandedId(isExpanded ? null : invitation.id)}>
-              <Text style={styles.readMoreText}>{isExpanded ? 'Show less' : 'Read more'}</Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Meta info */}
           <View style={styles.metaRow}>
-            <Text style={styles.metaBudget}>💲 {invitation.budget}</Text>
-            <View style={styles.metaBadge}>
-              <Text style={styles.metaBadgeText}>{invitation.budgetType}</Text>
-            </View>
-            <Text style={styles.metaDeadline}>📅 {invitation.deadline}</Text>
-            <Text style={styles.metaSpent}>💼 Spent {invitation.clientSpent}</Text>
+            <Text style={styles.metaBudget}>
+              {inv.job.budget != null
+                ? `${getCurrencySymbol(inv.job.currency)}${Number(inv.job.budget).toLocaleString('en-IN')}`
+                : 'Budget not set'}
+              {' · '}
+              {inv.job.jobType === 'hourly' ? 'Hourly' : 'Fixed price'}
+            </Text>
+            {inv.job.projectDuration ? (
+              <Text style={styles.metaDeadline}>{inv.job.projectDuration}</Text>
+            ) : null}
           </View>
 
-          {/* Skills */}
-          <View style={styles.skillsRow}>
-            {invitation.skills.map(skill => (
-              <View key={skill} style={styles.skillChip}>
-                <Text style={styles.skillChipText}>{skill}</Text>
-              </View>
-            ))}
-          </View>
+          {inv.job.description ? (
+            <Text style={styles.jobDesc} numberOfLines={2}>
+              {inv.job.description}
+            </Text>
+          ) : null}
 
-          {/* Action Buttons */}
-          {status === 'pending' && (
-            <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAccept(invitation.id)}>
-                <Text style={styles.acceptBtnText}>✓ Accept</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.declineBtn} onPress={() => handleDecline(invitation.id)}>
-                <Text style={styles.declineBtnText}>✕ Decline</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.viewBtn}>
-                <Text style={styles.viewBtnText}>View Job</Text>
-              </TouchableOpacity>
+          {skills.length > 0 && (
+            <View style={styles.skillsRow}>
+              {skills.map(skill => (
+                <View key={skill} style={styles.skillChip}>
+                  <Text style={styles.skillChipText}>{skill}</Text>
+                </View>
+              ))}
             </View>
           )}
-          {status === 'accepted' && (
-            <View style={styles.actionRow}>
-              <TouchableOpacity style={[styles.acceptBtn, {backgroundColor: Colors.success}]}>
-                <Text style={styles.acceptBtnText}>Send Proposal</Text>
+
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.viewBtn} onPress={() => openJob(inv)}>
+              <Text style={styles.viewBtnText}>View job</Text>
+            </TouchableOpacity>
+            {inv.job.open && (
+              <TouchableOpacity style={styles.acceptBtn} onPress={() => openJob(inv)}>
+                <Text style={styles.acceptBtnText}>Apply</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.viewBtn}>
-                <Text style={styles.viewBtnText}>View Job</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            )}
+          </View>
         </View>
       </View>
     );
@@ -225,57 +139,65 @@ export default function FreelancerInvitationsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Icon name="arrow-left" size={20} color={Colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Invitations</Text>
+        <View style={{width: 36}} />
+      </View>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />}>
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />
+        }>
+        <Text style={styles.pageSub}>Jobs clients invited you to. Apply to the ones that fit you.</Text>
 
-        <Text style={styles.pageTitle}>Invitations</Text>
-        <Text style={styles.pageSub}>Clients have personally invited you to apply for these projects.</Text>
-
-        {/* Summary Bar */}
-        <View style={styles.summaryBar}>
-          <View style={[styles.summaryItem, {borderColor: '#bfdbfe'}]}>
-            <Text style={[styles.summaryCount, {color: '#2563eb'}]}>{pendingCount}</Text>
-            <Text style={styles.summaryLabel}>Pending</Text>
+        {isLoading ? (
+          <SkeletonJobList count={2} />
+        ) : isError ? (
+          <View style={styles.emptyPending}>
+            <Text style={styles.emptyEmoji}>⚠️</Text>
+            <Text style={styles.emptyTitle}>Could not load your invitations.</Text>
+            <TouchableOpacity style={[styles.acceptBtn, styles.emptyBtn]} onPress={() => refetch()}>
+              <Text style={styles.acceptBtnText}>Try Again</Text>
+            </TouchableOpacity>
           </View>
-          <View style={[styles.summaryItem, {borderColor: '#bbf7d0'}]}>
-            <Text style={[styles.summaryCount, {color: '#16a34a'}]}>{acceptedCount}</Text>
-            <Text style={styles.summaryLabel}>Accepted</Text>
-          </View>
-          <View style={[styles.summaryItem, {borderColor: Colors.gray300}]}>
-            <Text style={[styles.summaryCount, {color: Colors.textMuted}]}>{declinedCount}</Text>
-            <Text style={styles.summaryLabel}>Declined</Text>
-          </View>
-        </View>
-
-        {/* Pending Invitations */}
-        {pending.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Pending Invitations</Text>
-              <View style={styles.pendingBadge}>
-                <Text style={styles.pendingBadgeText}>{pending.length}</Text>
-              </View>
-            </View>
-            {pending.map(inv => <InvitationCard key={inv.id} invitation={inv} />)}
-          </View>
-        )}
-
-        {pending.length === 0 && (
+        ) : invitations.length === 0 ? (
           <View style={styles.emptyPending}>
             <Text style={styles.emptyEmoji}>📬</Text>
-            <Text style={styles.emptyTitle}>No pending invitations</Text>
-            <Text style={styles.emptySub}>You're all caught up!</Text>
+            <Text style={styles.emptyTitle}>No invitations yet</Text>
+            <Text style={styles.emptySub}>
+              When a client invites you to a job, it shows up here. A complete profile gets more invitations.
+            </Text>
+            <TouchableOpacity
+              style={[styles.acceptBtn, styles.emptyBtn]}
+              onPress={() => navigation.navigate('FreelancerSearch')}>
+              <Text style={styles.acceptBtnText}>Find jobs</Text>
+            </TouchableOpacity>
           </View>
-        )}
-
-        {/* Responded */}
-        {responded.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Previously Responded</Text>
-            {responded.map(inv => <InvitationCard key={inv.id} invitation={inv} />)}
-          </View>
+        ) : (
+          <>
+            {open.length > 0 && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Open ({open.length})</Text>
+                {open.map(inv => (
+                  <InvitationCard key={inv._id} inv={inv} />
+                ))}
+              </View>
+            )}
+            {closed.length > 0 && (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, {color: Colors.textMuted}]}>
+                  No longer open ({closed.length})
+                </Text>
+                {closed.map(inv => (
+                  <InvitationCard key={inv._id} inv={inv} />
+                ))}
+              </View>
+            )}
+          </>
         )}
 
         <View style={{height: 24}} />
@@ -286,57 +208,42 @@ export default function FreelancerInvitationsScreen() {
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.gray200,
+  },
+  backBtn: {width: 36, height: 36, justifyContent: 'center', alignItems: 'center'},
+  headerTitle: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
   scrollContent: {padding: Spacing.lg},
-  pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text},
-  pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg},
-
-  // Summary
-  summaryBar: {flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xl},
-  summaryItem: {flex: 1, borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.md, alignItems: 'center', backgroundColor: Colors.white},
-  summaryCount: {fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold},
-  summaryLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2},
+  pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg},
 
   section: {marginBottom: Spacing.xl},
-  sectionHeader: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md},
-  sectionTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text},
-  pendingBadge: {backgroundColor: Colors.accentNavy, paddingHorizontal: 8, paddingVertical: 2, borderRadius: BorderRadius.full},
-  pendingBadgeText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.bold},
+  sectionTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, marginBottom: Spacing.md},
 
-  // Invite Card
   inviteCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, borderWidth: 1, borderColor: Colors.gray200, marginBottom: Spacing.md, overflow: 'hidden', ...Shadows.sm},
-  inviteCardAccepted: {borderColor: '#bbf7d0', backgroundColor: '#f0fdf4'},
-  inviteCardDeclined: {borderColor: Colors.gray200, opacity: 0.7},
-
-  ribbon: {paddingHorizontal: Spacing.md, paddingVertical: 8},
-  ribbonAccepted: {backgroundColor: '#dcfce7'},
-  ribbonDeclined: {backgroundColor: Colors.primaryLight},
-  ribbonText: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold},
-  ribbonTextAccepted: {color: '#16a34a'},
-  ribbonTextDeclined: {color: Colors.textMuted},
-
+  inviteCardClosed: {opacity: 0.6},
   inviteBody: {padding: Spacing.lg},
   inviteHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.md},
-  clientLeft: {flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, flex: 1},
-  clientAvatar: {width: 40, height: 40, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center', flexShrink: 0},
+  clientLeft: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1},
+  clientAvatar: {width: 40, height: 40, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.accentNavy},
   clientAvatarText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.sm},
   clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text},
-  clientLocation: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2},
-  starsRow: {flexDirection: 'row', marginTop: 2},
-  inviteTimeCol: {alignItems: 'flex-end'},
-  inviteTimeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
-  newBadge: {backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: BorderRadius.full, marginTop: 4},
-  newBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#2563eb', fontWeight: Typography.medium},
+  inviteTimeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginTop: 2},
+  newBadge: {backgroundColor: '#fff7ed', paddingHorizontal: 8, paddingVertical: 2, borderRadius: BorderRadius.full},
+  newBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#c2410c', fontWeight: Typography.medium},
 
   jobTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, marginBottom: Spacing.xs},
-  jobDesc: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: Spacing.xs},
-  readMoreText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.accentNavy, fontWeight: Typography.semibold, marginBottom: Spacing.sm},
+  jobDesc: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: Spacing.sm},
 
-  metaRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.md},
+  metaRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.sm},
   metaBudget: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text, fontWeight: Typography.medium},
-  metaBadge: {backgroundColor: Colors.primaryLight, paddingHorizontal: 8, paddingVertical: 3, borderRadius: BorderRadius.full},
-  metaBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary},
   metaDeadline: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary},
-  metaSpent: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary},
 
   skillsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md},
   skillChip: {backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full, borderWidth: 1, borderColor: '#bfdbfe'},
@@ -345,14 +252,12 @@ const styles = StyleSheet.create({
   actionRow: {flexDirection: 'row', gap: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.gray200, paddingTop: Spacing.md},
   acceptBtn: {flex: 1, height: 44, borderRadius: BorderRadius.lg, backgroundColor: Colors.accent, justifyContent: 'center', alignItems: 'center'},
   acceptBtnText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm},
-  declineBtn: {flex: 1, height: 44, borderRadius: BorderRadius.lg, backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.gray300, justifyContent: 'center', alignItems: 'center'},
-  declineBtnText: {color: Colors.textSecondary, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm},
-  viewBtn: {height: 44, paddingHorizontal: 16, borderRadius: BorderRadius.lg, backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.gray300, justifyContent: 'center', alignItems: 'center'},
+  viewBtn: {flex: 1, height: 44, paddingHorizontal: 16, borderRadius: BorderRadius.lg, backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.gray300, justifyContent: 'center', alignItems: 'center'},
   viewBtnText: {color: Colors.textSecondary, fontFamily: Fonts.family, fontWeight: Typography.medium, fontSize: Typography.sm},
 
-  // Empty
-  emptyPending: {alignItems: 'center', paddingVertical: 40, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, borderWidth: 1, borderColor: Colors.gray200, marginBottom: Spacing.lg},
+  emptyPending: {alignItems: 'center', paddingVertical: 40, paddingHorizontal: Spacing.lg, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, borderWidth: 1, borderColor: Colors.gray200, marginBottom: Spacing.lg},
   emptyEmoji: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.sm},
   emptyTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 4},
-  emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
+  emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center'},
+  emptyBtn: {flex: 0, paddingHorizontal: 24, marginTop: Spacing.md},
 });

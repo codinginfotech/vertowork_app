@@ -30,8 +30,12 @@ const formatRelativeDate = (dateString?: string): string => {
   if (diffDays === 0) return 'Today';
   if (diffDays === 1) return '1 day ago';
   if (diffDays < 7) return `${diffDays} days ago`;
-  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
-  return `${Math.floor(diffDays / 30)} months ago`;
+  if (diffDays < 30) {
+    const weeks = Math.floor(diffDays / 7);
+    return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
+  }
+  const months = Math.floor(diffDays / 30);
+  return `${months} month${months === 1 ? '' : 's'} ago`;
 };
 
 export default function ClientDraftJobsScreen() {
@@ -41,7 +45,7 @@ export default function ClientDraftJobsScreen() {
   const [drawerVisible, setDrawerVisible] = useState(false);
 
   const businessId = useActiveBusinessPageId();
-  const { data, isLoading, refetch } = useGetClientDrafts(businessId);
+  const { data, isLoading, isError, refetch } = useGetClientDrafts(businessId);
   const deleteDraft = useDeleteClientDraft();
 
   const drafts = data?.drafts || [];
@@ -74,7 +78,7 @@ export default function ClientDraftJobsScreen() {
 
   const handlePublish = (draft: any) => {
     // Navigate to step 5 of post job wizard to verify payment option and publish
-    navigation.navigate('PostJob', { draftData: draft });
+    navigation.navigate('PostJob', { draftData: draft, initialStep: 5 });
   };
 
   if (isLoading) {
@@ -111,7 +115,12 @@ export default function ClientDraftJobsScreen() {
         </View>
 
         {/* Empty State */}
-        {drafts.length === 0 ? (
+        {isError && drafts.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Couldn't load drafts</Text>
+            <Text style={styles.emptySub}>Check your connection and pull down to try again.</Text>
+          </View>
+        ) : drafts.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconWrap}>
               <Text style={styles.emptyEmoji}>📄</Text>

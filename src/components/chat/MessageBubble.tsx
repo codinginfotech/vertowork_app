@@ -82,6 +82,8 @@ export default function MessageBubble({
   const emojiOnly = showText && (message.messageType || 'text') === 'text' && isEmojiOnly(text);
   const fileUrl = resolveFileUrl(message.fileUrl);
   const handleLongPress = onLongPress ? () => onLongPress(message) : undefined;
+  // A failed send opens its actions (retry / remove) on a plain tap too.
+  const isFailed = isOwn && message.deliveryStatus === 'failed';
 
   const openFile = async () => {
     if (!fileUrl) return;
@@ -110,7 +112,7 @@ export default function MessageBubble({
         message.deliveryStatus === 'sending' ? (
           <Text style={styles.sending}>sending…</Text>
         ) : message.deliveryStatus === 'failed' ? (
-          <Text style={styles.failed}>failed</Text>
+          <Text style={styles.failed}>Not sent · tap to retry</Text>
         ) : (
           <Text style={seen ? styles.tickSeen : styles.tick}>{seen ? '✓✓' : '✓'}</Text>
         )
@@ -128,7 +130,9 @@ export default function MessageBubble({
 
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={isImage ? () => setPreviewVisible(true) : isFile ? openFile : undefined}
+        onPress={
+          isFailed ? handleLongPress : isImage ? () => setPreviewVisible(true) : isFile ? openFile : undefined
+        }
         onLongPress={handleLongPress}
         delayLongPress={300}
         disabled={!handleLongPress && !isImage && !isFile}

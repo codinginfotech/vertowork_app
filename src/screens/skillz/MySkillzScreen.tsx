@@ -73,11 +73,16 @@ export default function MySkillzScreen() {
         <TouchableOpacity
           style={styles.smallBtn}
           disabled={busy}
+          hitSlop={7}
           onPress={() => navigation.navigate('SkillzForm', {id: service._id})}>
           <Icon name="edit-2" size={14} color={Colors.accentNavy} />
           <Text style={styles.smallBtnText}>Edit</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.smallBtn} disabled={busy} onPress={() => toggleStatus(service)}>
+        <TouchableOpacity
+          style={styles.smallBtn}
+          disabled={busy}
+          hitSlop={7}
+          onPress={() => toggleStatus(service)}>
           {busy && updateMutation.isPending ? (
             <ActivityIndicator size="small" color={Colors.accentNavy} />
           ) : (
@@ -88,6 +93,7 @@ export default function MySkillzScreen() {
         <TouchableOpacity
           style={[styles.smallBtn, styles.deleteBtn]}
           disabled={busy}
+          hitSlop={7}
           onPress={() => setConfirmDelete(service)}>
           <Icon name="trash-2" size={14} color={Colors.error} />
           <Text style={[styles.smallBtnText, {color: Colors.error}]}>Delete</Text>
@@ -147,7 +153,12 @@ export default function MySkillzScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Go back">
           <Icon name="arrow-left" size={20} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Skillz</Text>

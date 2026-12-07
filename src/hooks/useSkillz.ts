@@ -21,7 +21,9 @@ export const useSkillzList = (filters: ServiceFilters) =>
 
 export const useSkillzDetail = (id: string, countView = true) =>
   useQuery({
-    queryKey: ['skillz', 'detail', id],
+    // countView is part of the key: the counting and non-counting fetches are
+    // different queries, so one screen never refetches with the other's queryFn.
+    queryKey: ['skillz', 'detail', id, countView ? 'view' : 'noview'],
     queryFn: () => getSkillzById(id, countView),
     enabled: !!id,
     staleTime: 60 * 1000,

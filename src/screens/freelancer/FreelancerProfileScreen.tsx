@@ -131,8 +131,9 @@ export default function FreelancerProfileScreen() {
     !!membershipStatus?.planExpiry &&
     new Date(membershipStatus.planExpiry) > new Date();
 
-  // Populate form when data loads or editing starts
-  useEffect(() => {
+  // Copy the saved profile into the form state. Also used by Cancel so
+  // unsaved edits do not linger in the view mode.
+  const populateFromProfile = () => {
     if (profileData?.profile) {
       setTitle(freelancer.title || '');
       setDescription(freelancer.about || freelancer.description || freelancer.bio || '');
@@ -164,7 +165,18 @@ export default function FreelancerProfileScreen() {
       setCertifications(freelancer.certifications || []);
       setPortfolio(freelancer.portfolio || []);
     }
+  };
+
+  // Populate form when data loads
+  useEffect(() => {
+    populateFromProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileData, freelancer]);
+
+  const handleCancelEdit = () => {
+    populateFromProfile();
+    setIsEditing(false);
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -172,7 +184,16 @@ export default function FreelancerProfileScreen() {
     setRefreshing(false);
   };
 
-  const handleSaveProfile = async () => {
+  type ListOverrides = Partial<{
+    workExperience: typeof workExperience;
+    education: typeof education;
+    certifications: typeof certifications;
+    portfolio: typeof portfolio;
+  }>;
+
+  // `overrides` carries a list that was just changed: the state setter has not
+  // applied yet in this render, so reading the state would save the old list.
+  const handleSaveProfile = async (overrides: ListOverrides = {}) => {
     if (!title.trim()) {
       Alert.alert('Validation Error', 'Professional title is required.');
       return;
@@ -197,6 +218,11 @@ export default function FreelancerProfileScreen() {
       github: existingContact.github || '',
     };
 
+    const nextWorkExperience = overrides.workExperience ?? workExperience;
+    const nextEducation = overrides.education ?? education;
+    const nextCertifications = overrides.certifications ?? certifications;
+    const nextPortfolio = overrides.portfolio ?? portfolio;
+
     const updatePayload = {
       // Website sends these too; omitting them left the profile incomplete.
       name: freelancer.name || user?.name || '',
@@ -215,17 +241,17 @@ export default function FreelancerProfileScreen() {
       earningsPrivacy,
       // Website semantics: `experience` mirrors the work-experience array.
       // The app's level selector is kept on its own key so it cannot clobber it.
-      experience: workExperience,
+      experience: nextWorkExperience,
       experienceLevel,
       // The website reads `contact`; older app builds wrote `contactInfo`.
       // Write both so the two clients stay in sync.
       contact: contactDetails,
       contactInfo: contactDetails,
       languages,
-      workExperience,
-      education,
-      certifications,
-      portfolio,
+      workExperience: nextWorkExperience,
+      education: nextEducation,
+      certifications: nextCertifications,
+      portfolio: nextPortfolio,
     };
 
     profileMutation.mutate(updatePayload, {
@@ -364,8 +390,8 @@ export default function FreelancerProfileScreen() {
   };
 
   const appendWorkExperience = () => {
-    if (!newExpTitle.trim() || !newExpCompany.trim()) return;
-    setWorkExperience([
+    if (!newExpTitle.trim() || !newExpCompany.trim()) return null;
+    const next = [
       ...workExperience,
       {
         title: newExpTitle.trim(),
@@ -374,48 +400,54 @@ export default function FreelancerProfileScreen() {
         endDate: newExpEnd.trim(),
         duration: newExpDuration.trim(),
       },
-    ]);
+    ];
+    setWorkExperience(next);
     setNewExpTitle('');
     setNewExpCompany('');
     setNewExpStart('');
     setNewExpEnd('');
     setNewExpDuration('');
     setShowAddExp(false);
+    return next;
   };
 
   const appendEducation = () => {
-    if (!newEduDegree.trim() || !newEduSchool.trim()) return;
-    setEducation([
+    if (!newEduDegree.trim() || !newEduSchool.trim()) return null;
+    const next = [
       ...education,
       {
         degree: newEduDegree.trim(),
         school: newEduSchool.trim(),
       },
-    ]);
+    ];
+    setEducation(next);
     setNewEduDegree('');
     setNewEduSchool('');
     setShowAddEdu(false);
+    return next;
   };
 
   const appendCertification = () => {
-    if (!newCertName.trim() || !newCertIssuer.trim()) return;
-    setCertifications([
+    if (!newCertName.trim() || !newCertIssuer.trim()) return null;
+    const next = [
       ...certifications,
       {
         name: newCertName.trim(),
         issuedBy: newCertIssuer.trim(),
         year: newCertYear.trim(),
       },
-    ]);
+    ];
+    setCertifications(next);
     setNewCertName('');
     setNewCertIssuer('');
     setNewCertYear('');
     setShowAddCert(false);
+    return next;
   };
 
   const appendPortfolio = () => {
-    if (!newPortTitle.trim()) return;
-    setPortfolio([
+    if (!newPortTitle.trim()) return null;
+    const next = [
       ...portfolio,
       {
         title: newPortTitle.trim(),
@@ -423,12 +455,14 @@ export default function FreelancerProfileScreen() {
         image: newPortImage.trim(),
         url: newPortUrl.trim(),
       },
-    ]);
+    ];
+    setPortfolio(next);
     setNewPortTitle('');
     setNewPortDesc('');
     setNewPortImage('');
     setNewPortUrl('');
     setShowAddPort(false);
+    return next;
   };
 
   if (profileLoading || videosLoading || membershipLoading) {
@@ -480,7 +514,7 @@ export default function FreelancerProfileScreen() {
         {isEditing ? (
           <TouchableOpacity
             style={styles.saveHeaderBtn}
-            onPress={handleSaveProfile}
+            onPress={() => handleSaveProfile()}
             disabled={profileMutation.isPending}>
             {profileMutation.isPending ? (
               <ActivityIndicator size="small" color={Colors.accent} />
@@ -744,12 +778,12 @@ export default function FreelancerProfileScreen() {
             </View>
 
             <View style={styles.formActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelEdit}>
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.saveBtn}
-                onPress={handleSaveProfile}
+                onPress={() => handleSaveProfile()}
                 disabled={profileMutation.isPending}>
                 {profileMutation.isPending ? (
                   <ActivityIndicator size="small" color={Colors.white} />
@@ -786,7 +820,11 @@ export default function FreelancerProfileScreen() {
                     </View>
                     <View style={styles.metaItem}>
                       <Text style={styles.metaLabel}>Experience</Text>
-                      <Text style={styles.metaVal}>{freelancer.experience ? freelancer.experience.toUpperCase() : 'INTERMEDIATE'}</Text>
+                      <Text style={styles.metaVal}>{String(
+                        freelancer.experienceLevel ||
+                          (typeof freelancer.experience === 'string' && freelancer.experience) ||
+                          'intermediate',
+                      ).toUpperCase()}</Text>
                     </View>
                   </View>
                 </View>
@@ -885,8 +923,8 @@ export default function FreelancerProfileScreen() {
                       placeholderTextColor={Colors.textMuted}
                     />
                     <TouchableOpacity style={styles.confirmVideoBtn} onPress={() => {
-                      appendPortfolio();
-                      handleSaveProfile();
+                      const next = appendPortfolio();
+                      if (next) handleSaveProfile({portfolio: next});
                     }}>
                       <Text style={styles.confirmVideoBtnText}>Save Portfolio Item</Text>
                     </TouchableOpacity>
@@ -917,9 +955,9 @@ export default function FreelancerProfileScreen() {
                       <TouchableOpacity
                         style={styles.portDeleteBtn}
                         onPress={() => {
-                          setPortfolio(portfolio.filter((_, i) => i !== idx));
-                          // Instantly trigger save
-                          setTimeout(() => handleSaveProfile(), 100);
+                          const next = portfolio.filter((_, i) => i !== idx);
+                          setPortfolio(next);
+                          handleSaveProfile({portfolio: next});
                         }}>
                         <Icon name="trash-2" size={16} color="#ef4444" />
                       </TouchableOpacity>
@@ -1119,8 +1157,8 @@ export default function FreelancerProfileScreen() {
                       placeholderTextColor={Colors.textMuted}
                     />
                     <TouchableOpacity style={styles.confirmVideoBtn} onPress={() => {
-                      appendWorkExperience();
-                      handleSaveProfile();
+                      const next = appendWorkExperience();
+                      if (next) handleSaveProfile({workExperience: next});
                     }}>
                       <Text style={styles.confirmVideoBtnText}>Save Experience</Text>
                     </TouchableOpacity>
@@ -1149,8 +1187,9 @@ export default function FreelancerProfileScreen() {
                       <TouchableOpacity
                         style={styles.portDeleteBtn}
                         onPress={() => {
-                          setWorkExperience(workExperience.filter((_, i) => i !== idx));
-                          setTimeout(() => handleSaveProfile(), 100);
+                          const next = workExperience.filter((_, i) => i !== idx);
+                          setWorkExperience(next);
+                          handleSaveProfile({workExperience: next});
                         }}>
                         <Icon name="trash-2" size={16} color="#ef4444" />
                       </TouchableOpacity>
@@ -1184,8 +1223,8 @@ export default function FreelancerProfileScreen() {
                       placeholderTextColor={Colors.textMuted}
                     />
                     <TouchableOpacity style={styles.confirmVideoBtn} onPress={() => {
-                      appendEducation();
-                      handleSaveProfile();
+                      const next = appendEducation();
+                      if (next) handleSaveProfile({education: next});
                     }}>
                       <Text style={styles.confirmVideoBtnText}>Save Education</Text>
                     </TouchableOpacity>
@@ -1211,8 +1250,9 @@ export default function FreelancerProfileScreen() {
                       <TouchableOpacity
                         style={styles.portDeleteBtn}
                         onPress={() => {
-                          setEducation(education.filter((_, i) => i !== idx));
-                          setTimeout(() => handleSaveProfile(), 100);
+                          const next = education.filter((_, i) => i !== idx);
+                          setEducation(next);
+                          handleSaveProfile({education: next});
                         }}>
                         <Icon name="trash-2" size={16} color="#ef4444" />
                       </TouchableOpacity>
@@ -1253,8 +1293,8 @@ export default function FreelancerProfileScreen() {
                       placeholderTextColor={Colors.textMuted}
                     />
                     <TouchableOpacity style={styles.confirmVideoBtn} onPress={() => {
-                      appendCertification();
-                      handleSaveProfile();
+                      const next = appendCertification();
+                      if (next) handleSaveProfile({certifications: next});
                     }}>
                       <Text style={styles.confirmVideoBtnText}>Save Certification</Text>
                     </TouchableOpacity>
@@ -1280,8 +1320,9 @@ export default function FreelancerProfileScreen() {
                       <TouchableOpacity
                         style={styles.portDeleteBtn}
                         onPress={() => {
-                          setCertifications(certifications.filter((_, i) => i !== idx));
-                          setTimeout(() => handleSaveProfile(), 100);
+                          const next = certifications.filter((_, i) => i !== idx);
+                          setCertifications(next);
+                          handleSaveProfile({certifications: next});
                         }}>
                         <Icon name="trash-2" size={16} color="#ef4444" />
                       </TouchableOpacity>

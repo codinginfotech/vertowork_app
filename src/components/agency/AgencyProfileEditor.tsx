@@ -4,7 +4,7 @@
  * resized data URLs, like the website (logo 400px, cover 1600px). Agency Plus
  * privacy switches are shown locked on Agency Basic.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -46,9 +46,23 @@ export default function AgencyProfileEditor({ agency, onOpenPublic }: { agency: 
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // The saved values the form started from. A refetch (privacy switch, pull to
+  // refresh, a teammate's save) only replaces fields the user hasn't edited.
+  const baseline = useRef({ form: fromAgency(agency), portfolio: agency.portfolio });
+  const resetTo = (a: MyAgency) => {
+    const next = { form: fromAgency(a), portfolio: a.portfolio };
+    const prev = baseline.current;
+    baseline.current = next;
+    setForm(f => {
+      const out = { ...f };
+      for (const k of Object.keys(f) as (keyof Form)[]) if (f[k] === prev.form[k]) out[k] = next.form[k];
+      return out;
+    });
+    setPortfolio(p => (JSON.stringify(p) === JSON.stringify(prev.portfolio) ? next.portfolio : p));
+  };
   useEffect(() => {
-    setForm(fromAgency(agency));
-    setPortfolio(agency.portfolio);
+    resetTo(agency);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agency]);
 
   const dirty =
@@ -81,7 +95,7 @@ export default function AgencyProfileEditor({ agency, onOpenPublic }: { agency: 
     setSaved(false);
     setSaving(true);
     try {
-      await updateAgency({
+      const updated = await updateAgency({
         id: agency._id,
         name: form.name.trim(),
         tagline: form.tagline,
@@ -99,6 +113,10 @@ export default function AgencyProfileEditor({ agency, onOpenPublic }: { agency: 
         foundedYear: form.foundedYear === '' ? null : Number(form.foundedYear),
         portfolio: portfolio.filter(p => p.title.trim()),
       });
+      // Saved: the form now shows what the server stored.
+      baseline.current = { form: fromAgency(updated), portfolio: updated.portfolio };
+      setForm(baseline.current.form);
+      setPortfolio(baseline.current.portfolio);
       setSaved(true);
       refresh();
     } catch (err) {

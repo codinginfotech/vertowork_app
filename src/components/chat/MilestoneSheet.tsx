@@ -140,8 +140,10 @@ export default function MilestoneSheet({
       return;
     }
 
-    const total = clean.reduce((sum, item) => sum + item.amount, 0);
-    if (jobBudget && total !== jobBudget) {
+    // Rounded, and compared within a paisa like the server (milestones.routes.js):
+    // 10.1 + 20.2 is 30.299999999999997 in floating point.
+    const total = Math.round(clean.reduce((sum, item) => sum + item.amount, 0) * 100) / 100;
+    if (jobBudget && Math.abs(total - Number(jobBudget)) >= 0.01) {
       Alert.alert('Error', `Total milestone amounts (${symbol}${total}) must equal the project budget (${symbol}${jobBudget}).`);
       return;
     }
@@ -171,7 +173,14 @@ export default function MilestoneSheet({
     ]);
   };
 
+  // One request per tap: the modal's Submit stays disabled while it runs.
+  const actionPending = rejectMut.isPending || requestReleaseMut.isPending || requestRevisionMut.isPending;
+  const closeActionModal = () => {
+    if (!actionPending) setActionModal(null);
+  };
+
   const handleActionSubmit = () => {
+    if (actionPending) return;
     if (!activeMilestoneId && actionModal !== 'reject') return;
     if (!inputText.trim()) {
       Alert.alert('Error', 'Please provide details before submitting.');
@@ -252,7 +261,7 @@ export default function MilestoneSheet({
                   {myRole === 'freelancer' ? (
                     <>
                       <Text style={styles.emptyText}>
-                        Break the project into stages. Each stage has a title and amount. The total must equal {symbol}{jobBudget}.
+                        Break the project into stages. Each stage has a title and amount. The total must equal {jobBudget ? `${symbol}${Number(jobBudget).toLocaleString('en-IN')}` : 'the project budget'}.
                       </Text>
                       <TouchableOpacity style={styles.primaryBtn} onPress={() => setShowProposeForm(true)}>
                         <Icon name="plus" size={16} color="#fff" style={{ marginRight: 6 }} />
@@ -496,7 +505,7 @@ export default function MilestoneSheet({
 
       {/* Input Modal for Actions */}
       {actionModal && (
-        <Modal visible={true} transparent animationType="fade">
+        <Modal visible={true} transparent animationType="fade" onRequestClose={closeActionModal}>
           <View style={styles.modalBackdrop}>
             <View style={styles.inputModal}>
               <Text style={styles.modalTitle}>
@@ -548,11 +557,15 @@ export default function MilestoneSheet({
               )}
 
               <View style={styles.modalActionRow}>
-                <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setActionModal(null)}>
+                <TouchableOpacity style={styles.modalCancelBtn} onPress={closeActionModal}>
                   <Text style={styles.modalCancelText}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.modalSubmitBtn} onPress={handleActionSubmit}>
-                  <Text style={styles.modalSubmitText}>Submit</Text>
+                <TouchableOpacity
+                  style={[styles.modalSubmitBtn, actionPending && { opacity: 0.6 }]}
+                  onPress={handleActionSubmit}
+                  disabled={actionPending}
+                >
+                  {actionPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalSubmitText}>Submit</Text>}
                 </TouchableOpacity>
               </View>
             </View>

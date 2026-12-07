@@ -12,6 +12,21 @@ import {
   resolveMediaUrl,
 } from '../../api/skillzApi';
 import {SkeletonBox, SkeletonText} from '../common/SkeletonLoader';
+import {useAuthStore} from '../../store/authStore';
+import {getPrivacyAwareName} from '../../utils/chatUtils';
+
+/**
+ * Seller name as this viewer may see it: freelancers only get a client's
+ * initials (same rule as chat).
+ */
+export function useSellerDisplayName(seller?: Service['seller']): string {
+  const viewerRole = useAuthStore(s => s.user?.role);
+  if (!seller?.name) return 'Seller';
+  return getPrivacyAwareName(
+    {name: seller.name, role: seller.role ?? undefined},
+    viewerRole as any,
+  );
+}
 
 const AVATAR_COLORS = ['#7C3AED', '#2563EB', '#059669', '#E11D48', '#D97706', '#0891B2'];
 
@@ -73,6 +88,7 @@ export default function SkillzCard({service, onPress, ownerActions}: SkillzCardP
   const cover = resolveMediaUrl(service.images?.[0]);
   const isPaused = service.status === 'paused';
   const skills = service.skills || [];
+  const sellerName = useSellerDisplayName(service.seller);
 
   return (
     <View style={styles.card}>
@@ -93,10 +109,10 @@ export default function SkillzCard({service, onPress, ownerActions}: SkillzCardP
         <View style={styles.body}>
           {!ownerActions && (
             <View style={styles.sellerRow}>
-              <SellerAvatar name={service.seller?.name} image={service.seller?.image} size={32} />
+              <SellerAvatar name={sellerName} image={service.seller?.image} size={32} />
               <View style={{flex: 1}}>
                 <Text style={styles.sellerName} numberOfLines={1}>
-                  {service.seller?.name || 'Seller'}
+                  {sellerName}
                 </Text>
                 {!!service.seller?.title && (
                   <Text style={styles.sellerTitle} numberOfLines={1}>

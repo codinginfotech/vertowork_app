@@ -5,6 +5,14 @@
 import { create } from 'zustand';
 import type { Socket } from 'socket.io-client';
 
+/**
+ * "typing..." clears itself if no typing:stop arrives (the peer's app was
+ * killed or lost the network). The app re-sends typing:start while typing,
+ * so this only fires once the peer has really gone quiet.
+ */
+export const TYPING_EXPIRY_MS = 8000;
+const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 interface ChatState {
   // Socket
   socket: Socket | null;
@@ -12,6 +20,10 @@ interface ChatState {
 
   // Active chat context
   activeChatId: string | null;
+
+  // The app is in the foreground. A chat left open behind the home screen
+  // is not being read.
+  appActive: boolean;
 
   // Unread counts per chatId (for conversation list badges)
   unreadCounts: Record<string, number>;
@@ -32,6 +44,7 @@ interface ChatState {
   setSocket: (socket: Socket | null) => void;
   setConnected: (connected: boolean) => void;
   setActiveChatId: (chatId: string | null) => void;
+  setAppActive: (active: boolean) => void;
   setUnreadCount: (chatId: string, count: number) => void;
   incrementUnread: (chatId: string) => void;
   clearUnread: (chatId: string) => void;
@@ -48,6 +61,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   socket: null,
   isConnected: false,
   activeChatId: null,
+  appActive: true,
   unreadCounts: {},
   totalUnread: 0,
   typingUsers: {},
@@ -57,6 +71,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setSocket: (socket) => set({ socket }),
   setConnected: (connected) => set({ isConnected: connected }),
   setActiveChatId: (chatId) => set({ activeChatId: chatId }),
+  setAppActive: (active) => set({ appActive: active }),
 
   setUnreadCount: (chatId, count) => set(state => {
     const updated = { ...state.unreadCounts, [chatId]: count };
@@ -80,6 +95,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setTotalUnread: (count) => set({ totalUnread: count }),
 
   setTyping: (chatId, userId, isTyping) => set(state => {
+    const key = `${chatId}|${userId}`;
+    const timer = typingTimers.get(key);
+    if (timer) clearTimeout(timer);
+    typingTimers.delete(key);
+    if (isTyping) {
+      typingTimers.set(key, setTimeout(() => get().setTyping(chatId, userId, false), TYPING_EXPIRY_MS));
+    }
     const current = state.typingUsers[chatId] ?? [];
     let updated: string[];
     if (isTyping) {
@@ -115,6 +137,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     socket: null,
     isConnected: false,
     activeChatId: null,
+    appActive: true,
     unreadCounts: {},
     totalUnread: 0,
     typingUsers: {},

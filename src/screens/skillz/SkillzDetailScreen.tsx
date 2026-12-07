@@ -16,17 +16,23 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation, useRoute} from '@react-navigation/native';
+import {useQueryClient} from '@tanstack/react-query';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useSkillzDetail} from '../../hooks/useSkillz';
 import {
   PRICE_UNIT_OPTIONS,
+  Service,
   formatServiceAmount,
   formatServiceUnit,
   resolveMediaUrl,
 } from '../../api/skillzApi';
 import {findOrCreateChat} from '../../api/chatApi';
 import {useAuthStore} from '../../store/authStore';
-import {SellerAvatar, SkillzCoverPlaceholder} from '../../components/skillz/SkillzCard';
+import {
+  SellerAvatar,
+  SkillzCoverPlaceholder,
+  useSellerDisplayName,
+} from '../../components/skillz/SkillzCard';
 import {SkeletonBox, SkeletonText} from '../../components/common/SkeletonLoader';
 
 export default function SkillzDetailScreen() {
@@ -35,12 +41,19 @@ export default function SkillzDetailScreen() {
   const id: string = route.params?.id;
   const {user} = useAuthStore();
 
-  const {data: service, isLoading, isError, refetch} = useSkillzDetail(id);
+  // Don't count the owner's own visits: if this id is in the cached "My Skillz"
+  // list, it is ours (same rule the edit form uses with view=0).
+  const queryClient = useQueryClient();
+  const ownsCached = !!queryClient
+    .getQueryData<Service[]>(['skillz', 'mine'])
+    ?.some(s => String(s._id) === String(id));
+  const {data: service, isLoading, isError, refetch} = useSkillzDetail(id, !ownsCached);
   const [activeImage, setActiveImage] = useState(0);
   const [contacting, setContacting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const isOwner = !!service && !!user?.id && String(service.userId) === String(user.id);
+  const sellerName = useSellerDisplayName(service?.seller);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -56,7 +69,7 @@ export default function SkillzDetailScreen() {
       navigation.navigate('ChatDetail', {
         chatId: res.chatId,
         otherUserId: String(service.userId),
-        otherUserName: service.seller?.name || 'Seller',
+        otherUserName: sellerName,
       });
     } catch (err: any) {
       Alert.alert('Could not open chat', err?.message || 'Please try again.');
@@ -67,7 +80,12 @@ export default function SkillzDetailScreen() {
 
   const header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={styles.backBtn}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Go back">
         <Icon name="arrow-left" size={20} color={Colors.text} />
       </TouchableOpacity>
       <Text style={styles.headerTitle} numberOfLines={1}>
@@ -130,13 +148,13 @@ export default function SkillzDetailScreen() {
         }>
         {/* Breadcrumb */}
         <View style={styles.breadcrumb}>
-          <TouchableOpacity onPress={() => navigation.navigate('Skillz', {category: ''})}>
+          <TouchableOpacity onPress={() => navigation.navigate('Skillz', {category: '', crumbAt: Date.now()})}>
             <Text style={styles.crumbLink}>Skillz</Text>
           </TouchableOpacity>
           <Icon name="chevron-right" size={13} color={Colors.textMuted} />
           <TouchableOpacity
             style={{flexShrink: 1}}
-            onPress={() => navigation.navigate('Skillz', {category: service.category})}>
+            onPress={() => navigation.navigate('Skillz', {category: service.category, crumbAt: Date.now()})}>
             <Text style={styles.crumbLink} numberOfLines={1}>
               {service.category}
             </Text>
@@ -164,12 +182,12 @@ export default function SkillzDetailScreen() {
 
         {/* Seller */}
         <View style={styles.sellerRow}>
-          <SellerAvatar name={seller?.name} image={seller?.image} size={44} />
+          <SellerAvatar name={sellerName} image={seller?.image} size={44} />
           <View style={{flex: 1}}>
             <TouchableOpacity
               disabled={isOwner}
               onPress={() => navigation.navigate('ClientFreelancerProfile', {userId: String(service.userId)})}>
-              <Text style={styles.sellerName}>{seller?.name || 'Seller'}</Text>
+              <Text style={styles.sellerName}>{sellerName}</Text>
             </TouchableOpacity>
             {!!sellerMeta && (
               <Text style={styles.sellerMeta} numberOfLines={1}>
@@ -199,7 +217,10 @@ export default function SkillzDetailScreen() {
               <TouchableOpacity
                 key={uri + i}
                 onPress={() => setActiveImage(i)}
-                style={[styles.thumb, i === activeImage && styles.thumbActive]}>
+                style={[styles.thumb, i === activeImage && styles.thumbActive]}
+                accessibilityRole="button"
+                accessibilityLabel={`Show image ${i + 1} of ${images.length}`}
+                accessibilityState={{selected: i === activeImage}}>
                 <Image source={{uri}} style={styles.thumbImage} resizeMode="cover" />
               </TouchableOpacity>
             ))}

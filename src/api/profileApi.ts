@@ -440,8 +440,9 @@ export const saveFreelancer = async (freelancerId: string) => {
   return res.data;
 };
 
+/** The server toggles: POST again removes a saved freelancer (there is no DELETE route). */
 export const unsaveFreelancer = async (freelancerId: string) => {
-  const res = await axiosInstance.delete(`/api/client/saved-freelancers/${freelancerId}`);
+  const res = await axiosInstance.post('/api/client/saved-freelancers', { freelancerId });
   return res.data;
 };
 
@@ -525,5 +526,112 @@ export const payJobFromWallet = async (payload: JobPaymentPayload) => {
 
 export const getOpenClientJobs = async () => {
   const res = await axiosInstance.get('/api/client/jobs/current');
+  return res.data;
+};
+
+// ── Withdrawals (website: services/api/withdrawals.ts) ─────────────
+// Payout accounts (bank / UPI) and withdrawal requests. The amount leaves the
+// wallet when requested; an admin pays it out (or rejects it and refunds).
+
+export interface PayoutMethod {
+  _id: string;
+  type: 'bank' | 'upi';
+  accountHolderName: string;
+  accountNumberMasked: string;
+  ifsc: string;
+  bankName: string;
+  branch: string;
+  upiId: string;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface Withdrawal {
+  _id: string;
+  amount: number;
+  fee: number;
+  netAmount: number;
+  currency: string;
+  status: 'pending' | 'paid' | 'rejected';
+  reference: string | null;
+  rejectionReason: string | null;
+  method: {type: 'bank' | 'upi'; label: string};
+  createdAt: string;
+  processedAt: string | null;
+}
+
+export interface WithdrawalOverview {
+  success: boolean;
+  balance: number;
+  rules: {minAmount: number; feePercent: number; maxPayoutMethods: number; currency: string};
+  methods: PayoutMethod[];
+  withdrawals: Withdrawal[];
+  pending: boolean;
+}
+
+export type NewPayoutMethod =
+  | {type: 'bank'; accountHolderName: string; accountNumber: string; confirmAccountNumber: string; ifsc: string}
+  | {type: 'upi'; upiId: string; accountHolderName?: string};
+
+export const getWithdrawalOverview = async (): Promise<WithdrawalOverview> => {
+  const res = await axiosInstance.get('/api/withdrawals/overview');
+  return res.data;
+};
+
+export const addPayoutMethod = async (body: NewPayoutMethod) => {
+  const res = await axiosInstance.post('/api/withdrawals/methods', body);
+  return res.data;
+};
+
+export const setPrimaryPayoutMethod = async (id: string) => {
+  const res = await axiosInstance.post(`/api/withdrawals/methods/${encodeURIComponent(id)}/primary`);
+  return res.data;
+};
+
+export const deletePayoutMethod = async (id: string) => {
+  const res = await axiosInstance.delete(`/api/withdrawals/methods/${encodeURIComponent(id)}`);
+  return res.data;
+};
+
+/** Never retried: a lost response must not withdraw twice. */
+export const requestWithdrawal = async (body: {amount: number; payoutMethodId: string}) => {
+  const res = await axiosInstance.post('/api/withdrawals', body);
+  return res.data;
+};
+
+// ── Job invitations (website: freelancer-dashboard InvitationsSection) ──
+/** A job a client invited the freelancer to. The client comes as initials only. */
+export interface MyInvitation {
+  _id: string;
+  jobId: string;
+  status: string;
+  invitedAt: string | null;
+  viewedAt: string | null;
+  job: {
+    title: string;
+    description: string;
+    budget: number | null;
+    currency: string;
+    skills: unknown[];
+    jobType: string;
+    projectDuration: string | null;
+    open: boolean;
+    postedAt: string | null;
+  };
+  client: {initials: string};
+}
+
+export const getMyInvitations = async (): Promise<{
+  success: boolean;
+  invitations: MyInvitation[];
+  unseen: number;
+}> => {
+  const res = await axiosInstance.get('/api/freelancer/invitations');
+  return res.data;
+};
+
+/** Opening the Invitations screen marks every invitation as seen. */
+export const markInvitationsSeen = async () => {
+  const res = await axiosInstance.post('/api/freelancer/invitations/seen');
   return res.data;
 };

@@ -50,6 +50,7 @@ export default function FreelancerOverviewScreen() {
   /* Recommended jobs state */
   const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJob[]>([]);
   const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState('');
   const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
 
   /* Apply-now state */
@@ -111,6 +112,7 @@ export default function FreelancerOverviewScreen() {
   const fetchJobs = useCallback(async () => {
     try {
       setJobsLoading(true);
+      setJobsError('');
       const [jobsRes, proposalsRes] = await Promise.all([
         axiosInstance.get('/api/jobs/browse?limit=4&page=1'),
         axiosInstance.get('/api/proposals?myProposals=true&limit=1000').catch(() => ({data: {proposals: []}}))
@@ -133,8 +135,13 @@ export default function FreelancerOverviewScreen() {
           hasApplied: appliedIds.has(j._id),
          }));
       setRecommendedJobs(mapped);
-    } catch {
+    } catch (err: any) {
       setRecommendedJobs([]);
+      setJobsError(
+        err?.status
+          ? err?.message || 'Could not load recommended jobs.'
+          : 'You appear to be offline. Pull down to try again.',
+      );
     } finally {
       setJobsLoading(false);
     }
@@ -163,6 +170,7 @@ export default function FreelancerOverviewScreen() {
       id: job.id,
       title: job.title,
       budget: job.budget,
+      currency: job.currency,
       category: job.category,
       description: job.description || 'No description provided.',
       skills: job.skills || [],
@@ -180,7 +188,7 @@ export default function FreelancerOverviewScreen() {
     }
     const targetJob = detailJob;
     setDetailVisible(false);
-    setModalJob({id: targetJob.id, title: targetJob.title, budget: targetJob.budget, currency: (targetJob as any).currency});
+    setModalJob({id: targetJob.id, title: targetJob.title, budget: targetJob.budget, currency: targetJob.currency});
     setModalVisible(true);
   };
 
@@ -329,6 +337,12 @@ export default function FreelancerOverviewScreen() {
 
         {jobsLoading ? (
           <SkeletonInlineJobs count={3} />
+        ) : jobsError ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyEmoji}>⚠️</Text>
+            <Text style={styles.emptyTitle}>Couldn't load recommended jobs</Text>
+            <Text style={styles.emptySub}>{jobsError}</Text>
+          </View>
         ) : recommendedJobs.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyEmoji}>🔍</Text>

@@ -13,6 +13,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -26,6 +27,7 @@ import {
   AuthResult,
 } from '../../services/firebaseAuth';
 import BrandLogo from '../../components/common/BrandLogo';
+import {WEB_BASE_URL} from '../../config/env';
 
 type SignUpNavProp = NativeStackNavigationProp<AuthStackParamList, 'SignUp'>;
 
@@ -70,6 +72,9 @@ export default function SignUpScreen() {
         Animated.timing(orb1Anim, {toValue: 1, duration: 5000, useNativeDriver: true}),
         Animated.timing(orb1Anim, {toValue: 0, duration: 5000, useNativeDriver: true}),
       ]),
+      // One float cycle, then rest: an endless loop kept the screen redrawing at
+      // ~60 fps and never let it go idle.
+      {iterations: 1},
     ).start();
 
     Animated.loop(
@@ -77,6 +82,9 @@ export default function SignUpScreen() {
         Animated.timing(orb2Anim, {toValue: 1, duration: 3500, useNativeDriver: true}),
         Animated.timing(orb2Anim, {toValue: 0, duration: 3500, useNativeDriver: true}),
       ]),
+      // One float cycle, then rest: an endless loop kept the screen redrawing at
+      // ~60 fps and never let it go idle.
+      {iterations: 1},
     ).start();
   }, []);
 
@@ -99,7 +107,7 @@ export default function SignUpScreen() {
     if (!name.trim() || name.trim().length < 2) {
       newErrors.name = 'Full name must be at least 2 characters';
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       newErrors.email = 'Enter a valid email address';
     }
     if (!password || password.length < 6) {
@@ -146,7 +154,7 @@ export default function SignUpScreen() {
           'Email Already in Use',
           'An account with this email already exists. Please sign in instead.',
           [
-            {text: 'Sign In', onPress: () => navigation.navigate('SignIn')},
+            {text: 'Sign In', onPress: () => navigation.popTo('SignIn')},
             {text: 'Cancel', style: 'cancel'},
           ],
         );
@@ -404,7 +412,7 @@ export default function SignUpScreen() {
             {/* Sign In Link */}
             <TouchableOpacity
               style={styles.signInRow}
-              onPress={() => navigation.navigate('SignIn')}>
+              onPress={() => navigation.popTo('SignIn')}>
               <Text style={styles.signInPrompt}>Already have an account? </Text>
               <Text style={styles.signInLink}>Sign In</Text>
             </TouchableOpacity>
@@ -412,8 +420,17 @@ export default function SignUpScreen() {
 
           <Text style={styles.footerText}>
             By creating an account, you agree to our{' '}
-            <Text style={styles.footerLink}>Terms</Text> &{' '}
-            <Text style={styles.footerLink}>Privacy Policy</Text>
+            <Text
+              style={styles.footerLink}
+              onPress={() => Linking.openURL(`${WEB_BASE_URL}/terms-and-conditions`).catch(() => {})}>
+              Terms
+            </Text>{' '}
+            &{' '}
+            <Text
+              style={styles.footerLink}
+              onPress={() => Linking.openURL(`${WEB_BASE_URL}/privacy-policy`).catch(() => {})}>
+              Privacy Policy
+            </Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

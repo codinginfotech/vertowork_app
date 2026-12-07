@@ -10,13 +10,14 @@ import {
   ActivityIndicator,
   Modal,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
 import AgencyResults from '../../components/agency/AgencyResults';
-import { useGetAllFreelancerProfiles, useGetSavedFreelancers, useSaveFreelancer, useUnsaveFreelancer } from '../../hooks/useProfile';
+import { useGetAllFreelancerProfiles, useGetSavedFreelancers, useSaveFreelancer } from '../../hooks/useProfile';
 import { useNavigation } from '@react-navigation/native';
 import { SkeletonTalentList } from '../../components/common/SkeletonLoader';
 
@@ -68,11 +69,11 @@ export default function ClientFindTalentScreen() {
   }, [search]);
 
   const { data: savedData, refetch: refetchSaved } = useGetSavedFreelancers();
-  const saveMut = useSaveFreelancer();
-  const unsaveMut = useUnsaveFreelancer();
+  // POST /api/client/saved-freelancers toggles (save <-> unsave); there is no DELETE route.
+  const toggleMut = useSaveFreelancer();
 
   const freelancers = data?.profiles || [];
-  const savedList = savedData?.savedFreelancers || [];
+  const savedList = savedData?.freelancers || savedData?.savedFreelancers || [];
   const savedIds = new Set(savedList.map((s: any) => s.freelancerProfile?._id || s.freelancerId || s._id));
 
   const handleSearch = () => {
@@ -110,15 +111,12 @@ export default function ClientFindTalentScreen() {
   };
 
   const toggleSave = (freelancerId: string) => {
-    if (savedIds.has(freelancerId)) {
-      unsaveMut.mutate(freelancerId, {
-        onSuccess: () => refetchSaved(),
-      });
-    } else {
-      saveMut.mutate(freelancerId, {
-        onSuccess: () => refetchSaved(),
-      });
-    }
+    // A second tap while the first is in flight would toggle it straight back.
+    if (toggleMut.isPending) return;
+    toggleMut.mutate(freelancerId, {
+      onSuccess: () => refetchSaved(),
+      onError: () => Alert.alert('Error', 'Failed to update saved freelancers. Please try again.'),
+    });
   };
 
   const getInitials = (name: string) => {
@@ -265,7 +263,7 @@ export default function ClientFindTalentScreen() {
       )}
 
       {/* Filter Modal */}
-      <Modal visible={showFilterModal} animationType="slide" transparent>
+      <Modal visible={showFilterModal} animationType="slide" transparent onRequestClose={() => setShowFilterModal(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>

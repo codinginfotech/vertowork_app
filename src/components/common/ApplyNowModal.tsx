@@ -26,6 +26,7 @@ import {launchImageLibrary} from 'react-native-image-picker';
 import {pick, types as docTypes, isErrorWithCode, errorCodes} from '@react-native-documents/picker';
 import Video from 'react-native-video';
 import {API_BASE_URL} from '../../config/env';
+import {getCurrencySymbol} from '../../utils/currency';
 
 export interface ApplyJob {
   id: string;
@@ -331,25 +332,8 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
         resumeID: resumeID || null,
       });
 
-      // Deduct 1 bid. The website treats running out of bids as a blocking
-      // error with an upgrade prompt — it must not report success.
-      try {
-        await axiosInstance.post('/api/freelancer/membership/use-bit', {
-          jobId: job.id,
-        });
-      } catch (bidErr: any) {
-        queryClient.invalidateQueries({queryKey: ['freelancer-membership-status']});
-        const code = bidErr?.data?.code;
-        if (code === 'NO_BITS_REMAINING' || bidErr?.status === 403) {
-          setError(
-            bidErr?.message || 'No bids remaining. Please upgrade your plan.',
-          );
-          setOutOfBids(true);
-          setLoading(false);
-          return;
-        }
-        throw bidErr;
-      }
+      // The server spends one bid in the same step (refunded if the proposal
+      // fails), like the website. Do not call use-bit as well.
 
       // Invalidate query to refresh the bids balance
       queryClient.invalidateQueries({queryKey: ['freelancer-membership-status']});
@@ -364,9 +348,14 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
       );
     } catch (err: any) {
       const status = err?.status;
+      const code = err?.data?.code;
       const message = err?.message || 'Failed to submit proposal. Please try again.';
 
-      if (status === 409) {
+      if (code === 'NO_BITS_REMAINING') {
+        queryClient.invalidateQueries({queryKey: ['freelancer-membership-status']});
+        setError(message || 'No Bids remaining. Please upgrade your plan.');
+        setOutOfBids(true);
+      } else if (status === 409) {
         // Already applied — mark as applied and close gracefully
         onSuccess(job.id);
         handleClose();
@@ -376,7 +365,8 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
           [{text: 'OK', style: 'default'}],
         );
       } else if (status === 403) {
-        setError('You need an active plan to attach a resume video. Try without it.');
+        // Server's own reason: resume-video plan, agency permission, Agency Plus…
+        setError(message);
       } else if (status === 400) {
         setError(message);
       } else if (status === 404) {
@@ -485,7 +475,9 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             <Text style={styles.fieldLabel}>Your Bid Amount *</Text>
             <View style={styles.bidInputRow}>
               <View style={styles.prefixBox}>
-                <Text style={styles.prefixText}>$</Text>
+                <Text style={styles.prefixText}>
+                  {getCurrencySymbol(job?.currency || 'USD')}
+                </Text>
               </View>
               <TextInput
                 style={styles.bidInput}

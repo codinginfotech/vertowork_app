@@ -168,6 +168,17 @@ export default function GlobalCallOverlay() {
   // ── Reset all state when a new call begins ──────────────────────────────
   useEffect(() => {
     if (!activeCall) return;
+    // Simultaneous calls: this call replaced our own outgoing one (useSocket).
+    // Drop that attempt's peer connection quietly, without ending the new call.
+    if (pcRef.current) {
+      const old = pcRef.current;
+      pcRef.current = null;
+      old.onconnectionstatechange = null;
+      old.onicecandidate = null;
+      try { old.close(); } catch (_) {}
+    }
+    localStreamRef.current?.getTracks?.().forEach((t: any) => t.stop());
+    localStreamRef.current = null;
     // Reset everything for the new call
     didEndRef.current = false;
     remoteStreamRef.current = null;
@@ -195,6 +206,7 @@ export default function GlobalCallOverlay() {
   // ── Call timer when connected ────────────────────────────────────────────
   useEffect(() => {
     if (callState === 'connected') {
+      useCallStore.getState().markConnected();
       Vibration.cancel();
       callTimerRef.current = setInterval(() => setCallDuration(d => d + 1), 1000);
       // Audio routing (earpiece / speaker) and proximity for the call.
@@ -286,7 +298,7 @@ export default function GlobalCallOverlay() {
   const getLocalStream = async () => {
     const ok = await requestPermissions();
     if (!ok) {
-      Alert.alert('Permissions Required', 'Please allow camera and microphone to make video calls.');
+      Alert.alert('Microphone Required', 'Please allow microphone access to make and answer calls.');
       throw new Error('permissions-denied');
     }
     // ── AUDIO ONLY ──
@@ -436,8 +448,14 @@ export default function GlobalCallOverlay() {
       await pc.setLocalDescription(answer);
       socket.emit('call:answer', { toUserId: activeCall.otherUserId, answer });
       // connected state will be set when ontrack fires
-    } catch (err) {
-      Alert.alert('Call Failed', 'Could not accept call. Please try again.');
+    } catch (err: any) {
+      // Stop the caller's ringing now; otherwise it rings on for 45 s and then
+      // leaves this user a missed call they never missed.
+      socket.emit('call:reject', { toUserId: activeCall.otherUserId, reason: 'unavailable' });
+      // A denied microphone has already been explained by getLocalStream.
+      if (err?.message !== 'permissions-denied') {
+        Alert.alert('Call Failed', 'Could not accept call. Please try again.');
+      }
       closeOverlay();
     }
   };
@@ -458,9 +476,22 @@ export default function GlobalCallOverlay() {
   }, [socket, activeCall, closeOverlay]);
 
   const handleReject = useCallback(() => {
-    if (socket && activeCall) socket.emit('call:reject', { toUserId: activeCall.otherUserId });
+    if (socket && activeCall) socket.emit('call:reject', { toUserId: activeCall.otherUserId, reason: 'declined' });
     closeOverlay();
   }, [socket, activeCall, closeOverlay]);
+
+  // Android back: declines a ringing call; during a call it asks first, as an
+  // accidental back press must not hang up.
+  const handleBackPress = useCallback(() => {
+    if (callStateRef.current === 'incoming') {
+      handleReject();
+      return;
+    }
+    Alert.alert('End call?', 'The call will end for both of you.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'End call', style: 'destructive', onPress: handleHangup },
+    ]);
+  }, [handleReject, handleHangup]);
 
   // ── ICE candidates ────────────────────────────────────────────────────────
   // Always listening: candidates can arrive right behind the offer, before the
@@ -706,7 +737,7 @@ export default function GlobalCallOverlay() {
       animationType="slide"
       presentationStyle="fullScreen"
       statusBarTranslucent
-      onRequestClose={handleHangup}
+      onRequestClose={handleBackPress}
     >
       <SafeAreaView style={styles.container}>
         {/* ── Audio: ring / ringback ── */}

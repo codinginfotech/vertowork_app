@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
-import { useGetSavedFreelancers, useUnsaveFreelancer } from '../../hooks/useProfile';
+import { useGetSavedFreelancers, useSaveFreelancer } from '../../hooks/useProfile';
 import { SkeletonJobList } from '../../components/common/SkeletonLoader';
 import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
@@ -24,10 +24,12 @@ export default function ClientSavedFreelancersScreen() {
   // Hire modal states
   const [hireFreelancer, setHireFreelancer] = useState<{ id: string; name: string } | null>(null);
 
-  const { data, isLoading, refetch } = useGetSavedFreelancers();
-  const unsaveMut = useUnsaveFreelancer();
+  const { data, isLoading, isError, refetch } = useGetSavedFreelancers();
+  // The server has no DELETE route: POST /api/client/saved-freelancers toggles.
+  const toggleMut = useSaveFreelancer();
 
-  const savedList = data?.savedFreelancers || [];
+  // GET /api/client/saved-freelancers answers { freelancers: [...] }.
+  const savedList = data?.freelancers || data?.savedFreelancers || [];
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -42,8 +44,10 @@ export default function ClientSavedFreelancersScreen() {
         text: 'Remove',
         style: 'destructive',
         onPress: () => {
-          unsaveMut.mutate(freelancerId, {
+          if (toggleMut.isPending) return;
+          toggleMut.mutate(freelancerId, {
             onSuccess: () => refetch(),
+            onError: () => Alert.alert('Error', 'Failed to remove bookmark. Please try again.'),
           });
         },
       },
@@ -73,7 +77,12 @@ export default function ClientSavedFreelancersScreen() {
         <Text style={styles.pageTitle}>Saved Freelancers</Text>
         <Text style={styles.pageSub}>{savedList.length} saved profile{savedList.length !== 1 ? 's' : ''}</Text>
 
-        {savedList.length === 0 ? (
+        {isError && savedList.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Couldn't load saved freelancers</Text>
+            <Text style={styles.emptySub}>Check your connection and pull down to try again.</Text>
+          </View>
+        ) : savedList.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>🔖</Text>
             <Text style={styles.emptyTitle}>No saved freelancers</Text>

@@ -83,7 +83,7 @@ export default function ForgotPasswordScreen() {
       Alert.alert(
         '✅ Check Your Email',
         'If an account exists for this email, we have sent a link to reset your password. Open it, choose a new password, then sign in.',
-        [{text: 'Back to Sign In', onPress: () => navigation.navigate('SignIn')}],
+        [{text: 'Back to Sign In', onPress: () => navigation.popTo('SignIn')}],
       );
     } catch (err: any) {
       console.warn('[ForgotPassword] Error:', err);

@@ -117,12 +117,28 @@ android {
             signingConfig vertoworkKeystore ? signingConfigs.vertowork : signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
+            // Release builds must be signed with VertoWork's key; never fall back to
+            // the debug key (see the taskGraph check below, which fails the build).
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig vertoworkKeystore ? signingConfigs.vertowork : signingConfigs.debug
+            signingConfig vertoworkKeystore ? signingConfigs.vertowork : null
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
+    }
+}
+
+// Fail a release build loudly when the VertoWork keystore is missing, instead of
+// silently producing a debug-signed (or unsigned) release. Debug builds are unaffected.
+gradle.taskGraph.whenReady { graph ->
+    if (vertoworkKeystore) return
+    def releaseTask = graph.allTasks.find { t ->
+        t.project == project && t.name =~ /^(assemble|bundle|package|install|sign).*Release$/
+    }
+    if (releaseTask) {
+        throw new GradleException(
+            "Release signing key missing: android/keystore.properties was not found " +
+            "(needs storeFile, storePassword, keyAlias, keyPassword). Refusing to build " +
+            "'${releaseTask.name}' with the debug key.")
     }
 }
 

@@ -119,7 +119,9 @@ function AddDocumentForm({ agencyId, blockedTypes, onDone }: { agencyId: string;
   const type = AGENCY_DOC_TYPES.find(t => t.value === docType);
   const numberValue = number.trim().toUpperCase().replace(/\s+/g, '');
   const numberError =
-    type?.number && numberValue && type.number.pattern && !type.number.pattern.test(numberValue)
+    type?.number &&
+    numberValue &&
+    ((type.number.pattern && !type.number.pattern.test(numberValue)) || (type.number.check && !type.number.check(numberValue)))
       ? `Enter a valid ${type.number.label}${type.number.placeholder ? ` (e.g. ${type.number.placeholder})` : ''}.`
       : '';
   const valid = !!type && !!file && !numberError && (!type.number?.required || !!numberValue);

@@ -87,6 +87,8 @@ export default function DisputeModal({
       },
       {
         onSuccess: () => {
+          // Not handleClose(): this closure still sees the mutation as pending.
+          resetForm();
           onClose();
           Alert.alert(
             '⚠️ Dispute Filed',
@@ -98,19 +100,23 @@ export default function DisputeModal({
     );
   };
 
+  const resetForm = () => {
+    setDisputeType('');
+    setTitle('');
+    setDescription('');
+    setResolution('');
+    setAdditionalNotes('');
+  };
+
   const handleClose = () => {
     if (!createDispute.isPending) {
-      setDisputeType('');
-      setTitle('');
-      setDescription('');
-      setResolution('');
-      setAdditionalNotes('');
+      resetForm();
       onClose();
     }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>

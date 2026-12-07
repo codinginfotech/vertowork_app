@@ -11,7 +11,8 @@
  *   up as freelancers; opening one switches to client mode.
  * - Only accounts signed up as freelancers create client accounts or an agency.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore, type ActiveAgency, type ActiveBusinessPage } from '../store/authStore';
 import { switchAccountRequest, getBusinessPages } from '../api/accountApi';
@@ -89,9 +90,20 @@ export function useBusinessPages(enabled = true) {
   });
 }
 
+/** GET /api/agencies/:id answers 404 to anyone who isn't an active member (removed, left, agency closed). */
+const isAgencyGone = (err: unknown) => (err as { status?: number } | null)?.status === 404;
+
+/** The agency being left after losing access, so only one screen runs the switch. */
+let leavingAgencyId: string | null = null;
+
 /**
  * The agency of agency mode with my role and permissions in it, fresh from the
  * server (an owner may change them at any time).
+ *
+ * A member removed since the switch still holds an agency-mode token, and the
+ * server then quietly acts as the person (lib/actor.ts). So every screen that
+ * uses this re-checks on mount, and losing access switches back to the
+ * freelancer account with a message.
  */
 export function useActiveAgency() {
   const active = useAgencyMode();
@@ -100,11 +112,29 @@ export function useActiveAgency() {
     queryFn: () => getAgency(active!._id),
     enabled: !!active?._id,
     staleTime: 30_000,
+    refetchOnMount: 'always',
+    retry: (count, err) => !isAgencyGone(err) && count < 1,
   });
+  const gone = !!active && isAgencyGone(query.error);
+  const { switchAccount } = useAccountSwitch();
+  useEffect(() => {
+    if (!gone || !active || leavingAgencyId === active._id) return;
+    leavingAgencyId = active._id;
+    const name = active.name;
+    switchAccount({ kind: 'freelancer' }).then(ok => {
+      leavingAgencyId = null;
+      if (ok) {
+        Alert.alert(
+          'Agency not available',
+          `You're no longer a member of ${name || 'this agency'}. You're back in your freelancer account.`,
+        );
+      }
+    });
+  }, [gone, active, switchAccount]);
   const agency: MyAgency | undefined = query.data?.agency;
   /** Outside agency mode everything is allowed (the server says the same). */
   const can = (p: AgencyPermission) => !active || !!agency?.myPermissions?.[p];
-  return { active, agency, memberCount: query.data?.memberCount ?? 1, can, ...query };
+  return { active, agency, memberCount: query.data?.memberCount ?? 1, can, gone, ...query };
 }
 
 export type SwitchTarget =

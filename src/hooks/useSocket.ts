@@ -4,6 +4,7 @@
  * Uses the same socket events as the website — no backend changes.
  */
 import { useEffect, useRef, useCallback } from 'react';
+import { AppState } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { SOCKET_URL } from '../config/env';
@@ -20,8 +21,38 @@ import { upsertMessage } from '../utils/chatMessages';
  * (double-counted unread badges).
  */
 let sharedSocket: Socket | null = null;
-/** "<person id>|<agency id>": a new person or agency mode gets a new socket. */
+/**
+ * "<person id>|<agency id>|<token>": a new person, agency mode or token (account
+ * switch) gets a new socket. The server identifies the socket by the token it
+ * sent in the handshake, so a switched account must reconnect.
+ */
 let sharedSocketUserId: string | null = null;
+
+/** Everything the server may have sent while this device was offline. */
+function refreshAfterGap(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+  queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
+  queryClient.invalidateQueries({ queryKey: ['chat-requests'] });
+  queryClient.invalidateQueries({ queryKey: ['notificationsCount'] });
+}
+
+/**
+ * Foreground / background, once per app session: a chat left open behind the
+ * home screen is not being read, and coming back reconnects (if the socket
+ * gave up) and catches up on what was missed.
+ */
+let appStateWatched = false;
+function watchAppState(queryClient: ReturnType<typeof useQueryClient>) {
+  if (appStateWatched) return;
+  appStateWatched = true;
+  AppState.addEventListener('change', state => {
+    const active = state === 'active';
+    useChatStore.getState().setAppActive(active);
+    if (!active) return;
+    if (sharedSocket && !sharedSocket.connected) sharedSocket.connect();
+    refreshAfterGap(queryClient);
+  });
+}
 
 /** Drops the session socket (account switch); the next useSocket() makes a new one. */
 export function resetSharedSocket() {
@@ -40,7 +71,8 @@ export function useSocket() {
   // userId is the agency id); the socket also joins the agency's room.
   const agencyId = useAuthStore(s => (s.user?.role === 'freelancer' ? s.agency?._id ?? null : null));
   const me = agencyId || user?.id || '';
-  const socketKey = user?.id ? `${user.id}|${agencyId ?? ''}` : null;
+  const token = useAuthStore(s => s.token);
+  const socketKey = user?.id && token ? `${user.id}|${agencyId ?? ''}|${token}` : null;
   const {
     socket,
     setSocket,
@@ -80,20 +112,32 @@ export function useSocket() {
     if (socketRef.current?.connected) return;
 
     console.log('[Socket] Connecting to', SOCKET_URL);
+    watchAppState(queryClient);
 
     const s = io(SOCKET_URL, {
       transports: ['websocket'],
+      // The server only lets a socket join its own rooms: it identifies the
+      // user from this token (read again on every reconnect).
+      auth: cb => cb({ token: useAuthStore.getState().token }),
       reconnection: true,
-      reconnectionAttempts: 10,
+      // Never give up: once retries ran out, live messages, badges and calls
+      // stopped until a chat screen mounted again.
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1500,
+      reconnectionDelayMax: 10000,
       timeout: 20000,
-      forceNew: false,
+      // One socket per account: a new token must not reuse the old connection.
+      forceNew: true,
     });
 
+    let connectedBefore = false;
     s.on('connect', () => {
       console.log('[Socket] Connected:', s.id);
       setConnected(true);
-      // Register user presence
+      // Messages, requests and notifications sent while offline are not replayed.
+      if (connectedBefore) refreshAfterGap(queryClient);
+      connectedBefore = true;
+      // Register user presence (the server uses the handshake's user, not this id).
       s.emit('user:join', user.id);
       // The agency's messages and calls reach its members through its room.
       if (agencyId) s.emit('agency:join', { agencyId });
@@ -128,8 +172,10 @@ export function useSocket() {
         };
       });
 
-      // Increment unread if not currently viewing this chat
-      if (!own && useChatStore.getState().activeChatId !== chatId) {
+      // Increment unread if not currently viewing this chat (an open chat behind
+      // the home screen isn't being viewed).
+      const { activeChatId: openChatId, appActive } = useChatStore.getState();
+      if (!own && (openChatId !== chatId || !appActive)) {
         incrementUnread(chatId);
       }
 
@@ -226,9 +272,26 @@ export function useSocket() {
     // ── WebRTC call signaling ─────────────────────────────────────────────
     s.on('call:incoming', ({ chatId, fromUserId, fromName, offer }) => {
       console.log('[Socket] Incoming call from', fromName);
-      const current = useCallStore.getState().activeCall;
+      const { activeCall: current, connected } = useCallStore.getState();
       if (current) {
-        if (current.otherUserId !== fromUserId) s.emit('call:reject', { toUserId: fromUserId, reason: 'busy' });
+        // Both tapped Call at the same moment: the lower id answers the other's
+        // call and the higher keeps calling, so exactly one call goes ahead.
+        if (
+          current.isOutgoing &&
+          !connected &&
+          current.otherUserId === fromUserId &&
+          String(me) < String(fromUserId)
+        ) {
+          useCallStore.getState().startCall({
+            chatId,
+            otherUserId: fromUserId,
+            otherUserName: fromName,
+            isOutgoing: false,
+            offer,
+          });
+        }
+        // Otherwise no automatic "busy": this user's other devices, or (for a
+        // call to an agency) other team members, may still answer it.
         return;
       }
       try {
@@ -327,6 +390,8 @@ export function useSocket() {
   }, [socket]);
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
+  // Also after resetSharedSocket() (account switch) dropped the socket while
+  // the key stayed the same.
   useEffect(() => {
     if (socketKey) {
       connect();
@@ -334,7 +399,7 @@ export function useSocket() {
     return () => {
       // Don't disconnect on unmount — keep socket alive for the app session
     };
-  }, [socketKey, connect]);
+  }, [socketKey, connect, socket]);
 
   return {
     socket: socketRef.current || socket,

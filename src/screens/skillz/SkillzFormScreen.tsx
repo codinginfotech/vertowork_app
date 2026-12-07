@@ -71,6 +71,32 @@ const fromService = (s: Service): ServiceInput => ({
   images: s.images || [],
 });
 
+/** Server cap (skillz.routes.js MAX_SIZE); checked here to skip a doomed upload. */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Keep digits and at most one decimal point ("1.2.3" -> "1.23"). */
+const sanitizePrice = (v: string) => {
+  const cleaned = v.replace(/[^0-9.]/g, '');
+  const dot = cleaned.indexOf('.');
+  return dot === -1 ? cleaned : cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, '');
+};
+
+/** Same rules as the server's sanitizeServiceInput, so obvious mistakes skip the round trip. */
+const validateInput = (input: ServiceInput): string | null => {
+  const title = input.title.trim();
+  if (title.length < 10 || title.length > 120) return 'Title must be between 10 and 120 characters';
+  if (!input.category.trim()) return 'Category is required';
+  const description = input.description.trim();
+  if (description.length < 30) return 'Description must be at least 30 characters';
+  if (description.length > 5000) return 'Description must be under 5000 characters';
+  const price = Number(input.price);
+  if (!Number.isFinite(price) || price <= 0) return 'Price must be a positive number';
+  if (input.priceUnit === 'custom' && !input.customUnit.trim()) {
+    return 'Describe your custom pricing unit (e.g. per page)';
+  }
+  return null;
+};
+
 const CATEGORY_OPTIONS = CATEGORY_NAMES.map(c => ({value: c, label: c}));
 const CURRENCY_OPTIONS = CURRENCIES.map(c => ({value: c, label: `${c} (${CURRENCY_SYMBOLS[c]})`}));
 const UNIT_OPTIONS = PRICE_UNIT_OPTIONS.map(o => ({value: o.value, label: o.label}));
@@ -82,7 +108,13 @@ export default function SkillzFormScreen() {
   const {user} = useAuthStore();
 
   // Edit mode loads without counting a view (?view=0), like the website's EditService.
-  const {data: existing, isLoading: loadingExisting} = useSkillzDetail(editId || '', false);
+  const {
+    data: existing,
+    isLoading: loadingExisting,
+    isError: loadFailed,
+    error: loadError,
+    refetch: refetchExisting,
+  } = useSkillzDetail(editId || '', false);
   const createMutation = useCreateSkillz();
   const updateMutation = useUpdateSkillz();
 
@@ -152,6 +184,10 @@ export default function SkillzFormScreen() {
       // One at a time, like the website, so a failure keeps the earlier uploads.
       for (const asset of assets) {
         if (!asset.uri) continue;
+        if (asset.fileSize && asset.fileSize > MAX_IMAGE_BYTES) {
+          showError('Image too large. Max size is 5MB.');
+          continue;
+        }
         const url = await uploadSkillzImage({
           uri: asset.uri,
           name: asset.fileName,
@@ -189,6 +225,11 @@ export default function SkillzFormScreen() {
       skills.push(leftover);
     }
     const input: ServiceInput = {...form, skills};
+    const invalid = validateInput(input);
+    if (invalid) {
+      showError(invalid);
+      return;
+    }
     const onError = (err: any) => showError(skillzErrorMessage(err, 'Could not save your Skillz'));
 
     if (isEdit && editId) {
@@ -204,7 +245,12 @@ export default function SkillzFormScreen() {
 
   const header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={styles.backBtn}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Go back">
         <Icon name="arrow-left" size={20} color={Colors.text} />
       </TouchableOpacity>
       <Text style={styles.headerTitle}>{isEdit ? 'Edit Skillz' : 'New Skillz'}</Text>
@@ -226,6 +272,25 @@ export default function SkillzFormScreen() {
     );
   }
 
+  // A failed load that is not a 404 (offline, 500) is not "not found": offer a retry.
+  const loadStatus = (loadError as any)?.status;
+  if (isEdit && !existing && loadFailed && loadStatus !== 404) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        {header}
+        <View style={styles.locked}>
+          <Icon name="wifi-off" size={40} color={Colors.textMuted} />
+          <Text style={styles.lockedTitle}>Could not load this Skillz</Text>
+          <TouchableOpacity
+            style={[styles.submitBtn, {marginTop: Spacing.lg, flex: 0, paddingHorizontal: 24}]}
+            onPress={() => refetchExisting()}>
+            <Text style={styles.submitText}>Try again</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (isEdit && (!existing || String(existing.userId) !== String(user?.id))) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
@@ -233,7 +298,7 @@ export default function SkillzFormScreen() {
         <View style={styles.locked}>
           <Icon name="lock" size={40} color={Colors.textMuted} />
           <Text style={styles.lockedTitle}>
-            {!existing ? 'Service not found' : 'You can only edit your own Skillz'}
+            {!existing ? 'Skillz not found' : 'You can only edit your own Skillz'}
           </Text>
           <TouchableOpacity
             style={[styles.submitBtn, {marginTop: Spacing.lg, flex: 0, paddingHorizontal: 24}]}
@@ -374,7 +439,7 @@ export default function SkillzFormScreen() {
                 <TextInput
                   style={styles.input}
                   value={String(form.price)}
-                  onChangeText={v => set('price', v.replace(/[^0-9.]/g, ''))}
+                  onChangeText={v => set('price', sanitizePrice(v))}
                   keyboardType="decimal-pad"
                   placeholder="500"
                   placeholderTextColor={Colors.textMuted}
@@ -432,7 +497,11 @@ export default function SkillzFormScreen() {
               {form.skills.map(tag => (
                 <View key={tag} style={styles.tag}>
                   <Text style={styles.tagText}>{tag}</Text>
-                  <TouchableOpacity onPress={() => removeSkill(tag)} hitSlop={8}>
+                  <TouchableOpacity
+                    onPress={() => removeSkill(tag)}
+                    hitSlop={12}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove tag ${tag}`}>
                     <Icon name="x" size={13} color={Colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
@@ -465,7 +534,7 @@ export default function SkillzFormScreen() {
               Images <Text style={styles.optional}>(optional, up to {MAX_SKILLZ_IMAGES})</Text>
             </Text>
             <Text style={[styles.hint, {marginTop: 0, marginBottom: Spacing.md}]}>
-              The first image is the cover shown in search results. JPG, PNG or WEBP, max 5MB each.
+              The first image is the cover shown in search results. JPG, PNG, WEBP or GIF, max 5MB each.
             </Text>
             <View style={styles.imageGrid}>
               {form.images.map((url, i) => (
@@ -482,7 +551,12 @@ export default function SkillzFormScreen() {
                         <Text style={styles.tileBtnText}>Make cover</Text>
                       </TouchableOpacity>
                     )}
-                    <TouchableOpacity style={[styles.tileBtn, styles.tileIconBtn]} onPress={() => removeImage(i)}>
+                    <TouchableOpacity
+                      style={[styles.tileBtn, styles.tileIconBtn]}
+                      onPress={() => removeImage(i)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove image ${i + 1}`}>
                       <Icon name="trash-2" size={13} color={Colors.error} />
                     </TouchableOpacity>
                   </View>

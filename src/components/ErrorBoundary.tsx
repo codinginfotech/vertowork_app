@@ -23,8 +23,10 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('[ErrorBoundary] Caught error:', error);
-    console.error('[ErrorBoundary] Component stack:', errorInfo.componentStack);
+    if (__DEV__) {
+      console.error('[ErrorBoundary] Caught error:', error);
+      console.error('[ErrorBoundary] Component stack:', errorInfo.componentStack);
+    }
     this.setState({errorInfo});
   }
 
@@ -39,10 +41,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
           <Text style={styles.emoji}>⚠️</Text>
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.message}>{this.state.error?.message || 'An unexpected error occurred.'}</Text>
-          <ScrollView style={styles.stackBox} contentContainerStyle={{padding: 12}}>
-            <Text style={styles.stack}>{this.state.errorInfo?.componentStack}</Text>
-          </ScrollView>
-          <TouchableOpacity style={styles.btn} onPress={this.handleReset}>
+          {__DEV__ ? (
+            <ScrollView style={styles.stackBox} contentContainerStyle={{padding: 12}}>
+              <Text style={styles.stack}>{this.state.errorInfo?.componentStack}</Text>
+            </ScrollView>
+          ) : null}
+          <TouchableOpacity
+            style={[styles.btn, !__DEV__ && {marginTop: 8}]}
+            onPress={this.handleReset}
+            accessibilityRole="button">
             <Text style={styles.btnText}>Try Again</Text>
           </TouchableOpacity>
         </View>

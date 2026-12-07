@@ -15,6 +15,7 @@ import {
   ScrollView,
   useWindowDimensions,
   Alert,
+  BackHandler,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
@@ -48,6 +49,7 @@ const MENU_SECTIONS = [
       { id: 'current', label: 'Current Jobs', icon: 'briefcase', homeTab: 'Current' },
       { id: 'completed', label: 'Completed Jobs', icon: 'check-circle', homeTab: 'Completed' },
       { id: 'bid_insights', label: 'Bid Insights', icon: 'bar-chart-2', homeTab: 'Bids' },
+      { id: 'invitations', label: 'Invitations', icon: 'mail', screen: 'FreelancerInvitations' },
       { id: 'messages', label: 'Messages', icon: 'message-square', homeTab: 'Messages' },
     ],
   },
@@ -138,6 +140,16 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
       });
     }
   }, [visible, slideAnim, backdropAnim]);
+
+  // Android back closes the open menu instead of leaving the screen.
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
 
   const getInitials = (name: string) => {
     const parts = name?.trim().split(/\s+/) || [];
@@ -274,7 +286,7 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
                   ]}>
                     {item.label}
                   </Text>
-                  {(item as any).accent && (
+                  {item.id === 'plans' && (
                     <View style={styles.upgradeBadge}>
                       <Text style={styles.upgradeBadgeText}>Upgrade</Text>
                     </View>

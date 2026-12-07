@@ -65,8 +65,11 @@ export default function VerifyEmailScreen() {
     return () => clearTimeout(t);
   }, [countdown]);
 
+  // A ref, not state: the AppState listener keeps the first render's `check`.
+  const checkingRef = useRef(false);
   const check = async (silent = false) => {
-    if (isChecking) return;
+    if (checkingRef.current) return;
+    checkingRef.current = true;
     setIsChecking(true);
     try {
       let result = await continueAfterVerification();
@@ -83,6 +86,7 @@ export default function VerifyEmailScreen() {
     } catch (err: any) {
       if (!silent) Alert.alert('Could Not Continue', authErrorMessage(err));
     } finally {
+      checkingRef.current = false;
       setIsChecking(false);
     }
   };
@@ -111,7 +115,7 @@ export default function VerifyEmailScreen() {
 
   const useDifferentAccount = async () => {
     await firebaseSignOut();
-    navigation.navigate('SignIn');
+    navigation.popTo('SignIn');
   };
 
   return (

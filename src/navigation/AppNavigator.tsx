@@ -2,7 +2,7 @@ import React, {useEffect} from 'react';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {NavigationContainer} from '@react-navigation/native';
-import {View, StyleSheet} from 'react-native';
+import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 
 import {navigationRef} from './navigationRef';
 export {navigationRef};
@@ -75,6 +75,8 @@ export type MainStackParamList = {
   SkillzForm: {id?: string} | undefined;
   /** Account switch: a new client account (business page). */
   CreateBusinessPage: undefined;
+  /** Job invitations from clients (website: freelancer dashboard → Invitations). */
+  FreelancerInvitations: undefined;
   /** Freelancer sign-ups only, one agency each. */
   CreateAgency: undefined;
   /** An agency's public profile (website: /agency/:slug). */
@@ -84,7 +86,6 @@ export type MainStackParamList = {
 // Re-export for use in screens
 export type {NativeStackNavigationProp};
 
-import {Text} from 'react-native';
 import ClientNavigator from './ClientNavigator';
 import FreelancerNavigator from './FreelancerNavigator';
 import FreelancerProfileScreen from '../screens/freelancer/FreelancerProfileScreen';
@@ -97,15 +98,19 @@ import NotificationsScreen from '../screens/freelancer/NotificationsScreen';
 import DisputeDetailScreen from '../screens/chat/DisputeDetailScreen';
 import ChatDetailScreen from '../screens/chat/ChatDetailScreen';
 
-// Placeholder admin screen — replaced in future phases
-const PlaceholderScreen = ({route}: any) => (
+// Admin accounts have no app screens (the website has the admin panel), so
+// give them a way out instead of a dead end.
+const AdminHomeScreen = () => (
   <View style={styles.placeholder}>
-    <View style={{gap: 12, padding: 24, width: '100%'}}>
-      {/* Skeleton shimmer for admin/placeholder screens */}
-      {[1, 2, 3].map(i => (
-        <View key={i} style={{height: 80, borderRadius: 16, backgroundColor: '#E2E8F0', opacity: 0.6}} />
-      ))}
-    </View>
+    <BrandLogo />
+    <Text style={styles.placeholderText}>
+      Admin accounts are managed on the website.
+    </Text>
+    <TouchableOpacity
+      style={styles.adminSignOut}
+      onPress={() => useAuthStore.getState().clearAuth()}>
+      <Text style={styles.adminSignOutText}>Sign Out</Text>
+    </TouchableOpacity>
   </View>
 );
 
@@ -126,6 +131,7 @@ import SkillzFormScreen from '../screens/skillz/SkillzFormScreen';
 
 // Accounts: client accounts and agencies
 import CreateBusinessPageScreen from '../screens/account/CreateBusinessPageScreen';
+import FreelancerInvitationsScreen from '../screens/freelancer/FreelancerInvitationsScreen';
 import CreateAgencyScreen from '../screens/account/CreateAgencyScreen';
 import AgencyProfileScreen from '../screens/account/AgencyProfileScreen';
 
@@ -173,7 +179,7 @@ function MainNavigator() {
       }}>
       <MainStack.Screen name="FreelancerHome" component={FreelancerNavigator} />
       <MainStack.Screen name="ClientHome" component={ClientNavigator} />
-      <MainStack.Screen name="AdminHome" component={PlaceholderScreen} />
+      <MainStack.Screen name="AdminHome" component={AdminHomeScreen} />
       <MainStack.Screen name="FreelancerProfile" component={FreelancerProfileScreen} />
       <MainStack.Screen name="FreelancerPlans" component={FreelancerPlansScreen} />
       <MainStack.Screen name="FreelancerMembership" component={FreelancerMembershipScreen} />
@@ -199,6 +205,7 @@ function MainNavigator() {
       <MainStack.Screen name="MySkillz" component={MySkillzScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="SkillzForm" component={SkillzFormScreen} options={{animation: 'slide_from_bottom'}} />
       <MainStack.Screen name="CreateBusinessPage" component={CreateBusinessPageScreen} options={{animation: 'slide_from_right'}} />
+      <MainStack.Screen name="FreelancerInvitations" component={FreelancerInvitationsScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="CreateAgency" component={CreateAgencyScreen} options={{animation: 'slide_from_right'}} />
       <MainStack.Screen name="AgencyProfile" component={AgencyProfileScreen} options={{animation: 'slide_from_right'}} />
     </MainStack.Navigator>
@@ -261,5 +268,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.textSecondary,
     fontWeight: '500',
+    textAlign: 'center',
+    paddingHorizontal: 24,
+  },
+  adminSignOut: {
+    marginTop: 24,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.accentNavy,
+  },
+  adminSignOutText: {
+    fontFamily: Fonts.family,
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.white,
   },
 });

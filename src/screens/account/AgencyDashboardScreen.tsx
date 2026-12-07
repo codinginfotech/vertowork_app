@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { WEB_BASE_URL } from '../../config/env';
 import { useAccountSwitch, useActiveAgency } from '../../hooks/useAccount';
@@ -45,7 +46,8 @@ const SECTIONS = [
 
 export default function AgencyDashboardScreen() {
   const navigation = useNavigation<any>();
-  const { agency, memberCount, isLoading, isError, refetch, active } = useActiveAgency();
+  const queryClient = useQueryClient();
+  const { agency, memberCount, isLoading, gone, refetch, isRefetching, active } = useActiveAgency();
   const { switchAccount, switching } = useAccountSwitch();
   const [section, setSection] = useState('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -74,16 +76,28 @@ export default function AgencyDashboardScreen() {
     );
   }
 
-  // Removed from the agency since the switch, or it was closed.
-  if (isError || !agency) {
+  // Removed from the agency since the switch, or it was closed (useActiveAgency
+  // switches back on its own; the button is there if that switch failed).
+  // Any other failure (offline, timeout, 5xx) can be retried.
+  if (gone || !agency) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         {header}
         <View style={{ padding: Spacing.xl, alignItems: 'center', gap: Spacing.md }}>
-          <Icon name="briefcase" size={34} color={Colors.accentNavy} />
-          <Text style={s.strong}>This agency isn't available</Text>
-          <Text style={[s.body, { textAlign: 'center' }]}>You may have been removed from it. Switch back to your freelancer account.</Text>
-          <Btn label="Switch to Freelancer" loading={!!switching} onPress={() => switchAccount({ kind: 'freelancer' })} />
+          <Icon name={gone ? 'briefcase' : 'wifi-off'} size={34} color={Colors.accentNavy} />
+          <Text style={s.strong}>{gone ? "This agency isn't available" : "Couldn't load the agency"}</Text>
+          <Text style={[s.body, { textAlign: 'center' }]}>
+            {gone
+              ? 'You may have been removed from it. Switch back to your freelancer account.'
+              : 'Check your connection and try again.'}
+          </Text>
+          {!gone && <Btn label="Try again" loading={isRefetching} onPress={() => refetch()} />}
+          <Btn
+            label="Switch to Freelancer"
+            kind={gone ? undefined : 'secondary'}
+            loading={!!switching}
+            onPress={() => switchAccount({ kind: 'freelancer' })}
+          />
         </View>
         <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
       </SafeAreaView>
@@ -143,7 +157,9 @@ export default function AgencyDashboardScreen() {
             tintColor={Colors.accent}
             onRefresh={async () => {
               setRefreshing(true);
-              await refetch();
+              // The agency and whatever the open section shows (team, invites,
+              // proposals, documents, recommended jobs).
+              await queryClient.refetchQueries({ type: 'active' });
               setRefreshing(false);
             }}
           />

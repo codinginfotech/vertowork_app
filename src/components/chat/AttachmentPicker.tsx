@@ -34,13 +34,25 @@ interface Props {
   onPick: (file: AttachmentResult) => void;
 }
 
+/** Tell the user why nothing happened (no permission, no camera, …) instead of failing silently. */
+function reportPickerError(response: ImagePickerResponse) {
+  const message =
+    response.errorCode === 'permission'
+      ? 'Permission denied. Please allow access in your device settings and try again.'
+      : response.errorCode === 'camera_unavailable'
+      ? 'No camera is available on this device.'
+      : response.errorMessage || 'Something went wrong. Please try again.';
+  Alert.alert("Couldn't add attachment", message);
+}
+
 export default function AttachmentPicker({ visible, onClose, onPick }: Props) {
   const handleImageLibrary = () => {
     onClose();
     launchImageLibrary(
       { mediaType: 'mixed', quality: 0.8, selectionLimit: 1 },
       (response: ImagePickerResponse) => {
-        if (response.didCancel || response.errorCode) return;
+        if (response.didCancel) return;
+        if (response.errorCode) return reportPickerError(response);
         const asset: Asset | undefined = response.assets?.[0];
         if (!asset?.uri) return;
         onPick({
@@ -58,7 +70,8 @@ export default function AttachmentPicker({ visible, onClose, onPick }: Props) {
     launchCamera(
       { mediaType: 'photo', quality: 0.8 },
       (response: ImagePickerResponse) => {
-        if (response.didCancel || response.errorCode) return;
+        if (response.didCancel) return;
+        if (response.errorCode) return reportPickerError(response);
         const asset: Asset | undefined = response.assets?.[0];
         if (!asset?.uri) return;
         onPick({
@@ -100,7 +113,7 @@ export default function AttachmentPicker({ visible, onClose, onPick }: Props) {
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1}>
         <View style={styles.sheet}>
           <View style={styles.handleBar} />

@@ -21,6 +21,7 @@ import { useChatStore } from '../../store/chatStore';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { useChatFiles } from '../../hooks/useChat';
+import { useActingUserId } from '../../hooks/useAccount';
 import { getChatProposals, getMyDisputes } from '../../api/chatApi';
 import { DisputeSteps } from './DisputeDetailScreen';
 import DisputeModal from '../../components/chat/DisputeModal';
@@ -116,6 +117,7 @@ export default function ChatParticipantSheet({
   const upcomingCallCount = useUpcomingCallCount(visible ? chatId : null);
   const navigation = useNavigation<any>();
   const { onlineUsers } = useChatStore();
+  const me = useActingUserId();
   const [disputeVisible, setDisputeVisible] = useState(false);
   const [section, setSection] = useState<Section>('main');
   const { data: files = [] } = useChatFiles(chatId);
@@ -155,8 +157,12 @@ export default function ChatParticipantSheet({
   const imageFiles = files.filter((f: any) => f.fileType?.startsWith('image') || f.messageType === 'image');
   const docFiles = files.filter((f: any) => !f.fileType?.startsWith('image') && f.messageType !== 'image');
 
-  const disputeClientId = myRole === 'client' ? (pinnedJob?.clientId || '') : (participant?._id || '');
-  const disputeFreelancerId = myRole === 'freelancer' ? '' : (participant?._id || '');
+  // Same ids as the website (UserProfilePanel): "me" on my side, the other
+  // participant on theirs. In agency mode "me" is the agency.
+  const disputeClientId = myRole === 'client' ? (pinnedJob?.clientId || me) : (participant?._id || '');
+  const disputeFreelancerId = myRole === 'freelancer' ? me : (participant?._id || '');
+  // A dispute is about a job: without a pinned job the server can't take one.
+  const canRaiseDispute = !!pinnedJob?.jobId && !!participant?._id;
 
   const handleClose = () => {
     setSection('main');
@@ -298,15 +304,17 @@ export default function ChatParticipantSheet({
                         <Icon name="chevron-right" size={16} color={Colors.textMuted} />
                       </TouchableOpacity>
                     )}
-                    <TouchableOpacity
-                      style={[styles.menuItem, styles.disputeItem]}
-                      onPress={() => { handleClose(); setDisputeVisible(true); }}
-                    >
-                      <Icon name="alert-triangle" size={16} color={Colors.error} />
-                      <Text style={[styles.menuItemText, { color: Colors.error }]}>
-                        Raise a dispute
-                      </Text>
-                    </TouchableOpacity>
+                    {canRaiseDispute && (
+                      <TouchableOpacity
+                        style={[styles.menuItem, styles.disputeItem]}
+                        onPress={() => { handleClose(); setDisputeVisible(true); }}
+                      >
+                        <Icon name="alert-triangle" size={16} color={Colors.error} />
+                        <Text style={[styles.menuItemText, { color: Colors.error }]}>
+                          Raise a dispute
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </>
                 )}
 

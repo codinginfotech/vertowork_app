@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,12 +17,25 @@ import { useCreateJobDraft, useUpdateJobDraft, useFreelancerCategories } from '.
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 
+// A plain number (optionally with paise) — "1,000", "5..0" or pasted text would
+// otherwise reach the server as NaN/null.
+const isNumericBudget = (v: string) => /^\d+(\.\d{1,2})?$/.test(v.trim());
+
 export default function PostJobScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { draftData } = route.params || {};
+  const { draftData, initialStep } = route.params || {};
 
-  const [step, setStep] = useState(1);
+  // "Post Job" on a complete draft opens straight at review (step 5).
+  const draftComplete = !!(
+    draftData?.category &&
+    draftData?.title &&
+    draftData?.description &&
+    draftData?.skills?.length &&
+    isNumericBudget(String(draftData?.budget ?? '')) &&
+    Number(draftData.budget) >= 500
+  );
+  const [step, setStep] = useState(initialStep === 5 && draftComplete ? 5 : 1);
   const [loading, setLoading] = useState(false);
 
   // Form States
@@ -44,6 +57,27 @@ export default function PostJobScreen() {
 
   const categories = catData?.categories || [];
 
+  // Android back / header back: confirm before throwing away entered data.
+  const initialRef = useRef({ title, description, category, skillsText, budget, duration, expLevel });
+  const allowLeaveRef = useRef(false);
+  const current = { title, description, category, skillsText, budget, duration, expLevel };
+  const isDirty = (Object.keys(current) as (keyof typeof current)[]).some(
+    k => current[k] !== initialRef.current[k],
+  );
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e: any) => {
+        // Not focused: the stack is being popped from a later screen (e.g. after payment).
+        if (allowLeaveRef.current || !isDirty || !navigation.isFocused()) return;
+        e.preventDefault();
+        Alert.alert('Discard job post?', 'You have unsaved changes. Leave without saving them?', [
+          { text: 'Keep Editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
+        ]);
+      }),
+    [navigation, isDirty],
+  );
+
   const handleNext = () => {
     if (step === 1 && !category) {
       Alert.alert('Required Fields', 'Please select a category.');
@@ -64,6 +98,10 @@ export default function PostJobScreen() {
     // The API rejects anything under ₹500 ("Minimum budget is ₹500"), and the
     // website states the same rule on its budget field. Catch it here so the
     // client is not sent all the way to checkout before being refused.
+    if (step === 4 && !isNumericBudget(budget)) {
+      Alert.alert('Invalid Budget', 'Please enter the budget as a number, e.g. 1500.');
+      return;
+    }
     if (step === 4 && Number(budget) < 500) {
       Alert.alert('Budget Too Low', 'Minimum budget is ₹500.');
       return;
@@ -86,7 +124,7 @@ export default function PostJobScreen() {
       description,
       category,
       skills: parsedSkills,
-      budget: budget ? parseFloat(budget) : undefined,
+      budget: isNumericBudget(budget) ? Number(budget) : undefined,
       projectDuration: duration,
       experienceLevel: expLevel,
       paymentOption,
@@ -107,6 +145,7 @@ export default function PostJobScreen() {
         await createDraft.mutateAsync(payload);
       }
       Alert.alert('Success', 'Job draft saved successfully.');
+      allowLeaveRef.current = true;
       navigation.goBack();
     } catch (err: any) {
       Alert.alert('Error', err?.response?.data?.message || 'Failed to save draft.');
@@ -132,7 +171,7 @@ export default function PostJobScreen() {
           payLater: paymentOption === 'pay_later',
           isFeatured: false,
         },
-        budget: parseFloat(budget),
+        budget: Number(budget),
         paymentOption,
         // Only pass an existing draft so it can be cleaned up once the real
         // job exists; posting fresh creates no draft at all.
@@ -254,7 +293,7 @@ export default function PostJobScreen() {
             <Text style={styles.stepTitle}>4. Scope & Budget</Text>
             <Text style={styles.stepSubtitle}>Specify the project variables: rates, durations, and level.</Text>
 
-            <Text style={styles.fieldLabel}>Project Budget (USD)</Text>
+            <Text style={styles.fieldLabel}>Project Budget (INR)</Text>
             <TextInput
               placeholder="e.g. 500"
               placeholderTextColor={Colors.textMuted}
@@ -336,7 +375,7 @@ export default function PostJobScreen() {
                 </View>
                 <Text style={styles.payOptionName}>Pay Using Wallet</Text>
               </View>
-              <Text style={styles.payOptionDesc}>Deduct the milestone budget from your platform wallet balance instantly.</Text>
+              <Text style={styles.payOptionDesc}>Deduct the milestone budget plus the 2% platform fee from your wallet balance instantly.</Text>
             </TouchableOpacity>
           </View>
         )}

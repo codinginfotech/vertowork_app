@@ -1,4 +1,4 @@
-import React, {useState, useCallback} from 'react';
+import React, {useState, useCallback, useEffect, useRef} from 'react';
 import {
   View,
   Text,
@@ -10,10 +10,11 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useRoute} from '@react-navigation/native';
 import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {browseJobs, getSavedJobsWeb, toggleSaveJobWeb} from '../../api/profileApi';
@@ -65,7 +66,12 @@ const SORT_OPTIONS = [
 
 export default function FreelancerSearchScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const queryClient = useQueryClient();
+  // Notifications / agency proposals open a specific job: FreelancerSearch {jobId}.
+  const deepLinkJobId: string | undefined = route.params?.jobId;
+  const openedJobIdRef = useRef<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Search & Filter State
   const [search, setSearch] = useState('');
@@ -86,7 +92,7 @@ export default function FreelancerSearchScreen() {
   const [applyVisible, setApplyVisible] = useState(false);
 
   // ── Queries ───────────────────────────────────────────────────────────────
-  const {data, isLoading, isFetching, refetch} = useQuery({
+  const {data, isLoading, isFetching, isError, error, refetch} = useQuery({
     queryKey: ['browseJobs', {search, category, subCategory, projectDuration, sortBy, page}],
     queryFn: () => browseJobs({
       search,
@@ -122,6 +128,9 @@ export default function FreelancerSearchScreen() {
     mutationFn: toggleSaveJobWeb,
     onSuccess: () => {
       queryClient.invalidateQueries({queryKey: ['savedJobsWeb']});
+    },
+    onError: (err: any) => {
+      Alert.alert('Could not save job', err?.message || 'Please check your connection and try again.');
     },
   });
 
@@ -170,9 +179,39 @@ export default function FreelancerSearchScreen() {
       id: selectedJob.id,
       title: selectedJob.title,
       budget: selectedJob.budget,
-      currency: (selectedJob as any).currency,
+      currency: selectedJob.currency,
     });
     setApplyVisible(true);
+  };
+
+  // Open the job a notification points at (once per jobId).
+  useEffect(() => {
+    if (!deepLinkJobId || openedJobIdRef.current === deepLinkJobId) return;
+    openedJobIdRef.current = deepLinkJobId;
+    axiosInstance
+      .get(`/api/jobs/${encodeURIComponent(deepLinkJobId)}`)
+      .then(res => {
+        const job = res.data?.job;
+        if (!job) throw new Error('Job not found');
+        handleCardPress({...job, _id: job._id ?? job.id ?? deepLinkJobId});
+      })
+      .catch(() => {
+        Alert.alert('Job unavailable', 'This job could not be loaded. It may have been closed or removed.');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkJobId]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        refetch(),
+        queryClient.invalidateQueries({queryKey: ['myProposals']}),
+        queryClient.invalidateQueries({queryKey: ['savedJobsWeb']}),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const markJobAppliedInList = (jobId: string) => {
@@ -288,7 +327,7 @@ export default function FreelancerSearchScreen() {
             style={styles.searchInput}
           />
           {searchInput.length > 0 && (
-            <TouchableOpacity onPress={() => {setSearchInput(''); setSearch('');}} style={styles.clearSearchBtn}>
+            <TouchableOpacity onPress={() => {setSearchInput(''); setSearch(''); setPage(1);}} style={styles.clearSearchBtn}>
               <Icon name="x" size={16} color={Colors.textMuted} />
             </TouchableOpacity>
           )}
@@ -323,7 +362,9 @@ export default function FreelancerSearchScreen() {
             style={[styles.chip, projectDuration != null && styles.chipActive]}
             onPress={() => setActivePicker('duration')}>
             <Text style={[styles.chipText, projectDuration != null && styles.chipTextActive]}>
-              {projectDuration ? `Duration: ${projectDuration}` : 'Duration'}
+              {projectDuration
+                ? `Duration: ${DURATIONS.find(d => d.id === projectDuration)?.label ?? projectDuration}`
+                : 'Duration'}
             </Text>
             <Icon name="chevron-down" size={12} color={projectDuration ? Colors.accent : Colors.textMuted} />
           </TouchableOpacity>
@@ -352,6 +393,19 @@ export default function FreelancerSearchScreen() {
         <View style={{flex: 1, padding: Spacing.lg}}>
           <SkeletonInlineJobs count={3} />
         </View>
+      ) : isError && jobsList.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyEmoji}>⚠️</Text>
+          <Text style={styles.emptyTitle}>Couldn't load projects</Text>
+          <Text style={styles.emptySub}>
+            {(error as any)?.status
+              ? (error as any)?.message || 'Something went wrong. Please try again.'
+              : 'You appear to be offline. Check your connection and try again.'}
+          </Text>
+          <TouchableOpacity style={styles.emptyResetBtn} onPress={() => refetch()}>
+            <Text style={styles.emptyResetBtnText}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
       ) : jobsList.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyEmoji}>🔍</Text>
@@ -376,6 +430,9 @@ export default function FreelancerSearchScreen() {
           renderItem={renderJobCard}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
+          }
           ListFooterComponent={
             <View style={styles.paginationRow}>
               <TouchableOpacity

@@ -25,6 +25,7 @@ import {
   RefreshControl,
   Alert,
   Share,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -40,8 +41,14 @@ import {
   useCreateWalletOrder,
   useVerifyWalletPayment,
   useEarningsDashboard,
+  useWithdrawalOverview,
+  useAddPayoutMethod,
+  useSetPrimaryPayoutMethod,
+  useDeletePayoutMethod,
+  useRequestWithdrawal,
   type WalletTransaction,
 } from '../../hooks/usePayment';
+import type {PayoutMethod, Withdrawal} from '../../api/profileApi';
 import {useAuthStore} from '../../store/authStore';
 import {useActiveAgency, useBusinessPages} from '../../hooks/useAccount';
 import ClientSpendingSummary from '../../components/account/ClientSpendingSummary';
@@ -90,6 +97,10 @@ const getCategoryLabel = (category?: string): string => {
   }
 };
 
+// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
+// iOS cancel = 2 (on Android 2 is a network error).
+const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
+
 const formatDate = (d?: string) =>
   d ? new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
 
@@ -114,12 +125,19 @@ export default function PaymentCenterScreen() {
   const [selectedMethod, setSelectedMethod] = useState('upi');
   const [isProcessing, setIsProcessing] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const [earningsRange, setEarningsRange] = useState<EarningsRange>('6months');
-  const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [withdrawMethod, setWithdrawMethod] = useState('bank');
 
   // Hooks
-  const {data: balance = 0, isLoading: balanceLoading, refetch: refetchBalance} = useWalletBalance();
+  const {
+    data: balance = 0,
+    isLoading: balanceLoading,
+    isError: balanceError,
+    refetch: refetchBalance,
+  } = useWalletBalance();
+  // Never show ₹0 when the balance simply failed to load (offline etc.).
+  const balanceText = balanceError ? '—' : `₹${(balance as number).toLocaleString('en-IN')}`;
   const {data: stats, isLoading: statsLoading, refetch: refetchStats} = useWalletStats();
   const {
     data: txData,
@@ -130,7 +148,7 @@ export default function PaymentCenterScreen() {
 
   // Agency mode: the agency's wallet (needs "View payments page"); it only
   // receives job earnings, so there's no Add Money (website PaymentCenter).
-  const {active: agencyMode, agency} = useActiveAgency();
+  const {active: agencyMode, agency, isLoading: agencyLoading} = useActiveAgency();
   // Freelancer sign-ups with client accounts also see their client spending.
   const isFreelancerMode = user?.role === 'freelancer';
   const {data: pagesData} = useBusinessPages(isFreelancerMode && !agencyMode);
@@ -151,13 +169,21 @@ export default function PaymentCenterScreen() {
   const total = finalAmount ? finalAmount + fee : 0;
 
   const onRefresh = useCallback(async () => {
-    await Promise.all([refetchBalance(), refetchStats(), refetchTx(), refetchEarnings()]);
+    setRefreshing(true);
+    try {
+      await Promise.all([refetchBalance(), refetchStats(), refetchTx(), refetchEarnings()]);
+    } finally {
+      setRefreshing(false);
+    }
   }, [refetchBalance, refetchStats, refetchTx, refetchEarnings]);
 
   // ── Wallet add money (Razorpay) ─────────────────────────────
   const handleAddMoney = async () => {
     if (!finalAmount || finalAmount < 1) return;
+    if (isProcessing) return; // payments are not idempotent — never start a second one
     setIsProcessing(true);
+    setErrorMsg('');
+    setSuccessMsg('');
     try {
       const orderData = await createOrder.mutateAsync(finalAmount);
       if (!orderData.success) throw new Error(orderData.message);
@@ -176,25 +202,34 @@ export default function PaymentCenterScreen() {
 
       const response = await RazorpayCheckout.open(options);
 
-      // Verify
-      const verifyData = await verifyPayment.mutateAsync({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        amount: finalAmount,
-        paymentMethod: selectedMethod,
-      });
-
-      if (verifyData.success) {
-        setSuccessMsg(`₹${finalAmount.toLocaleString('en-IN')} added to your wallet!`);
-        setCustomAmount('');
-        setSelectedQuick(null);
-        setWalletTab('balance');
-        await refetchBalance();
-        await refetchTx();
+      // Verify (same message as the website when it fails)
+      let verifyData: any;
+      try {
+        verifyData = await verifyPayment.mutateAsync({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+          amount: finalAmount,
+          paymentMethod: selectedMethod,
+        });
+      } catch (verifyErr: any) {
+        verifyData = verifyErr?.data || {success: false, message: verifyErr?.message};
       }
+      if (!verifyData?.success) {
+        setErrorMsg(
+          `${verifyData?.message || 'Payment verification failed.'} If you were charged, contact support with payment ID ${response.razorpay_payment_id}.`,
+        );
+        return;
+      }
+
+      setSuccessMsg(verifyData.message || `₹${finalAmount.toLocaleString('en-IN')} added to your wallet!`);
+      setCustomAmount('');
+      setSelectedQuick(null);
+      setWalletTab('balance');
+      await refetchBalance();
+      await refetchTx();
     } catch (e: any) {
-      if (e?.code !== 0) {
+      if (!isRazorpayCancel(e)) {
         Alert.alert('Payment Failed', e?.description || e?.message || 'Please try again.');
       }
     } finally {
@@ -249,7 +284,15 @@ export default function PaymentCenterScreen() {
     );
   };
 
-  if (agencyMode && agency && !agency.myPermissions.view_payments) {
+  // Agency mode: wait for the permissions; without "View payments page" show no data.
+  if (agencyMode && agencyLoading) {
+    return (
+      <SafeAreaView style={[styles.container, {justifyContent: 'center'}]} edges={['top']}>
+        <ActivityIndicator color={Colors.accent} />
+      </SafeAreaView>
+    );
+  }
+  if (agencyMode && !agency?.myPermissions.view_payments) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
@@ -261,7 +304,7 @@ export default function PaymentCenterScreen() {
         </View>
         <View style={{padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm}}>
           <Icon name="lock" size={32} color={Colors.accentNavy} />
-          <Text style={[styles.headerTitle, {textAlign: 'center'}]}>No access to {agency.name}'s payments</Text>
+          <Text style={[styles.headerTitle, {textAlign: 'center'}]}>No access to {agency?.name ?? agencyMode.name}'s payments</Text>
           <Text style={{fontFamily: Fonts.family, color: Colors.textSecondary, textAlign: 'center'}}>
             Ask the agency owner or an admin for the “View payments page” permission. Your own earnings are on your freelancer account.
           </Text>
@@ -304,7 +347,7 @@ export default function PaymentCenterScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={onRefresh} tintColor={Colors.accent} />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
 
         {/* ════════════════════════════════════════
             TAB 1 — OVERVIEW (Earnings Dashboard)
@@ -584,6 +627,13 @@ export default function PaymentCenterScreen() {
             {/* ── Balance Tab ── */}
             {walletTab === 'balance' && (
               <View style={{gap: Spacing.md}}>
+                {/* After a top-up the screen switches here, so show the result here too. */}
+                {successMsg ? (
+                  <View style={[styles.successBanner, {marginBottom: 0}]}>
+                    <Icon name="check-circle" size={16} color="#059669" />
+                    <Text style={styles.successBannerText}>{successMsg}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.balanceCard}>
                   <View style={styles.balanceCardBg} />
                   <View style={styles.walletIconRow}>
@@ -595,11 +645,13 @@ export default function PaymentCenterScreen() {
                   {balanceLoading ? (
                     <View style={styles.balanceSkeleton} />
                   ) : (
-                    <Text style={styles.balanceAmount}>
-                      ₹{(balance as number).toLocaleString('en-IN')}
-                    </Text>
+                    <Text style={styles.balanceAmount}>{balanceText}</Text>
                   )}
-                  <Text style={styles.balanceCardSub}>Available for withdrawal or project payments</Text>
+                  <Text style={styles.balanceCardSub}>
+                    {balanceError
+                      ? "Couldn't load your balance. Pull down to try again."
+                      : 'Available for withdrawal or project payments'}
+                  </Text>
                   <View style={styles.balanceStatsRow}>
                     {statsLoading ? (
                       [1, 2, 3].map(i => <View key={i} style={styles.statSkeletonBox} />)
@@ -726,7 +778,7 @@ export default function PaymentCenterScreen() {
                     </View>
                     <View>
                       <Text style={styles.currentBalanceLabel}>Current Balance</Text>
-                      <Text style={styles.currentBalanceValue}>₹{(balance as number).toLocaleString('en-IN')}</Text>
+                      <Text style={styles.currentBalanceValue}>{balanceText}</Text>
                     </View>
                   </View>
                   <View style={{gap: 8, marginBottom: 12}}>
@@ -742,7 +794,7 @@ export default function PaymentCenterScreen() {
                       <Text style={styles.summaryLineTotalLabel}>Total Charged</Text>
                       <Text style={styles.summaryLineTotalValue}>{total > 0 ? `₹${total.toFixed(2)}` : '—'}</Text>
                     </View>
-                    {finalAmount ? (
+                    {finalAmount && !balanceError ? (
                       <View style={styles.summaryLine}>
                         <Text style={styles.summaryLineLabel}>New Balance</Text>
                         <Text style={[styles.summaryLineValue, {color: '#059669', fontFamily: Fonts.family, fontWeight: Typography.bold}]}>
@@ -756,6 +808,12 @@ export default function PaymentCenterScreen() {
                     <View style={styles.successBanner}>
                       <Icon name="check-circle" size={16} color="#059669" />
                       <Text style={styles.successBannerText}>{successMsg}</Text>
+                    </View>
+                  ) : null}
+                  {errorMsg ? (
+                    <View style={[styles.successBanner, styles.errorBanner]}>
+                      <Icon name="alert-circle" size={16} color="#dc2626" />
+                      <Text style={[styles.successBannerText, {color: '#b91c1c'}]}>{errorMsg}</Text>
                     </View>
                   ) : null}
 
@@ -847,106 +905,461 @@ export default function PaymentCenterScreen() {
         )}
 
         {/* ════════════════════════════════════════
-            TAB 4 — WITHDRAW (static)
+            TAB 4 — WITHDRAW (website: WithdrawalSection)
         ════════════════════════════════════════ */}
-        {activeTab === 'withdraw' && (
-          <View style={{gap: Spacing.md}}>
-
-            {/* Available balance card */}
-            <View style={styles.balanceCard}>
-              <View style={styles.balanceCardBg} />
-              <Text style={styles.balanceCardLabel}>Available Balance</Text>
-              {balanceLoading ? (
-                <View style={styles.balanceSkeleton} />
-              ) : (
-                <Text style={styles.balanceAmount}>
-                  ₹{(balance as number).toLocaleString('en-IN')}
-                </Text>
-              )}
-              <Text style={styles.balanceCardSub}>Minimum withdrawal: ₹500</Text>
-            </View>
-
-            {/* Withdrawal Amount */}
-            <View style={styles.addCard}>
-              <Text style={styles.addCardTitle}>Withdrawal Amount</Text>
-              <View style={styles.customInputRow}>
-                <Text style={styles.currencySymbol}>₹</Text>
-                <TextInput
-                  style={styles.customInput}
-                  value={withdrawAmount}
-                  onChangeText={setWithdrawAmount}
-                  placeholder="Enter amount"
-                  keyboardType="numeric"
-                  placeholderTextColor={Colors.textMuted}
-                />
-              </View>
-              <Text style={styles.minNote}>Min ₹500 · Max ₹{(balance as number).toLocaleString('en-IN')}</Text>
-            </View>
-
-            {/* Withdrawal Method */}
-            <View style={styles.addCard}>
-              <Text style={styles.addCardTitle}>Withdrawal Method</Text>
-              <View style={{gap: 10}}>
-                {[
-                  {id: 'bank', icon: 'credit-card', label: 'Bank Transfer', desc: 'Direct to your bank account', fee: '0%', time: '2-3 business days'},
-                  {id: 'upi', icon: 'smartphone', label: 'UPI', desc: 'PhonePe / GPay / Paytm', fee: '0%', time: 'Instant'},
-                  {id: 'card', icon: 'credit-card', label: 'Debit Card', desc: 'Visa / Mastercard', fee: '1.5%', time: '1-2 business days'},
-                ].map(m => (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={[styles.methodBtn, withdrawMethod === m.id && styles.methodBtnActive]}
-                    onPress={() => setWithdrawMethod(m.id)}>
-                    <View style={[styles.methodBtnIcon, {backgroundColor: withdrawMethod === m.id ? '#1B365D' : '#f7fafc'}]}>
-                      <Icon name={m.icon} size={18} color={withdrawMethod === m.id ? Colors.white : Colors.textMuted} />
-                    </View>
-                    <View style={{flex: 1}}>
-                      <Text style={styles.methodBtnLabel}>{m.label}</Text>
-                      <Text style={styles.methodBtnDesc}>{m.desc}</Text>
-                    </View>
-                    <View style={{alignItems: 'flex-end'}}>
-                      <Text style={styles.methodBtnFee}>{m.fee} fee</Text>
-                      <Text style={styles.methodBtnTime}>{m.time}</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {/* Info note */}
-            <View style={styles.withdrawInfoBox}>
-              <Icon name="info" size={16} color="#1B365D" />
-              <View style={{flex: 1, gap: 4}}>
-                <Text style={styles.withdrawInfoTitle}>Withdrawal Information</Text>
-                {[
-                  'Withdrawals are processed within the specified timeframe',
-                  'Fees are deducted from the withdrawal amount',
-                  'You will receive a confirmation once processed',
-                  'Contact support if funds are not received in time',
-                ].map((info, i) => (
-                  <Text key={i} style={styles.withdrawInfoText}>• {info}</Text>
-                ))}
-              </View>
-            </View>
-
-            {/* Withdraw button */}
-            <TouchableOpacity
-              style={[
-                styles.addMoneyBtn,
-                (!withdrawAmount || parseFloat(withdrawAmount) < 500) && styles.addMoneyBtnDisabled,
-              ]}
-              disabled={!withdrawAmount || parseFloat(withdrawAmount) < 500}
-              onPress={() => Alert.alert('Coming Soon', 'Withdrawal feature will be available soon.')}>
-              <Icon name="trending-down" size={18} color={Colors.white} />
-              <Text style={styles.addMoneyBtnText}>
-                {withdrawAmount ? `Withdraw ₹${parseFloat(withdrawAmount || '0').toLocaleString('en-IN')}` : 'Withdraw Funds'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {activeTab === 'withdraw' && <WithdrawSection />}
 
         <View style={{height: 40}} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// ── Withdraw Funds (website: payment-center/components/WithdrawalSection) ──
+// The real wallet balance, saved payout accounts (bank / UPI) and withdrawal
+// requests. The amount leaves the wallet when requested; an admin pays it out
+// and marks it paid with the UTR (or rejects it and the amount is refunded).
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', {maximumFractionDigits: 2})}`;
+
+const WITHDRAWAL_STATUS: Record<Withdrawal['status'], {label: string; color: string; bg: string}> = {
+  pending: {label: 'Processing', color: '#d97706', bg: '#fef3c7'},
+  paid: {label: 'Paid', color: '#059669', bg: '#d1fae5'},
+  rejected: {label: 'Rejected', color: '#dc2626', bg: '#fee2e2'},
+};
+
+const payoutTitle = (m: PayoutMethod) => (m.type === 'upi' ? 'UPI' : m.bankName || 'Bank account');
+const payoutDetails = (m: PayoutMethod) =>
+  m.type === 'upi'
+    ? m.upiId
+    : [m.accountNumberMasked, m.ifsc, m.accountHolderName].filter(Boolean).join(' · ');
+
+function WithdrawSection() {
+  const {data, isLoading, isError, error} = useWithdrawalOverview();
+  const requestWithdrawal = useRequestWithdrawal();
+  const setPrimary = useSetPrimaryPayoutMethod();
+  const deleteMethod = useDeletePayoutMethod();
+
+  const [withdrawalAmount, setWithdrawalAmount] = useState('');
+  const [selectedMethod, setSelectedMethod] = useState('');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [message, setMessage] = useState<{kind: 'success' | 'error'; text: string} | null>(null);
+
+  const methods = React.useMemo(() => data?.methods ?? [], [data?.methods]);
+  const balance = data?.balance ?? 0;
+  const minAmount = data?.rules?.minAmount ?? 500;
+  const feePercent = data?.rules?.feePercent ?? 0;
+  const maxMethods = data?.rules?.maxPayoutMethods ?? 0;
+
+  // Default to the primary account; follow it when accounts change.
+  React.useEffect(() => {
+    if (!methods.some(m => m._id === selectedMethod)) {
+      setSelectedMethod(methods.find(m => m.isPrimary)?._id ?? methods[0]?._id ?? '');
+    }
+  }, [methods, selectedMethod]);
+
+  if (isLoading) {
+    return <SkeletonJobList count={3} />;
+  }
+
+  if (isError || !data) {
+    return (
+      <View style={styles.addCard}>
+        <Text style={styles.addCardTitle}>Withdraw Funds</Text>
+        <Text style={[styles.withdrawInfoText, {color: '#dc2626'}]}>
+          {(error as any)?.message || 'Could not load your withdrawal details.'}
+        </Text>
+      </View>
+    );
+  }
+
+  const amount = Number(withdrawalAmount);
+  const fee = Math.round(amount * feePercent) / 100;
+  const amountError = !withdrawalAmount
+    ? ''
+    : !(amount > 0)
+      ? 'Enter a valid amount.'
+      : amount < minAmount
+        ? `The minimum withdrawal is ${inr(minAmount)}.`
+        : amount > balance
+          ? 'This is more than your available balance.'
+          : '';
+  const submitting = requestWithdrawal.isPending;
+  const canSubmit =
+    !!withdrawalAmount && !amountError && !!selectedMethod && !data.pending && !submitting;
+
+  const handleWithdrawal = async () => {
+    if (!canSubmit) return;
+    setMessage(null);
+    try {
+      await requestWithdrawal.mutateAsync({
+        amount: Math.round(amount * 100) / 100,
+        payoutMethodId: selectedMethod,
+      });
+      setWithdrawalAmount('');
+      setMessage({
+        kind: 'success',
+        text: `Withdrawal of ${inr(amount)} requested. It's usually paid within 2–3 business days.`,
+      });
+    } catch (err: any) {
+      setMessage({kind: 'error', text: err?.message || 'Could not request the withdrawal.'});
+    }
+  };
+
+  const handleRemove = (m: PayoutMethod) => {
+    Alert.alert(
+      'Remove account',
+      `Remove ${payoutTitle(m)} ${m.type === 'upi' ? m.upiId : m.accountNumberMasked}?`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () =>
+            deleteMethod.mutate(m._id, {
+              onError: (err: any) =>
+                setMessage({kind: 'error', text: err?.message || 'Could not remove the account.'}),
+            }),
+        },
+      ],
+    );
+  };
+
+  return (
+    <View style={{gap: Spacing.md}}>
+      {/* Available balance card */}
+      <View style={styles.balanceCard}>
+        <View style={styles.balanceCardBg} />
+        <Text style={styles.balanceCardLabel}>Available Balance</Text>
+        <Text style={styles.balanceAmount}>{inr(balance)}</Text>
+        <Text style={styles.balanceCardSub}>Minimum withdrawal: {inr(minAmount)}</Text>
+      </View>
+
+      {data.pending && (
+        <View style={[styles.withdrawInfoBox, {backgroundColor: '#fff7ed', borderColor: '#fed7aa'}]}>
+          <Icon name="clock" size={16} color="#c2410c" />
+          <Text style={[styles.withdrawInfoText, {flex: 1, color: '#c2410c'}]}>
+            A withdrawal is being processed. You can request another once it's paid.
+          </Text>
+        </View>
+      )}
+
+      {/* Payout accounts */}
+      <View style={styles.addCard}>
+        <View style={styles.withdrawHeaderRow}>
+          <Text style={[styles.addCardTitle, {marginBottom: 0}]}>Withdrawal Method</Text>
+          {!showAddForm && methods.length < maxMethods && (
+            <TouchableOpacity onPress={() => setShowAddForm(true)}>
+              <Text style={styles.viewAllLink}>+ Add account</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {showAddForm && <AddPayoutMethodForm onDone={() => setShowAddForm(false)} />}
+
+        {methods.length === 0 && !showAddForm ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              Add a bank account or UPI ID to receive your withdrawals.
+            </Text>
+          </View>
+        ) : (
+          <View style={{gap: 10}}>
+            {methods.map(m => {
+              const active = selectedMethod === m._id;
+              return (
+                <TouchableOpacity
+                  key={m._id}
+                  style={[styles.methodBtn, active && styles.methodBtnActive]}
+                  onPress={() => setSelectedMethod(m._id)}>
+                  <View style={[styles.methodBtnIcon, {backgroundColor: active ? '#1B365D' : '#f7fafc'}]}>
+                    <Icon
+                      name={m.type === 'upi' ? 'smartphone' : 'home'}
+                      size={18}
+                      color={active ? Colors.white : Colors.textMuted}
+                    />
+                  </View>
+                  <View style={{flex: 1}}>
+                    <Text style={styles.methodBtnLabel}>
+                      {payoutTitle(m)}
+                      {m.isPrimary ? '  · Primary' : ''}
+                    </Text>
+                    <Text style={styles.methodBtnDesc} numberOfLines={1}>{payoutDetails(m)}</Text>
+                    <View style={{flexDirection: 'row', gap: 14, marginTop: 4}}>
+                      {!m.isPrimary && (
+                        <TouchableOpacity onPress={() => setPrimary.mutate(m._id)}>
+                          <Text style={styles.viewAllLink}>Make primary</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity onPress={() => handleRemove(m)}>
+                        <Text style={[styles.viewAllLink, {color: '#dc2626'}]}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <View style={{alignItems: 'flex-end'}}>
+                    <Text style={styles.methodBtnFee}>{feePercent}% fee</Text>
+                    <Text style={styles.methodBtnTime}>2–3 business days</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* Amount */}
+      <View style={styles.addCard}>
+        <Text style={styles.addCardTitle}>Withdrawal Amount</Text>
+        <View style={styles.customInputRow}>
+          <Text style={styles.currencySymbol}>₹</Text>
+          <TextInput
+            style={styles.customInput}
+            value={withdrawalAmount}
+            onChangeText={v => {
+              // Digits and one decimal point only.
+              const clean = v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+              setWithdrawalAmount(clean);
+              setMessage(null);
+            }}
+            placeholder="0.00"
+            keyboardType="decimal-pad"
+            placeholderTextColor={Colors.textMuted}
+          />
+          {balance >= minAmount && (
+            <TouchableOpacity onPress={() => setWithdrawalAmount(String(balance))}>
+              <Text style={styles.viewAllLink}>Withdraw all</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {amountError ? (
+          <Text style={[styles.minNote, {color: '#dc2626'}]}>{amountError}</Text>
+        ) : (
+          <Text style={styles.minNote}>
+            Minimum withdrawal: {inr(minAmount)} • Maximum: {inr(balance)}
+          </Text>
+        )}
+        {withdrawalAmount && !amountError ? (
+          <View style={{gap: 8, marginTop: 12}}>
+            <View style={styles.summaryLine}>
+              <Text style={styles.summaryLineLabel}>Amount</Text>
+              <Text style={styles.summaryLineValue}>{inr(amount)}</Text>
+            </View>
+            <View style={styles.summaryLine}>
+              <Text style={styles.summaryLineLabel}>Fee ({feePercent}%)</Text>
+              <Text style={styles.summaryLineValue}>{inr(fee)}</Text>
+            </View>
+            <View style={[styles.summaryLine, styles.summaryLineTotal]}>
+              <Text style={styles.summaryLineTotalLabel}>You'll receive</Text>
+              <Text style={styles.summaryLineTotalValue}>{inr(amount - fee)}</Text>
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {message && (
+        <View style={[styles.successBanner, message.kind === 'error' && styles.errorBanner, {marginBottom: 0}]}>
+          <Icon
+            name={message.kind === 'success' ? 'check-circle' : 'alert-circle'}
+            size={16}
+            color={message.kind === 'success' ? '#059669' : '#dc2626'}
+          />
+          <Text style={[styles.successBannerText, message.kind === 'error' && {color: '#b91c1c'}]}>
+            {message.text}
+          </Text>
+        </View>
+      )}
+
+      {/* Info note */}
+      <View style={styles.withdrawInfoBox}>
+        <Icon name="info" size={16} color="#1B365D" />
+        <View style={{flex: 1, gap: 4}}>
+          <Text style={styles.withdrawInfoTitle}>Withdrawal Information</Text>
+          {[
+            'The amount leaves your wallet when you request it and is paid within 2–3 business days',
+            "You'll get an e-mail and a notification with the bank reference (UTR) once it's paid",
+            "If a withdrawal can't be paid, the full amount goes back to your wallet",
+            "Contact support if you don't receive funds within the expected time",
+          ].map((info, i) => (
+            <Text key={i} style={styles.withdrawInfoText}>• {info}</Text>
+          ))}
+        </View>
+      </View>
+
+      {/* Withdraw button */}
+      <TouchableOpacity
+        style={[styles.addMoneyBtn, !canSubmit && styles.addMoneyBtnDisabled]}
+        disabled={!canSubmit}
+        onPress={handleWithdrawal}>
+        {submitting ? (
+          <ActivityIndicator size="small" color={Colors.white} />
+        ) : (
+          <>
+            <Icon name="trending-down" size={18} color={Colors.white} />
+            <Text style={styles.addMoneyBtnText}>Withdraw Funds</Text>
+          </>
+        )}
+      </TouchableOpacity>
+
+      {/* History */}
+      <View style={styles.recentCard}>
+        <View style={styles.recentCardHeader}>
+          <Text style={styles.recentCardTitle}>Recent withdrawals</Text>
+        </View>
+        {data.withdrawals.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>No withdrawals yet.</Text>
+          </View>
+        ) : (
+          data.withdrawals.map(w => {
+            const st = WITHDRAWAL_STATUS[w.status] || {label: w.status, color: '#6b7280', bg: '#f3f4f6'};
+            return (
+              <View key={w._id} style={styles.txItem}>
+                <View style={styles.txInfo}>
+                  <Text style={styles.txDesc}>{inr(w.amount)}</Text>
+                  <Text style={styles.txDate} numberOfLines={1}>
+                    {w.method?.label} · {formatDate(w.createdAt)}
+                  </Text>
+                  {w.status === 'paid' && w.reference ? (
+                    <Text style={[styles.txDate, {color: '#059669'}]}>
+                      UTR: {w.reference} · Paid {formatDate(w.processedAt || undefined)}
+                    </Text>
+                  ) : null}
+                  {w.status === 'rejected' && w.rejectionReason ? (
+                    <Text style={[styles.txDate, {color: '#dc2626'}]}>
+                      Reason: {w.rejectionReason} (refunded to wallet)
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={[styles.txStatusBadge, {backgroundColor: st.bg}]}>
+                  <Text style={[styles.txStatusText, {color: st.color}]}>{st.label}</Text>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** Add a bank account (holder, number twice, IFSC) or a UPI ID. */
+function AddPayoutMethodForm({onDone}: {onDone: () => void}) {
+  const addMethod = useAddPayoutMethod();
+  const [type, setType] = useState<'bank' | 'upi'>('bank');
+  const [holder, setHolder] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [confirmNumber, setConfirmNumber] = useState('');
+  const [ifsc, setIfsc] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [error, setError] = useState('');
+
+  const submit = async () => {
+    setError('');
+    if (type === 'bank' && accountNumber !== confirmNumber) {
+      setError("The account numbers don't match.");
+      return;
+    }
+    try {
+      await addMethod.mutateAsync(
+        type === 'bank'
+          ? {type, accountHolderName: holder, accountNumber, confirmAccountNumber: confirmNumber, ifsc}
+          : {type, upiId, accountHolderName: holder || undefined},
+      );
+      onDone();
+    } catch (err: any) {
+      setError(err?.message || 'Could not save the account.');
+    }
+  };
+
+  return (
+    <View style={styles.payoutForm}>
+      <View style={styles.filterRow}>
+        {(['bank', 'upi'] as const).map(t => (
+          <TouchableOpacity
+            key={t}
+            style={[styles.filterPill, type === t && styles.filterPillActive]}
+            onPress={() => {
+              setType(t);
+              setError('');
+            }}>
+            <Text style={[styles.filterPillText, type === t && styles.filterPillTextActive]}>
+              {t === 'bank' ? 'Bank account' : 'UPI ID'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {type === 'bank' ? (
+        <>
+          <TextInput
+            style={styles.payoutInput}
+            value={holder}
+            onChangeText={setHolder}
+            placeholder="Account holder name (as on the bank account)"
+            placeholderTextColor={Colors.textMuted}
+          />
+          <TextInput
+            style={styles.payoutInput}
+            value={accountNumber}
+            onChangeText={v => setAccountNumber(v.replace(/\D/g, ''))}
+            placeholder="Account number (9–18 digits)"
+            keyboardType="number-pad"
+            autoComplete="off"
+            placeholderTextColor={Colors.textMuted}
+          />
+          <TextInput
+            style={styles.payoutInput}
+            value={confirmNumber}
+            onChangeText={v => setConfirmNumber(v.replace(/\D/g, ''))}
+            placeholder="Confirm account number"
+            keyboardType="number-pad"
+            autoComplete="off"
+            contextMenuHidden
+            placeholderTextColor={Colors.textMuted}
+          />
+          <TextInput
+            style={styles.payoutInput}
+            value={ifsc}
+            onChangeText={v => setIfsc(v.toUpperCase().slice(0, 11))}
+            placeholder="IFSC code (e.g. HDFC0001234)"
+            autoCapitalize="characters"
+            placeholderTextColor={Colors.textMuted}
+          />
+          <Text style={styles.minNote}>We'll fill in the bank and branch from the IFSC.</Text>
+        </>
+      ) : (
+        <>
+          <TextInput
+            style={styles.payoutInput}
+            value={upiId}
+            onChangeText={v => setUpiId(v.trim())}
+            placeholder="UPI ID (name@okhdfcbank)"
+            autoCapitalize="none"
+            placeholderTextColor={Colors.textMuted}
+          />
+          <TextInput
+            style={styles.payoutInput}
+            value={holder}
+            onChangeText={setHolder}
+            placeholder="Name on the UPI account (optional)"
+            placeholderTextColor={Colors.textMuted}
+          />
+        </>
+      )}
+
+      {error ? <Text style={[styles.minNote, {color: '#dc2626'}]}>{error}</Text> : null}
+
+      <View style={styles.payoutFormActions}>
+        <TouchableOpacity onPress={onDone}>
+          <Text style={styles.viewAllLink}>Cancel</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.payoutSaveBtn, addMethod.isPending && styles.addMoneyBtnDisabled]}
+          disabled={addMethod.isPending}
+          onPress={submit}>
+          <Text style={styles.addMoneyBtnText}>{addMethod.isPending ? 'Saving…' : 'Save account'}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -1313,6 +1726,45 @@ const styles = StyleSheet.create({
     borderColor: '#bbf7d0',
   },
   successBannerText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: '#15803d', flex: 1},
+  errorBanner: {backgroundColor: '#fef2f2', borderColor: '#fecaca'},
+  withdrawHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  payoutForm: {
+    gap: 10,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: BorderRadius.lg,
+    backgroundColor: '#f8fafc',
+  },
+  payoutInput: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.sm,
+    color: Colors.text,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: Colors.white,
+  },
+  payoutFormActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 16,
+  },
+  payoutSaveBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: '#1B365D',
+  },
 
   addMoneyBtn: {
     flexDirection: 'row',

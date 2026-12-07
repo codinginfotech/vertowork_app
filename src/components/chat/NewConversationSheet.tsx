@@ -21,6 +21,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { acceptChatRequest, getChatRequests, sendChatRequest, type PendingRequest } from '../../api/chatApi';
 import { useActingUserId } from '../../hooks/useAccount';
+import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
 
 export function useChatRequests() {
@@ -42,6 +43,8 @@ interface Props {
 
 export default function NewConversationSheet({ visible, onClose, onConversationCreated }: Props) {
   const me = useActingUserId();
+  // The server sends the sender's email; client emails never reach the freelancer side.
+  const showSenderEmail = useAuthStore(s => s.user?.role === 'client');
   const socket = useChatStore(s => s.socket);
   const queryClient = useQueryClient();
   const { data: requests = [], isLoading } = useChatRequests();
@@ -127,7 +130,11 @@ export default function NewConversationSheet({ visible, onClose, onConversationC
             ) : (
               requests.map(request => (
                 <View key={request._id} style={styles.requestRow}>
-                  <Text style={styles.requestFrom} numberOfLines={1}>{request.fromUserId}</Text>
+                  <Text style={styles.requestFrom} numberOfLines={1}>
+                    {showSenderEmail
+                      ? request.fromUserId
+                      : `Chat request · ${new Date(request.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
+                  </Text>
                   <TouchableOpacity
                     style={styles.acceptBtn}
                     onPress={() => accept.mutate(request)}

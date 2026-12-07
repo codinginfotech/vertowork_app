@@ -3,7 +3,7 @@
  * Mirrors the website's Skillz (gig-style service listings): src/lib/services.ts,
  * hooks/queries/useServices.ts and hooks/mutations/useServiceMutations.ts.
  */
-import axiosInstance from './axiosInstance';
+import axiosInstance, { isTokenExpired } from './axiosInstance';
 import { useAuthStore } from '../store/authStore';
 import { API_BASE_URL } from '../config/env';
 
@@ -83,6 +83,7 @@ export interface ServicePagination {
 export const SKILLZ_PAGE_SIZE = 18;
 export const MAX_SKILLZ_IMAGES = 5;
 export const MAX_SKILLZ_TAGS = 15;
+const UPLOAD_TIMEOUT_MS = 60000;
 
 export const PRICE_UNIT_OPTIONS: { value: PriceUnit; label: string; suffix: string }[] = [
   { value: 'project', label: 'Per project (fixed)', suffix: 'project' },
@@ -193,16 +194,39 @@ export const uploadSkillzImage = async (file: {
   } as any);
 
   const token = useAuthStore.getState().token;
-  const res = await fetch(`${API_BASE_URL}/api/skillz/upload`, {
-    method: 'POST',
-    body: form as any,
-    headers: {
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
+  // fetch has no timeout of its own; without one a stalled server leaves the
+  // form stuck on "Uploading…". Same budget as axiosInstance.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/skillz/upload`, {
+      method: 'POST',
+      body: form as any,
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    clearTimeout(timer);
+    const timedOut = controller.signal.aborted;
+    throw {
+      status: undefined,
+      message: timedOut
+        ? 'Upload timed out. Check your connection and try again.'
+        : err?.message || 'Upload failed. Check your connection and try again.',
+    };
+  }
+
+  // Mirror axiosInstance's 401 rule: sign out only when the token really expired.
+  if (res.status === 401 && isTokenExpired(token)) {
+    useAuthStore.getState().clearAuth().catch(() => {});
+  }
 
   const data = await res.json().catch(() => ({}));
+  clearTimeout(timer);
   if (!res.ok || !data.fileUrl) {
     throw { status: res.status, message: data.message || `Upload failed (${res.status})`, data };
   }

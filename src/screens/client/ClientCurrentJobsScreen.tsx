@@ -25,7 +25,7 @@ export default function ClientCurrentJobsScreen() {
 
   // A client account shows only its own jobs (website: business dashboard).
   const businessId = useActiveBusinessPageId();
-  const { data, isLoading, refetch } = useCurrentJobsClients(businessId);
+  const { data, isLoading, isError, refetch } = useCurrentJobsClients(businessId);
   const jobs = data?.jobs || [];
 
   const onRefresh = async () => {
@@ -57,7 +57,12 @@ export default function ClientCurrentJobsScreen() {
         <Text style={styles.pageTitle}>Current Jobs</Text>
         <Text style={styles.pageSub}>{jobs.length} active job{jobs.length !== 1 ? 's' : ''}</Text>
 
-        {jobs.length === 0 ? (
+        {isError && jobs.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Couldn't load current jobs</Text>
+            <Text style={styles.emptySub}>Check your connection and pull down to try again.</Text>
+          </View>
+        ) : jobs.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyEmoji}>📋</Text>
             <Text style={styles.emptyTitle}>No current jobs</Text>

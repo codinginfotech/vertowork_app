@@ -16,6 +16,13 @@ import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../t
 import {useFreelancerCompletedJobs} from '../../hooks/useProfile';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
 import {formatBudget} from '../../utils/currency';
+import {getPrivacyAwareName} from '../../utils/chatUtils';
+
+// Privacy rule: freelancers only ever see a client's initials.
+const clientInitials = (job: any) =>
+  job.clientInfo?.name && job.clientInfo.name !== 'Unknown'
+    ? getPrivacyAwareName({name: job.clientInfo.name, role: 'client'}, 'freelancer')
+    : 'Client';
 
 const getInitials = (name: string) => {
   if (!name) return 'U';
@@ -61,7 +68,7 @@ export default function FreelancerCompletedJobsScreen() {
   const filteredJobs = jobs.filter(
     (job: any) =>
       job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (job.clientInfo?.name || '').toLowerCase().includes(searchQuery.toLowerCase()),
+      clientInitials(job).toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const sortedJobs = [...filteredJobs].sort((a: any, b: any) => {
@@ -164,7 +171,7 @@ export default function FreelancerCompletedJobsScreen() {
           </View>
         ) : (
           sortedJobs.map((job: any) => {
-            const clientName = job.clientInfo?.name || 'Client';
+            const clientName = clientInitials(job);
             const earned = job.finalAmount || job.budget || 0;
             const rating = job.clientReview?.rating || 0;
             const reviewText = job.clientReview?.comment;

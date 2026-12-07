@@ -39,6 +39,8 @@ export default function CreateBusinessPageScreen() {
   const queryClient = useQueryClient();
   const user = useAuthStore(s => s.user);
   const { switchAccount, switching } = useAccountSwitch();
+  // Set once the account exists, so a failed switch is retried without creating it again.
+  const [created, setCreated] = useState<{ _id: string; name: string } | null>(null);
   const isFreelancerSignup = user?.accountRole === 'freelancer';
   const inFreelancerMode = user?.role === 'freelancer';
 
@@ -58,32 +60,49 @@ export default function CreateBusinessPageScreen() {
     const n = name.trim();
     if (n.length < 2) {
       setIsUnique(null);
+      setChecking(false);
       return;
     }
+    // A reply for an older name must not overwrite the result for this one.
+    let stale = false;
     setChecking(true);
     const t = setTimeout(async () => {
       try {
-        setIsUnique(await checkBusinessPageName(n));
+        const unique = await checkBusinessPageName(n);
+        if (!stale) setIsUnique(unique);
       } catch {
-        setIsUnique(null);
+        if (!stale) setIsUnique(null);
       } finally {
-        setChecking(false);
+        if (!stale) setChecking(false);
       }
     }, 500);
-    return () => clearTimeout(t);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
   }, [name]);
 
   const submit = async () => {
     setError('');
-    if (name.trim().length < 2) return setError('Name must be at least 2 characters.');
-    if (isUnique === false) return setError('This name is already taken.');
     if (submitting) return;
+    if (!created) {
+      if (name.trim().length < 2) return setError('Name must be at least 2 characters.');
+      if (isUnique === false) return setError('This name is already taken.');
+    }
     setSubmitting(true);
     try {
-      const page = await createBusinessPage(name.trim());
-      queryClient.invalidateQueries({ queryKey: ['business-pages'] });
+      let page = created;
+      if (!page) {
+        const res = await createBusinessPage(name.trim());
+        page = { _id: res._id, name: res.name };
+        setCreated(page);
+        queryClient.invalidateQueries({ queryKey: ['business-pages'] });
+      }
       // The website opens the new account's dashboard, in client mode.
-      await switchAccount({ kind: 'client', businessPage: { _id: page._id, name: page.name } }, page._id);
+      const ok = await switchAccount({ kind: 'client', businessPage: page }, page._id);
+      if (!ok) {
+        setError(`Your client account "${page.name}" was created, but we couldn't open it. Tap "Open Client Account" to try again.`);
+      }
     } catch (err) {
       setError(apiErrorText(err, 'Something went wrong.'));
     } finally {
@@ -144,7 +163,7 @@ export default function CreateBusinessPageScreen() {
                 }}
                 placeholder="Enter unique client account name"
                 placeholderTextColor={Colors.textMuted}
-                editable={!submitting && !atLimit}
+                editable={!submitting && !atLimit && !created}
                 maxLength={200}
                 style={[styles.input, atLimit && { opacity: 0.5 }]}
               />
@@ -162,13 +181,13 @@ export default function CreateBusinessPageScreen() {
               {!!error && <Text style={styles.error}>{error}</Text>}
 
               <TouchableOpacity
-                style={[styles.submit, (submitting || !name.trim() || atLimit) && styles.submitDisabled]}
-                disabled={submitting || !name.trim() || atLimit || !!switching}
+                style={[styles.submit, (submitting || (!created && (!name.trim() || atLimit))) && styles.submitDisabled]}
+                disabled={submitting || (!created && (!name.trim() || atLimit)) || !!switching}
                 onPress={submit}>
                 {submitting || switching ? (
                   <ActivityIndicator color={Colors.white} />
                 ) : (
-                  <Text style={styles.submitText}>Create New Client Account</Text>
+                  <Text style={styles.submitText}>{created ? 'Open Client Account' : 'Create New Client Account'}</Text>
                 )}
               </TouchableOpacity>
             </>

@@ -14,6 +14,7 @@ import {
   ScrollView,
   useWindowDimensions,
   Alert,
+  BackHandler,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
@@ -118,6 +119,16 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
       });
     }
   }, [visible, slideAnim, backdropAnim]);
+
+  // Android back closes the open menu instead of leaving the screen.
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
 
   const getInitials = (name: string) => {
     const parts = name?.trim().split(/\s+/) || [];
