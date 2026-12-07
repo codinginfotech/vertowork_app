@@ -1,0 +1,26 @@
+# AUTH: welcome screen buttons and back navigation (no backend needed).
+appId: com.hirehubmobile
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Where Talent Meets"
+    timeout: 60000
+- assertVisible: "Get Started Free"
+- assertVisible: "Sign In to Account"
+- tapOn: "Get Started Free"
+- assertVisible: "Join VertoWork"
+- assertVisible: "Create Account"
+- back
+- assertVisible: "Sign In to Account"
+- tapOn: "Sign In to Account"
+- assertVisible: "Welcome Back"
+- tapOn: "Create one"
+- assertVisible: "Join VertoWork"
+- tapOn: "Sign In"
+- assertVisible: "Welcome Back"
+- tapOn: "Forgot Password?"
+- assertVisible: "Send Reset Link.*"
+- back
+- assertVisible: "Welcome Back"

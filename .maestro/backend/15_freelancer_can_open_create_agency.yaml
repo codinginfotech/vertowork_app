@@ -1,0 +1,22 @@
+# AGY: a freelancer sign-up without an agency sees Create Agency and its form
+# (the flow stops before creating anything).
+appId: com.hirehubmobile
+tags: [backend]
+---
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${FREELANCER_EMAIL}
+      PASSWORD: ${FREELANCER_PASSWORD}
+- runFlow: ../subflows/open_account_menu.yaml
+- scrollUntilVisible:
+    element: "Create Agency"
+- tapOn: "Create Agency"
+- assertVisible: "Why create an agency?"
+- tapOn: "e.g. Coding Infotech"
+- inputText: "A"
+- hideKeyboard
+- tapOn:
+    text: "Create Agency"
+    index: -1
+- assertVisible: "Agency name must be at least 2 characters."

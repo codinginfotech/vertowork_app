@@ -1,0 +1,7 @@
+appId: com.hirehubmobile
+---
+- tapOn:
+    id: "open-menu"
+- tapOn:
+    id: "switch-account"
+- assertVisible: "Switch account"

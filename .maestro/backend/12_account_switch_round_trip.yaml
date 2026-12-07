@@ -1,0 +1,20 @@
+# ACC: a freelancer sign-up switches to Client and back to Freelancer.
+appId: com.hirehubmobile
+tags: [backend]
+---
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${FREELANCER_EMAIL}
+      PASSWORD: ${FREELANCER_PASSWORD}
+- runFlow: ../subflows/open_account_menu.yaml
+- assertVisible: "Freelancer"
+- tapOn: "Client"
+- extendedWaitUntil:
+    visible: "Drafts"
+    timeout: 30000
+- runFlow: ../subflows/open_account_menu.yaml
+- tapOn: "Freelancer"
+- extendedWaitUntil:
+    visible: "Bids"
+    timeout: 30000

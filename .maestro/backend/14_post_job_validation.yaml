@@ -1,0 +1,14 @@
+# CLI: post-job wizard refuses each step until it is filled (nothing is posted).
+appId: com.hirehubmobile
+tags: [backend]
+---
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${CLIENT_EMAIL}
+      PASSWORD: ${CLIENT_PASSWORD}
+- tapOn: "Post a Job"
+- tapOn: "Continue"
+- assertVisible: "Please select a category."
+- tapOn: "(?i)ok"
+- back

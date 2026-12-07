@@ -17,6 +17,8 @@ export default function AccountSwitchCard({ onOpen }: { onOpen?: () => void }) {
     <>
       <TouchableOpacity
         style={styles.card}
+        testID="switch-account"
+        accessibilityLabel="Switch account"
         activeOpacity={0.75}
         onPress={() => {
           onOpen?.();

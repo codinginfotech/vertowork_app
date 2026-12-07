@@ -1,0 +1,17 @@
+# Signs in from a clean install. Params: EMAIL, PASSWORD.
+appId: com.hirehubmobile
+---
+- launchApp:
+    clearState: true
+- tapOn: "Sign In to Account"
+- assertVisible: "Welcome Back"
+- tapOn: "you@example.com"
+- inputText: ${EMAIL}
+- tapOn: "Enter your password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign In.*"
+- extendedWaitUntil:
+    visible:
+      id: "open-menu"
+    timeout: 30000

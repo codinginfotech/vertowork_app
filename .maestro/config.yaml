@@ -1,0 +1,10 @@
+# Maestro test suite for the VertoWork app (Android, package com.hirehubmobile).
+# Run all:            maestro test .maestro
+# Smoke only:         maestro test --include-tags=smoke .maestro
+# Backend flows need a TEST backend and test users, passed as env vars, e.g.
+#   maestro test --include-tags=backend -e FREELANCER_EMAIL=... -e FREELANCER_PASSWORD=... \
+#     -e CLIENT_EMAIL=... -e CLIENT_PASSWORD=... .maestro
+# Never point these at production: they create jobs, accounts and messages.
+flows:
+  - "smoke/*"
+  - "backend/*"

@@ -1,0 +1,21 @@
+# AUTH: sign-in form validation (no backend needed).
+appId: com.hirehubmobile
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Sign In to Account"
+    timeout: 60000
+- tapOn: "Sign In to Account"
+- tapOn: "Sign In.*"
+- assertVisible: "Email is required"
+- assertVisible: "Password is required"
+- tapOn: "you@example.com"
+- inputText: "not-an-email"
+- tapOn: "Enter your password"
+- inputText: "123"
+- hideKeyboard
+- tapOn: "Sign In.*"
+- assertVisible: "Enter a valid email"
+- assertVisible: "Minimum 6 characters"

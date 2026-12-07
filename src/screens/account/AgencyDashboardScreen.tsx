@@ -55,7 +55,7 @@ export default function AgencyDashboardScreen() {
 
   const header = (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => setDrawerOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+      <TouchableOpacity testID="open-menu" accessibilityLabel="Open menu" onPress={() => setDrawerOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
         <Icon name="menu" size={22} color={Colors.text} />
       </TouchableOpacity>
       <Text style={styles.headerTitle} numberOfLines={1}>{agency?.name || active?.name || 'Agency'}</Text>

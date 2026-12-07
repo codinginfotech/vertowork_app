@@ -1,0 +1,24 @@
+# FRL: freelancer signs in, every bottom tab opens, sign out works.
+appId: com.hirehubmobile
+tags: [backend]
+---
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${FREELANCER_EMAIL}
+      PASSWORD: ${FREELANCER_PASSWORD}
+- tapOn: "Current"
+- tapOn: "Completed"
+- tapOn: "Bids"
+- tapOn: "Messages"
+- tapOn: "Overview"
+- assertVisible:
+    id: "open-menu"
+- tapOn:
+    id: "open-menu"
+- tapOn: "Sign Out"
+# Confirm in the alert (Android may show the button in capitals).
+- tapOn:
+    text: "(?i)sign out"
+    index: -1
+- assertVisible: "Sign In to Account"

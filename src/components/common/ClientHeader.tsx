@@ -42,7 +42,7 @@ export default function ClientHeader({
               <Icon name="arrow-left" size={20} color={Colors.accentNavy} />
             </TouchableOpacity>
           ) : showMenu ? (
-            <TouchableOpacity style={styles.iconBtn} onPress={onMenuPress}>
+            <TouchableOpacity style={styles.iconBtn} onPress={onMenuPress} testID="open-menu" accessibilityLabel="Open menu">
               <Icon name="menu" size={22} color={Colors.accentNavy} />
             </TouchableOpacity>
           ) : null}

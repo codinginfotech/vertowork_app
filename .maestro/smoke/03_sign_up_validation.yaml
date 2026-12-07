@@ -1,0 +1,28 @@
+# AUTH: sign-up form validation and role tabs (no backend needed).
+appId: com.hirehubmobile
+tags: [smoke]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Get Started Free"
+    timeout: 60000
+- tapOn: "Get Started Free"
+- assertVisible: "Freelancer"
+# Known issue AUTH: the selected "Client" tab shows no label (orange button only).
+- assertVisible: "Client"
+- tapOn: "Create Account.*"
+- assertVisible: "Full name must be at least 2 characters"
+- assertVisible: "Enter a valid email address"
+- assertVisible: "Password must be at least 6 characters"
+- tapOn: "Your full name"
+- inputText: "Test User"
+- tapOn: "you@example.com"
+- inputText: "test.user@example.com"
+- tapOn: "Min 6 characters"
+- inputText: "secret123"
+- tapOn: "Re-enter your password"
+- inputText: "secret999"
+- hideKeyboard
+- tapOn: "Create Account.*"
+- assertVisible: "Passwords do not match"

@@ -1,0 +1,14 @@
+# AGY/ACC: an account signed up as a client never sees Create Agency or
+# Create New Client Account (same rule as the website and the server).
+appId: com.hirehubmobile
+tags: [backend]
+---
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${CLIENT_EMAIL}
+      PASSWORD: ${CLIENT_PASSWORD}
+- runFlow: ../subflows/open_account_menu.yaml
+- assertVisible: "Switch to Freelancer"
+- assertNotVisible: "Create Agency"
+- assertNotVisible: "Create New Client Account"

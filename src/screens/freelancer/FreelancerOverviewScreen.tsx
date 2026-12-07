@@ -229,7 +229,7 @@ export default function FreelancerOverviewScreen() {
 
         {/* ── Header ── */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => setDrawerOpen(true)} style={styles.hamburgerBtn}>
+          <TouchableOpacity onPress={() => setDrawerOpen(true)} style={styles.hamburgerBtn} testID="open-menu" accessibilityLabel="Open menu">
             <Icon name="menu" size={22} color={Colors.text} />
           </TouchableOpacity>
           <View style={[styles.avatar, {backgroundColor: '#6366f1'}]}>
