@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
@@ -20,6 +19,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import ClientAccountCard from '../../components/account/ClientAccountCard';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { centeredContent, useResponsiveLayout } from './responsiveLayout';
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(/\s+/);
@@ -30,7 +30,7 @@ const getInitials = (name: string) => {
 const GRADIENT_COLORS = ['#FF6B35', '#1B365D', '#a855f7', '#22c55e', '#3b82f6', '#ef4444', '#14b8a6', '#6366f1'];
 
 export default function ClientOverviewScreen() {
-  const { width } = useWindowDimensions();
+  const { isWide } = useResponsiveLayout();
   const { user } = useAuthStore();
   const navigation = useNavigation<any>();
   const firstName = user?.name?.split(' ')[0] || 'User';
@@ -62,7 +62,7 @@ export default function ClientOverviewScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
-        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.scroll} contentContainerStyle={centeredContent} showsVerticalScrollIndicator={false}>
           <SkeletonClientDashboard />
         </ScrollView>
       </SafeAreaView>
@@ -76,7 +76,7 @@ export default function ClientOverviewScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, centeredContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
 
@@ -91,10 +91,10 @@ export default function ClientOverviewScreen() {
 
         {/* Overview / Draft Section */}
         <Text style={styles.sectionTitle}>Overview</Text>
-        <View style={styles.overviewGrid}>
+        <View style={[styles.overviewGrid, isWide && styles.overviewGridWide]}>
           {draftsData.length > 0 ? (
             draftsData.map((draft: any) => (
-              <View key={draft._id} style={styles.overviewCard}>
+              <View key={draft._id} style={[styles.overviewCard, isWide && styles.gridItem]}>
                 <View style={styles.overviewCardIcon}>
                   <Icon name="file-text" size={20} color="#2563eb" />
                 </View>
@@ -109,7 +109,7 @@ export default function ClientOverviewScreen() {
               </View>
             ))
           ) : (
-            <View style={[styles.overviewCard, styles.emptyCard]}>
+            <View style={[styles.overviewCard, styles.emptyCard, isWide && styles.gridItem]}>
               <Text style={styles.emptyEmoji}>📋</Text>
               <Text style={styles.emptyTitle}>{draftsError ? "Couldn't load drafts" : 'No drafts yet'}</Text>
               <Text style={styles.emptySub}>
@@ -119,7 +119,7 @@ export default function ClientOverviewScreen() {
           )}
 
           <TouchableOpacity
-            style={[styles.overviewCard, styles.dashedCard]}
+            style={[styles.overviewCard, styles.dashedCard, isWide && styles.gridItem]}
             onPress={() => navigation.navigate('PostJob')}>
             <View style={styles.addIconWrap}>
               <Text style={styles.addIcon}>+</Text>
@@ -136,9 +136,9 @@ export default function ClientOverviewScreen() {
               <View style={[styles.avatar, { backgroundColor: Colors.accentNavy }]}>
                 <Text style={styles.avatarText}>{getInitials(lastCompletedJob.freelancerInfo?.name || 'A')}</Text>
               </View>
-              <View>
-                <Text style={styles.profileName}>{lastCompletedJob.freelancerInfo?.name}</Text>
-                <Text style={styles.profileSub}>{lastCompletedJob.freelancerInfo?.location || 'India'}</Text>
+              <View style={styles.flex1}>
+                <Text style={styles.profileName} numberOfLines={2}>{lastCompletedJob.freelancerInfo?.name}</Text>
+                <Text style={styles.profileSub} numberOfLines={1}>{lastCompletedJob.freelancerInfo?.location || 'India'}</Text>
               </View>
             </View>
             <View style={styles.statsRow}>
@@ -181,7 +181,8 @@ export default function ClientOverviewScreen() {
             <Text style={styles.emptyTitle}>No freelancer profiles found.</Text>
           </View>
         ) : (
-          freelancerProfilesData.map((profile: any, index: number) => {
+          <View style={styles.talentGrid}>
+          {freelancerProfilesData.map((profile: any, index: number) => {
             const name = profile.name || 'Anonymous';
             const initials = getInitials(name);
             const bgColor = GRADIENT_COLORS[index % GRADIENT_COLORS.length];
@@ -194,13 +195,13 @@ export default function ClientOverviewScreen() {
                     <Text style={styles.avatarText}>{initials}</Text>
                   </View>
                   <View style={styles.talentInfo}>
-                    <Text style={styles.talentName}>{name}</Text>
-                    <Text style={styles.talentLocation}>{profile.location || 'Unknown'}</Text>
+                    <Text style={styles.talentName} numberOfLines={1}>{name}</Text>
+                    <Text style={styles.talentLocation} numberOfLines={1}>{profile.location || 'Unknown'}</Text>
                   </View>
                 </View>
                 <View style={styles.talentMeta}>
                   <Text style={styles.talentMetaKey}>Rate</Text>
-                  <Text style={styles.talentMetaVal}>{rate}</Text>
+                  <Text style={styles.talentMetaVal} numberOfLines={1}>{rate}</Text>
                 </View>
                 <View style={styles.talentMeta}>
                   <Text style={styles.talentMetaKey}>Skills</Text>
@@ -213,7 +214,8 @@ export default function ClientOverviewScreen() {
                 </TouchableOpacity>
               </View>
             );
-          })
+          })}
+          </View>
         )}
 
         {/* More Freelancers Option at Bottom */}
@@ -253,6 +255,10 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.semibold, color: Colors.accentNavy, marginBottom: Spacing.md, marginTop: Spacing.lg },
   card: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   overviewGrid: { gap: Spacing.md },
+  overviewGridWide: { flexDirection: 'row', alignItems: 'stretch' },
+  gridItem: { flex: 1, minWidth: 0 },
+  flex1: { flex: 1, minWidth: 0 },
+  talentGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md },
   overviewCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   overviewCardIcon: { width: 40, height: 40, borderRadius: BorderRadius.md, backgroundColor: '#eff6ff', justifyContent: 'center', alignItems: 'center', marginBottom: Spacing.sm },
   overviewCardTag: { fontFamily: Fonts.family, fontSize: Typography.xs, color: '#3b82f6', fontWeight: Typography.medium, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
@@ -266,27 +272,27 @@ const styles = StyleSheet.create({
   addIconWrap: { width: 48, height: 48, borderRadius: BorderRadius.full, backgroundColor: '#fff7ed', justifyContent: 'center', alignItems: 'center', marginBottom: Spacing.sm },
   addIcon: { fontFamily: Fonts.family, fontSize: 28, color: Colors.accent, fontWeight: Typography.bold },
   addLabel: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accent },
-  outlineBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center', marginTop: Spacing.md },
+  outlineBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, minHeight: 44, justifyContent: 'center', alignItems: 'center', marginTop: Spacing.md },
   outlineBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
   profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
   avatar: { width: 48, height: 48, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center', marginRight: Spacing.md },
   avatarText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.base },
   profileName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accentNavy },
   profileSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
-  statsRow: { flexDirection: 'row', gap: Spacing.xl, marginBottom: Spacing.md },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xl, marginBottom: Spacing.md },
   statItem: {},
   statValue: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   statLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
   descBox: { backgroundColor: Colors.primaryLight, borderRadius: BorderRadius.md, padding: Spacing.md, marginBottom: Spacing.sm },
   descLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginBottom: 4 },
   descText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text, fontWeight: Typography.medium },
-  talentCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  talentCard: { flexGrow: 1, flexBasis: 280, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   talentRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
   talentInfo: { flex: 1 },
   talentName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accentNavy },
   talentLocation: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   talentMeta: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  talentMetaKey: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
+  talentMetaKey: { marginRight: Spacing.sm, fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   talentMetaVal: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text, fontWeight: Typography.medium, maxWidth: '60%' },
   moreFreelancersBtn: {
     flexDirection: 'row',

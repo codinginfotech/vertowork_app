@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.gray200,

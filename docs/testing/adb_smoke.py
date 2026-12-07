@@ -61,7 +61,7 @@ def tap(pattern, timeout=20):
 def type_into(placeholder, value):
     tap(placeholder)
     adb("shell", "input", "text", value.replace(" ", "%s"))
-    adb("shell", "input", "keyevent", "111")  # hide keyboard (ESC)
+    # No ESC to hide the keyboard: React Native treats it as Back.
     time.sleep(0.6)
 
 

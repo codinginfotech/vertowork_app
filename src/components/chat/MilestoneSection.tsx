@@ -14,6 +14,8 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
@@ -322,7 +324,7 @@ export default function MilestoneSection({
 
       {/* Submit Work Modal */}
       <Modal visible={submitWorkVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Submit Work</Text>
             <Text style={styles.modalSubtitle}>{selectedMilestone?.title}</Text>
@@ -356,12 +358,12 @@ export default function MilestoneSection({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Request Revision Modal */}
       <Modal visible={revisionVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalSheet}>
             <Text style={styles.modalTitle}>Request Revision</Text>
             <Text style={styles.modalSubtitle}>{selectedMilestone?.title}</Text>
@@ -395,7 +397,7 @@ export default function MilestoneSection({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -446,6 +448,7 @@ const styles = StyleSheet.create({
   },
   proposalActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   milestoneCard: {
@@ -484,6 +487,7 @@ const styles = StyleSheet.create({
   },
   milestoneInfo: {
     flex: 1,
+    minWidth: 0,
   },
   milestoneTitle: {
     fontFamily: Fonts.family,
@@ -512,6 +516,7 @@ const styles = StyleSheet.create({
   },
   milestoneActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   milestoneAction: {
@@ -522,7 +527,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: BorderRadius.md,
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 130,
+    minHeight: 44,
     justifyContent: 'center',
   },
   milestoneActionApprove: {
@@ -534,12 +541,15 @@ const styles = StyleSheet.create({
     borderColor: Colors.warning,
   },
   milestoneActionText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     fontWeight: Typography.semibold,
     color: Colors.accentNavy,
   },
   actionBtn: {
+    minHeight: 44,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: BorderRadius.md,
@@ -563,6 +573,9 @@ const styles = StyleSheet.create({
   },
   modalSheet: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -598,6 +611,8 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 12,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
@@ -612,6 +627,7 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     flex: 2,
+    minHeight: 44,
     paddingVertical: 12,
     borderRadius: BorderRadius.md,
     backgroundColor: Colors.accentNavy,

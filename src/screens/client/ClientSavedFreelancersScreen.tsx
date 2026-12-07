@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useGetSavedFreelancers, useSaveFreelancer } from '../../hooks/useProfile';
@@ -8,6 +8,7 @@ import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import { useNavigation } from '@react-navigation/native';
+import { centeredContent } from './responsiveLayout';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -16,7 +17,6 @@ const getInitials = (name: string = '') => {
 const AVATAR_COLORS = ['#FF6B35', '#1B365D', '#a855f7', '#22c55e', '#3b82f6', '#ec4899'];
 
 export default function ClientSavedFreelancersScreen() {
-  const { width } = useWindowDimensions();
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -30,6 +30,8 @@ export default function ClientSavedFreelancersScreen() {
 
   // GET /api/client/saved-freelancers answers { freelancers: [...] }.
   const savedList = data?.freelancers || data?.savedFreelancers || [];
+
+  const goOverview = () => navigation.navigate('ClientHome', { screen: 'Overview' });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -57,8 +59,8 @@ export default function ClientSavedFreelancersScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+        <ScrollView style={styles.container} contentContainerStyle={centeredContent} showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={3} />
         </ScrollView>
       </SafeAreaView>
@@ -68,10 +70,10 @@ export default function ClientSavedFreelancersScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       {/* Header */}
-      <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+      <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, centeredContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
         <Text style={styles.pageTitle}>Saved Freelancers</Text>
@@ -89,7 +91,8 @@ export default function ClientSavedFreelancersScreen() {
             <Text style={styles.emptySub}>Browse freelancer profiles and save the ones you'd like to work with.</Text>
           </View>
         ) : (
-          savedList.map((item: any, index: number) => {
+          <View style={styles.grid}>
+          {savedList.map((item: any, index: number) => {
             const profile = item.freelancerProfile || item;
             const name = profile.name || 'Anonymous';
             const freelancerId = profile.userId || profile._id || item.freelancerId;
@@ -104,10 +107,10 @@ export default function ClientSavedFreelancersScreen() {
                       <Text style={styles.avatarText}>{getInitials(name)}</Text>
                     </View>
                     <View style={styles.profileInfo}>
-                      <Text style={styles.profileName}>{name}</Text>
-                      <Text style={styles.profileLocation}>{profile.location || 'Unknown'}</Text>
+                      <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
+                      <Text style={styles.profileLocation} numberOfLines={1}>{profile.location || 'Unknown'}</Text>
                     </View>
-                    <TouchableOpacity style={styles.savedIcon} onPress={() => handleUnsave(freelancerId, name)}>
+                    <TouchableOpacity style={styles.savedIcon} onPress={() => handleUnsave(freelancerId, name)} accessibilityRole="button" accessibilityLabel="Remove Bookmark">
                       <Text style={styles.savedIconText}>🔖</Text>
                     </TouchableOpacity>
                   </View>
@@ -145,7 +148,8 @@ export default function ClientSavedFreelancersScreen() {
                 </TouchableOpacity>
               </View>
             );
-          })
+          })}
+          </View>
         )}
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -169,29 +173,30 @@ export default function ClientSavedFreelancersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
   content: { padding: Spacing.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md },
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
   emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20 },
-  card: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  card: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   profileTap: { flex: 1 },
   profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
   avatar: { width: 48, height: 48, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center' },
   avatarText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.base },
-  profileInfo: { flex: 1, marginLeft: Spacing.md },
+  profileInfo: { flex: 1, minWidth: 0, marginLeft: Spacing.md },
   profileName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accentNavy },
   profileLocation: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
-  savedIcon: { padding: 8 },
+  savedIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   savedIconText: { fontFamily: Fonts.family, fontSize: 20 },
   profileTitle: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic', marginBottom: Spacing.sm },
-  metaRow: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
   metaChip: { backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   metaChipText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: '#2563eb', fontWeight: Typography.medium },
   skillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   skillChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   skillChipText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
-  inviteBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
+  inviteBtn: { minHeight: 44, justifyContent: 'center', borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
   inviteBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
 });

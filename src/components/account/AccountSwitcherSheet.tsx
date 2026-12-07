@@ -153,8 +153,13 @@ export default function AccountSwitcherSheet({ visible, onClose }: Props) {
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <View style={styles.header}>
-          <Text style={styles.title}>Switch account</Text>
-          <TouchableOpacity onPress={onClose} disabled={busy} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Text style={styles.title} numberOfLines={1}>Switch account</Text>
+          <TouchableOpacity
+            onPress={onClose}
+            disabled={busy}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close">
             <Icon name="x" size={22} color={Colors.textSecondary} />
           </TouchableOpacity>
         </View>
@@ -249,10 +254,15 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     maxHeight: '80%',
     paddingHorizontal: Spacing.base,
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.gray300, marginTop: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: Spacing.md },
-  title: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: Spacing.xs },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  title: { flex: 1, fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
   error: {
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
@@ -264,7 +274,7 @@ const styles = StyleSheet.create({
   },
   section: { marginBottom: Spacing.md },
   sectionLabel: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.gray500, marginBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 52 },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text },
   rowSub: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.gray500, marginTop: 1 },
@@ -272,12 +282,12 @@ const styles = StyleSheet.create({
   avatarNavy: { backgroundColor: Colors.accentNavy },
   avatarSoft: { backgroundColor: Colors.gray100 },
   avatarText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.sm },
-  createText: { fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.text, fontWeight: Typography.medium },
+  createText: { flex: 1, fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.text, fontWeight: Typography.medium },
   invite: { backgroundColor: '#FFF4EF', borderWidth: 1, borderColor: '#FFE1D3', borderRadius: 12, padding: Spacing.md, marginBottom: 8 },
   inviteLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.accentDark },
   inviteText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text, marginTop: 2 },
-  inviteActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  btn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, minWidth: 72, alignItems: 'center' },
+  inviteActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  btn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   btnAccent: { backgroundColor: Colors.accent },
   btnAccentText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm },
   btnPlain: { backgroundColor: Colors.gray100 },

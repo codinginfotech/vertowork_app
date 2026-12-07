@@ -25,6 +25,7 @@ import {
 } from '../../hooks/useProfile';
 import ClientHeader from '../../components/common/ClientHeader';
 import { WEB_BASE_URL } from '../../config/env';
+import { centeredContent } from './responsiveLayout';
 
 interface SettingItem {
   icon: string;
@@ -168,7 +169,7 @@ export default function ClientSettingsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ClientHeader title="Settings" showBack={true} showMenu={false} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, centeredContent]} showsVerticalScrollIndicator={false}>
         {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={[styles.profileAvatar, { backgroundColor: Colors.accentNavy }]}>
@@ -177,8 +178,8 @@ export default function ClientSettingsScreen() {
             </Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{user?.name || 'Client'}</Text>
-            <Text style={styles.profileEmail}>{user?.email}</Text>
+            <Text style={styles.profileName} numberOfLines={2}>{user?.name || 'Client'}</Text>
+            <Text style={styles.profileEmail} numberOfLines={1}>{user?.email}</Text>
             <View style={styles.roleBadge}>
               <Text style={styles.roleText}>Client</Text>
             </View>
@@ -230,7 +231,9 @@ export default function ClientSettingsScreen() {
               <Text style={styles.modalTitle}>Contact Info</Text>
               <TouchableOpacity
                 onPress={() => setContactModalOpen(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close">
                 <Icon name="x" size={20} color={Colors.text} />
               </TouchableOpacity>
             </View>
@@ -281,7 +284,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.lg,
     maxHeight: '88%',
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -Spacing.sm },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,6 +305,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    minHeight: 44,
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     color: Colors.text,
@@ -309,6 +317,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentNavy,
     borderRadius: BorderRadius.md,
     paddingVertical: Spacing.md,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -319,7 +328,7 @@ const styles = StyleSheet.create({
   profileCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.xl, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   profileAvatar: { width: 64, height: 64, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center' },
   profileAvatarText: { color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold },
-  profileInfo: { flex: 1, marginLeft: Spacing.md },
+  profileInfo: { flex: 1, minWidth: 0, marginLeft: Spacing.md },
   profileName: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.accentNavy },
   profileEmail: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: 6 },
   roleBadge: { backgroundColor: '#dbeafe', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: BorderRadius.full },
@@ -327,11 +336,11 @@ const styles = StyleSheet.create({
   section: { marginBottom: Spacing.lg },
   sectionTitle: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: Spacing.sm },
   sectionCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, overflow: 'hidden', borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
-  settingRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg },
+  settingRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, minHeight: 56 },
   settingRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.gray200 },
   settingIcon: { width: 40, height: 40, borderRadius: BorderRadius.md, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginRight: Spacing.md },
   settingIconText: { fontFamily: Fonts.family, fontSize: 20 },
-  settingContent: { flex: 1 },
+  settingContent: { flex: 1, minWidth: 0 },
   settingLabel: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.accentNavy },
   settingSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
   chevron: { fontFamily: Fonts.family, fontSize: 22, color: Colors.textMuted, marginLeft: Spacing.sm },

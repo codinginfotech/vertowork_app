@@ -19,6 +19,8 @@ import {
   RefreshControl,
   TextInput,
   Platform,
+  KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 
 // react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
@@ -26,7 +28,6 @@ import {
 const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import {useNavigation} from '@react-navigation/native';
 import {useQueryClient} from '@tanstack/react-query';
 // @ts-ignore
 import RazorpayCheckout from 'react-native-razorpay';
@@ -42,9 +43,11 @@ import {SkeletonCard, SkeletonText, SkeletonBox} from '../../components/common/S
 
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 function FreelancerMembershipScreenInner() {
-  const navigation = useNavigation();
+  const {width} = useWindowDimensions();
+  const isWide = width >= 600;
   const queryClient = useQueryClient();
   const {user} = useAuthStore();
 
@@ -183,17 +186,12 @@ function FreelancerMembershipScreenInner() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Buy Custom Bids</Text>
-        <View style={{width: 36}} />
-      </View>
+      <ScreenHeader title="Buy Custom Bids" applyTopInset={false} />
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isWide && styles.wideContent]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
@@ -382,29 +380,15 @@ function FreelancerMembershipScreenInner() {
 
         <View style={{height: 40}} />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-  },
+  flex: {flex: 1},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   content: {padding: Spacing.lg, gap: Spacing.md},
 
   // Intro
@@ -450,6 +434,8 @@ const styles = StyleSheet.create({
   },
   balanceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
@@ -462,6 +448,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,
     color: Colors.textSecondary,
+    flexShrink: 1,
   },
   balanceValue: {
     fontFamily: Fonts.family,
@@ -516,6 +503,8 @@ const styles = StyleSheet.create({
   },
   calcHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: Spacing.md,
@@ -568,6 +557,7 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
     color: Colors.text,
     paddingVertical: 10,
+    minHeight: 48,
   },
   inputSuffix: {
     fontFamily: Fonts.family,
@@ -584,6 +574,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 8,
+    minHeight: 44,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     alignItems: 'center',
@@ -634,6 +625,8 @@ const styles = StyleSheet.create({
   },
   summaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -641,6 +634,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: 'rgba(255,255,255,0.6)',
+    flexShrink: 1,
   },
   summaryValue: {
     fontFamily: Fonts.family,
@@ -675,6 +669,7 @@ const styles = StyleSheet.create({
   },
   totalPriceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
   },
   totalPrice: {
@@ -698,6 +693,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.lg,
     paddingVertical: 14,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.sm,

@@ -7,7 +7,9 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,7 +18,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
@@ -25,6 +27,7 @@ import AttachmentPicker from '../../components/chat/AttachmentPicker';
 import { useAuthStore } from '../../store/authStore';
 import { resolveFileUrl } from '../../utils/chatMessages';
 import { formatCurrency } from '../../utils/chatUtils';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 export const DISPUTE_WORKFLOW_STEPS = [
   { key: 'raised', label: 'Dispute Raised' },
@@ -94,7 +97,6 @@ function SubmittedFiles({ files }: { files?: any[] }) {
 
 export default function DisputeDetailScreen() {
   const route = useRoute<any>();
-  const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const { disputeId } = route.params || {};
@@ -172,21 +174,15 @@ export default function DisputeDetailScreen() {
   const summary = dispute?.resolutionSummary;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {isCreator ? 'Your Dispute' : 'Dispute Response'}
-        </Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScreenHeader title={isCreator ? 'Your Dispute' : 'Dispute Response'} />
 
       {isLoading ? (
         <ActivityIndicator style={styles.spinner} size="large" color={Colors.accentNavy} />
       ) : error || !dispute ? (
         <Text style={styles.errorText}>Could not load dispute information.</Text>
       ) : (
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={[styles.banner, isResolved ? styles.bannerResolved : styles.bannerReview]}>
             <Text style={styles.bannerTitle}>{isResolved ? 'Dispute Resolved' : 'Dispute Under Review'}</Text>
@@ -317,7 +313,10 @@ export default function DisputeDetailScreen() {
                 <View key={`${file.uri}-${index}`} style={styles.fileRow}>
                   <Icon name="paperclip" size={14} color={Colors.accentNavy} />
                   <Text style={styles.fileName} numberOfLines={1}>{file.name}</Text>
-                  <TouchableOpacity onPress={() => setFiles(prev => prev.filter((_, i) => i !== index))}>
+                  <TouchableOpacity
+                    onPress={() => setFiles(prev => prev.filter((_, i) => i !== index))}
+                    style={styles.removeFileBtn}
+                    accessibilityLabel="Remove file">
                     <Icon name="x" size={16} color={Colors.error} />
                   </TouchableOpacity>
                 </View>
@@ -339,6 +338,7 @@ export default function DisputeDetailScreen() {
             </View>
           )}
         </ScrollView>
+        </KeyboardAvoidingView>
       )}
 
       <AttachmentPicker
@@ -358,25 +358,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.primaryLight,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  headerTitle: {
+  flex: {
     flex: 1,
-    fontFamily: Fonts.family,
-    fontSize: Typography.md,
-    fontWeight: Typography.bold,
-    color: Colors.text,
   },
   spinner: {
     marginTop: 48,
@@ -388,10 +371,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 48,
   },
+  // Centred and capped on tablets so cards and the form stay readable.
   content: {
     padding: Spacing.base,
     paddingBottom: 40,
     gap: 12,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   banner: {
     padding: 14,
@@ -474,6 +461,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.accent,
   },
   stepText: {
+    flex: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: Colors.textMuted,
@@ -508,7 +496,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 34,
+    minHeight: 44,
+  },
+  removeFileBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fileName: {
     flex: 1,
@@ -521,6 +515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingVertical: 8,
+    minHeight: 44,
     alignSelf: 'flex-start',
   },
   addFileText: {
@@ -531,6 +526,8 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
     marginTop: 12,
     paddingVertical: 13,
     borderRadius: 10,

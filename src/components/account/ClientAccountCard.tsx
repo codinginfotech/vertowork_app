@@ -36,9 +36,13 @@ export default function ClientAccountCard() {
       </View>
       <View style={styles.stat}>
         <Text style={styles.statValue}>{data?.stats?.totalSidebar ?? 0}</Text>
-        <Text style={styles.statLabel}>Total Jobs</Text>
+        <Text style={styles.statLabel} numberOfLines={1}>Total Jobs</Text>
       </View>
-      <TouchableOpacity style={styles.post} onPress={() => navigation.navigate('PostJob')}>
+      <TouchableOpacity
+        style={styles.post}
+        onPress={() => navigation.navigate('PostJob')}
+        accessibilityRole="button"
+        accessibilityLabel="Post Job">
         <Icon name="plus" size={16} color={Colors.white} />
       </TouchableOpacity>
     </View>
@@ -78,5 +82,5 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center', paddingHorizontal: 4 },
   statValue: { fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text },
   statLabel: { fontFamily: Fonts.family, fontSize: 10, color: Colors.gray500 },
-  post: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
+  post: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
 });

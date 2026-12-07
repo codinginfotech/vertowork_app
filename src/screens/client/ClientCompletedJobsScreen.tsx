@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useCompletedJobs } from '../../hooks/useProfile';
@@ -10,6 +10,7 @@ import HireForJobModal from '../../components/common/HireForJobModal';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 import { useNavigation } from '@react-navigation/native';
 import { formatBudget } from '../../utils/currency';
+import { centeredContent } from './responsiveLayout';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -20,7 +21,6 @@ const AVATAR_COLORS = ['#6366f1', '#22c55e', '#f97316', '#3b82f6', '#ec4899', '#
 
 export default function ClientCompletedJobsScreen() {
   const navigation = useNavigation<any>();
-  const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [page, setPage] = useState(1);
@@ -34,6 +34,8 @@ export default function ClientCompletedJobsScreen() {
   const total: number = data?.pagination?.total ?? jobs.length;
   const totalPages: number = data?.pagination?.totalPages ?? 1;
 
+  const goOverview = () => navigation.navigate('ClientHome', { screen: 'Overview' });
+
   const onRefresh = async () => {
     setRefreshing(true);
     await refetch();
@@ -43,8 +45,8 @@ export default function ClientCompletedJobsScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+        <ScrollView style={styles.container} contentContainerStyle={centeredContent} showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={3} />
         </ScrollView>
       </SafeAreaView>
@@ -54,10 +56,10 @@ export default function ClientCompletedJobsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       {/* Header */}
-      <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+      <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, centeredContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
         <Text style={styles.pageTitle}>Completed Jobs</Text>
@@ -75,7 +77,8 @@ export default function ClientCompletedJobsScreen() {
             <Text style={styles.emptySub}>Your completed projects with freelancers will appear here once they're finished.</Text>
           </View>
         ) : (
-          jobs.map((job: any, index: number) => {
+          <View style={styles.grid}>
+          {jobs.map((job: any, index: number) => {
             const freelancer = job.freelancerInfo || {};
             const bgColor = AVATAR_COLORS[index % AVATAR_COLORS.length];
             return (
@@ -88,11 +91,12 @@ export default function ClientCompletedJobsScreen() {
                   <View style={styles.freelancerInfo}>
                     <Text
                       style={styles.freelancerName}
+                      numberOfLines={2}
                       onPress={freelancer.accountType === 'agency' && freelancer.slug ? () => navigation.navigate('AgencyProfile', { slug: freelancer.slug }) : undefined}>
                       {freelancer.name || 'Anonymous'}
                       {freelancer.accountType === 'agency' ? ' (Agency)' : ''}
                     </Text>
-                    <Text style={styles.freelancerLocation}>{freelancer.location || 'Unknown'}</Text>
+                    <Text style={styles.freelancerLocation} numberOfLines={1}>{freelancer.location || 'Unknown'}</Text>
                   </View>
                   <View style={styles.completedBadge}>
                     <Text style={styles.completedText}>✓ Done</Text>
@@ -144,7 +148,8 @@ export default function ClientCompletedJobsScreen() {
                 </TouchableOpacity>
               </View>
             );
-          })
+          })}
+          </View>
         )}
         {totalPages > 1 && (
           <View style={styles.pager}>
@@ -185,34 +190,35 @@ export default function ClientCompletedJobsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
   content: { padding: Spacing.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md },
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
   emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20 },
-  card: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  card: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   freelancerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md },
   avatar: { width: 44, height: 44, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center' },
   avatarText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.base },
-  freelancerInfo: { flex: 1, marginLeft: Spacing.md },
+  freelancerInfo: { flex: 1, minWidth: 0, marginLeft: Spacing.md, marginRight: Spacing.sm },
   freelancerName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accentNavy },
   freelancerLocation: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   completedBadge: { backgroundColor: '#dcfce7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   completedText: { fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold, color: '#16a34a' },
   jobTitle: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: Spacing.md },
-  statsRow: { flexDirection: 'row', gap: Spacing.xl, marginBottom: Spacing.md },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.xl, rowGap: Spacing.sm, marginBottom: Spacing.md },
   statItem: {},
   statValue: { fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.accentNavy },
   statLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
   descBox: { backgroundColor: Colors.primaryLight, borderRadius: BorderRadius.md, padding: Spacing.md, marginBottom: Spacing.md },
   descLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginBottom: 2 },
   descText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text },
-  rehireBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.sm },
-  pagerBtn: { borderWidth: 1, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 8, paddingHorizontal: 14 },
+  rehireBtn: { minHeight: 44, justifyContent: 'center', borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
+  pager: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', justifyContent: 'space-between', marginTop: Spacing.sm },
+  pagerBtn: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 8, paddingHorizontal: 14 },
   pagerBtnDisabled: { opacity: 0.4 },
   pagerBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
-  pagerText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
+  pagerText: { flexShrink: 1, textAlign: 'center', fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   rehireBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
 });

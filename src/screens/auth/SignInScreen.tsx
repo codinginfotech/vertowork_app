@@ -1,4 +1,4 @@
-import React, {useState, useRef, useEffect} from 'react';
+import React, {useState, useRef, useEffect, useMemo} from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   StyleSheet,
   StatusBar,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -28,13 +28,15 @@ import {
 } from '../../services/firebaseAuth';
 import {askForRole} from '../../utils/askForRole';
 import BrandLogo from '../../components/common/BrandLogo';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import {WEB_BASE_URL} from '../../config/env';
 
 type SignInNavProp = NativeStackNavigationProp<AuthStackParamList, 'SignIn'>;
 
-const {width, height} = Dimensions.get('window');
 
 export default function SignInScreen() {
+  const {width, height} = useWindowDimensions();
+  const styles = useMemo(() => makeStyles(width, height), [width, height]);
   const navigation = useNavigation<SignInNavProp>();
 
   const [email, setEmail] = useState('');
@@ -173,6 +175,8 @@ export default function SignInScreen() {
       />
       <View style={styles.orb3} />
 
+      <ScreenHeader transparent />
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -180,14 +184,7 @@ export default function SignInScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-
-          {/* Back Button */}
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}>
-            <Text style={styles.backIcon}>←</Text>
-            <Text style={styles.backText}>Back</Text>
-          </TouchableOpacity>
+          <View style={styles.content}>
 
           {/* ── Logo & Header ── */}
           <Animated.View style={[styles.logoContainer, {transform: [{scale: logoScale}]}]}>
@@ -338,13 +335,16 @@ export default function SignInScreen() {
               Privacy Policy
             </Text>
           </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+/** Built per window size so rotation / split-screen / tablets resize correctly. */
+const makeStyles = (width: number, height: number) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.primary,
@@ -355,7 +355,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
-    minHeight: height,
+  },
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
 
   // ── Orbs ──
@@ -389,34 +393,12 @@ const styles = StyleSheet.create({
     opacity: 0.2,
   },
 
-  // Back button
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.md,
-    paddingVertical: Spacing.xs,
-    paddingRight: Spacing.md,
-  },
-  backIcon: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xl,
-    color: Colors.text,
-    marginRight: Spacing.xs,
-  },
-  backText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.base,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
-  },
 
   // ── Logo ──
   logoContainer: {
     alignItems: 'center',
     marginBottom: Spacing['2xl'],
-    marginTop: Spacing['2xl'],
+    marginTop: Spacing.lg,
   },
   logoCircle: {
     width: 72,
@@ -513,7 +495,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     paddingVertical: 0,
   },
-  eyeBtn: {padding: Spacing.xs},
+  eyeBtn: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
   eyeIcon: {fontFamily: Fonts.family, fontSize: 16},
   errorText: {
     fontFamily: Fonts.family,
@@ -526,7 +508,9 @@ const styles = StyleSheet.create({
   // ── Forgot ──
   forgotBtn: {
     alignSelf: 'flex-end',
-    marginBottom: Spacing.lg,
+    minHeight: 44,
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
   },
   forgotText: {
     fontFamily: Fonts.family,
@@ -571,6 +555,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     color: Colors.textMuted,
     marginHorizontal: Spacing.md,
+    flexShrink: 1,
   },
 
   // ── Google Sign In Button ──
@@ -614,7 +599,10 @@ const styles = StyleSheet.create({
   // ── Sign Up ──
   signUpRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 44,
   },
   signUpPrompt: {
     fontFamily: Fonts.family,

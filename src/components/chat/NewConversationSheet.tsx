@@ -160,6 +160,9 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: Spacing.base,
@@ -182,7 +185,11 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     marginLeft: 'auto',
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   label: {
     fontFamily: Fonts.family,
@@ -248,6 +255,8 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   acceptBtn: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 8,

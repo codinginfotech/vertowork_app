@@ -17,6 +17,8 @@ import {useFreelancerCurrentJobs} from '../../hooks/useProfile';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
 import JobDetailsDrawer, {OverviewJob} from '../../components/common/JobDetailsDrawer';
 import {formatBudget} from '../../utils/currency';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import {getPrivacyAwareName} from '../../utils/chatUtils';
 
 const getInitials = (name: string) => {
   if (!name) return 'U';
@@ -55,13 +57,11 @@ export default function FreelancerCurrentJobsScreen() {
   const stats = data?.stats || {totalCurrent: 0, totalEarning: 0, avgCompletion: 0};
   const pagination = data?.pagination || {totalPages: 1};
 
+  // Tab screen: the back arrow returns to the Overview tab (the home).
   const handleBack = () => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate('Overview');
-    }
+    navigation.navigate('FreelancerHome', {screen: 'Overview'});
   };
+  const isWide = width >= 600;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -82,7 +82,7 @@ export default function FreelancerCurrentJobsScreen() {
   const filteredJobs = jobs.filter((job: any) => {
     const matchesSearch =
       job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (job.clientInfo?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
+      (job.clientInfo?.name ? getPrivacyAwareName({name: job.clientInfo.name, role: 'client'}, 'freelancer') : '').toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesFilter =
       filterStatus === 'all'
@@ -96,21 +96,19 @@ export default function FreelancerCurrentJobsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Current Jobs</Text>
-      </View>
+      <ScreenHeader title="Current Jobs" onBack={handleBack} applyTopInset={false} />
 
       {isLoading && page === 1 ? (
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={isWide && styles.wideContent}
+          showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={4} />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />}>
           
@@ -176,7 +174,8 @@ export default function FreelancerCurrentJobsScreen() {
         ) : (
           filteredJobs.map((job: any) => {
             const status = getStatusBadge(job);
-            const clientName = job.clientInfo?.name || 'Client';
+            // Freelancers see client initials only.
+            const clientName = job.clientInfo?.name ? getPrivacyAwareName({name: job.clientInfo.name, role: 'client'}, 'freelancer') : 'Client';
             const earned = job.submittedForReview ? job.budget : 0;
             const lastUpdate = job.updatedAt
               ? new Date(job.updatedAt).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'})
@@ -189,9 +188,9 @@ export default function FreelancerCurrentJobsScreen() {
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>{getInitials(clientName)}</Text>
                     </View>
-                    <View>
+                    <View style={styles.clientText}>
                       <Text style={styles.jobTitle} numberOfLines={1}>{job.title}</Text>
-                      <Text style={styles.clientName}>{clientName}</Text>
+                      <Text style={styles.clientName} numberOfLines={1}>{clientName}</Text>
                     </View>
                   </View>
                   <View style={[styles.statusBadge, {backgroundColor: status.bg}]}>
@@ -276,34 +275,15 @@ export default function FreelancerCurrentJobsScreen() {
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   scrollContent: {padding: Spacing.lg},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-    marginLeft: Spacing.md,
-  },
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   loader: {flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryLight},
   loaderText: {marginTop: 12, color: Colors.textSecondary, fontFamily: Fonts.family, fontSize: Typography.sm},
   pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text},
   pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg},
   
   // Stats
-  statsContainer: {flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.lg},
-  statCard: {flex: 1, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
+  statsContainer: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginBottom: Spacing.lg},
+  statCard: {flexGrow: 1, flexBasis: 90, minWidth: 90, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
   statLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, fontWeight: Typography.medium, marginBottom: 4},
   statValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
 
@@ -313,7 +293,7 @@ const styles = StyleSheet.create({
   searchIcon: {marginRight: Spacing.xs},
   searchInput: {flex: 1, color: Colors.text, fontFamily: Fonts.family, fontSize: Typography.base},
   filterTabs: {flexDirection: 'row', gap: Spacing.xs},
-  filterTab: {flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: BorderRadius.md, backgroundColor: Colors.primaryLight},
+  filterTab: {flex: 1, minHeight: 44, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: BorderRadius.md, backgroundColor: Colors.primaryLight},
   filterTabActiveNavy: {backgroundColor: Colors.accentNavyGlow},
   filterTabTextActiveNavy: {color: Colors.accentNavy, fontFamily: Fonts.family, fontWeight: Typography.bold},
   filterTabActiveOrange: {backgroundColor: Colors.accentGlow},
@@ -329,10 +309,11 @@ const styles = StyleSheet.create({
   // Job Cards
   jobCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
   cardHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.md},
-  clientRow: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1},
+  clientRow: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1, marginRight: Spacing.sm},
+  clientText: {flex: 1, minWidth: 0},
   avatar: {width: 40, height: 40, borderRadius: BorderRadius.full, backgroundColor: Colors.accent, justifyContent: 'center', alignItems: 'center'},
   avatarText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold},
-  jobTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text, maxWidth: '85%'},
+  jobTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text},
   clientName: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2},
   statusBadge: {paddingHorizontal: 8, paddingVertical: 4, borderRadius: BorderRadius.full},
   statusText: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold},
@@ -352,8 +333,8 @@ const styles = StyleSheet.create({
   primaryBtnText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm},
 
   // Pagination
-  pagination: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
-  pageBtn: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
+  pagination: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
+  pageBtn: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
   pageBtnDisabled: {opacity: 0.5},
   pageBtnText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
   pageInfo: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},

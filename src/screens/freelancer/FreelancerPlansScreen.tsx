@@ -24,7 +24,6 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import {useNavigation} from '@react-navigation/native';
 // @ts-ignore
 import RazorpayCheckout from 'react-native-razorpay';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
@@ -85,10 +84,11 @@ support@vertowork.com
 // ── Main Screen ────────────────────────────────────────────────
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 function FreelancerPlansScreenInner() {
   const {width} = useWindowDimensions();
-  const navigation = useNavigation();
+  const isWide = width >= 600;
   const {user} = useAuthStore();
 
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
@@ -218,14 +218,8 @@ function FreelancerPlansScreenInner() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Icon name="arrow-left" size={20} color={Colors.text} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Subscription Plans</Text>
-          <View style={{width: 36}} />
-        </View>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScreenHeader title="Subscription Plans" applyTopInset={false} />
+        <ScrollView contentContainerStyle={[styles.content, isWide && styles.wideContent]}>
           <SkeletonCard>
             <SkeletonText width="40%" height={16} />
             <SkeletonText width="80%" height={12} style={{marginTop: 10}} />
@@ -247,17 +241,10 @@ function FreelancerPlansScreenInner() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Subscription Plans</Text>
-        <View style={{width: 36}} />
-      </View>
+      <ScreenHeader title="Subscription Plans" applyTopInset={false} />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isWide && styles.wideContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
 
@@ -300,7 +287,8 @@ function FreelancerPlansScreenInner() {
           </View>
         )}
 
-        {/* Plan Cards */}
+        {/* Plan Cards — one column on phones, side by side when there is room */}
+        <View style={styles.plansGrid}>
         {plans.map((plan: Plan) => {
           const isCurrentPlan = plan.planKey === 'basic' ? !isOnPlus : isOnPlus;
           const accent = plan.accentColor || '#1B365D';
@@ -327,11 +315,11 @@ function FreelancerPlansScreenInner() {
 
               <View style={styles.planCardBody}>
                 {/* Icon + Name row */}
-                <View style={styles.planNameRow}>
+                <View style={[styles.planNameRow, (plan.popular || isCurrentPlan) && styles.planNameRowWithBadge]}>
                   <View style={[styles.planIcon, {backgroundColor: accent}]}>
                     <Icon name={plan.planKey === 'plus' ? 'star' : 'zap'} size={18} color={Colors.white} />
                   </View>
-                  <View style={{flex: 1}}>
+                  <View style={{flex: 1, minWidth: 0}}>
                     <Text style={styles.planName}>{plan.label} Plan</Text>
                     <Text style={styles.planBillingLabel}>
                       {plan.isFree ? 'Free forever' : billingCycle === 'yearly' ? 'Billed yearly' : 'Billed monthly'}
@@ -406,6 +394,7 @@ function FreelancerPlansScreenInner() {
             </View>
           );
         })}
+        </View>
 
         {/* Error / Success messages */}
         {(errorMsg || queryError) ? (
@@ -456,6 +445,8 @@ function FreelancerPlansScreenInner() {
                     <TouchableOpacity
                       style={styles.downloadBtn}
                       onPress={() => handleDownloadInvoice(inv)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Download invoice"
                       disabled={sharingInvoiceId === id}>
                       {sharingInvoiceId === id ? (
                         <ActivityIndicator size="small" color={Colors.textMuted} />
@@ -479,23 +470,7 @@ function FreelancerPlansScreenInner() {
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-  },
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
 
   content: {padding: Spacing.lg, gap: Spacing.md},
   pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', marginBottom: 4},
@@ -521,14 +496,17 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     padding: 4,
   },
-  toggleBtn: {paddingHorizontal: 20, paddingVertical: 8, borderRadius: BorderRadius.lg},
+  toggleBtn: {paddingHorizontal: 16, paddingVertical: 8, minHeight: 44, justifyContent: 'center', borderRadius: BorderRadius.lg},
   toggleBtnActive: {backgroundColor: Colors.white, ...Shadows.sm},
   toggleBtnText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textMuted},
   toggleBtnTextActive: {color: '#1B365D'},
   saveBadge: {fontFamily: Fonts.family, fontSize: 10, color: '#16a34a', fontWeight: Typography.bold},
 
   // Plan cards
+  plansGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md},
   planCard: {
+    flexGrow: 1,
+    flexBasis: 300,
     borderRadius: BorderRadius.xl,
     overflow: 'hidden',
     borderWidth: 2,
@@ -554,6 +532,8 @@ const styles = StyleSheet.create({
   planCardBody: {padding: Spacing.lg},
 
   planNameRow: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12},
+  // Keeps the plan name clear of the absolute "Current / Popular" badge.
+  planNameRowWithBadge: {paddingRight: 112},
   planIcon: {
     width: 40,
     height: 40,
@@ -564,7 +544,7 @@ const styles = StyleSheet.create({
   planName: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text},
   planBillingLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginTop: 2},
 
-  priceRow: {flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 4},
+  priceRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 4, marginBottom: 4},
   price: {fontFamily: Fonts.family, fontSize: 30, fontWeight: Typography.bold},
   pricePeriod: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
   yearlyNote: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#16a34a', fontWeight: Typography.semibold, marginBottom: 8},
@@ -592,6 +572,9 @@ const styles = StyleSheet.create({
 
   currentPlanBtn: {
     paddingVertical: 12,
+    paddingHorizontal: Spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
     backgroundColor: '#f0fdf4',
     borderWidth: 1,
@@ -602,6 +585,8 @@ const styles = StyleSheet.create({
 
   upgradeBtn: {
     paddingVertical: 14,
+    paddingHorizontal: Spacing.sm,
+    minHeight: 48,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     alignItems: 'center',
@@ -614,6 +599,9 @@ const styles = StyleSheet.create({
 
   freePlanBtn: {
     paddingVertical: 12,
+    paddingHorizontal: Spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
     backgroundColor: '#f9fafb',
     borderWidth: 1,
@@ -676,7 +664,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
     flexShrink: 0,
   },
-  invoiceInfo: {flex: 1},
+  invoiceInfo: {flex: 1, minWidth: 0},
   invoiceLabel: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text},
   invoiceDate: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginTop: 2},
   invoiceOrderId: {fontSize: 10, color: Colors.gray300, fontFamily: 'monospace', marginTop: 2},
@@ -684,9 +672,9 @@ const styles = StyleSheet.create({
   invoiceAmount: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold, color: '#1B365D'},
   invoiceBids: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.accent},
   downloadBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: Colors.gray200,
     justifyContent: 'center',

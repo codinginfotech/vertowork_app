@@ -96,7 +96,12 @@ export default function ReviewForm({ jobId, reviewedUserId, reviewedUserName, pi
           {/* Star Rating */}
           <View style={styles.stars}>
             {[1, 2, 3, 4, 5].map(star => (
-              <TouchableOpacity key={star} onPress={() => setRating(star)}>
+              <TouchableOpacity
+                key={star}
+                onPress={() => setRating(star)}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel={`${star}`}>
                 <Icon
                   name="star"
                   size={32}
@@ -160,10 +165,12 @@ const styles = StyleSheet.create({
   },
   summaryRow: {
     flexDirection: 'row',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   summaryLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.textSecondary,
@@ -181,6 +188,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   summaryHighlightLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,
@@ -204,6 +212,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
   },
   reviewedText: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     fontWeight: Typography.semibold,
@@ -222,6 +231,7 @@ const styles = StyleSheet.create({
   },
   stars: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
   },

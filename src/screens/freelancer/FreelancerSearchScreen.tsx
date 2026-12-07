@@ -11,10 +11,11 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import {useNavigation, useRoute} from '@react-navigation/native';
+import {useRoute} from '@react-navigation/native';
 import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {browseJobs, getSavedJobsWeb, toggleSaveJobWeb} from '../../api/profileApi';
@@ -23,6 +24,8 @@ import ApplyNowModal, {ApplyJob} from '../../components/common/ApplyNowModal';
 import {formatBudget} from '../../utils/currency';
 import {SkeletonInlineJobs} from '../../components/common/SkeletonLoader';
 import axiosInstance from '../../api/axiosInstance';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import {getPrivacyAwareName} from '../../utils/chatUtils';
 
 // ── Categories & Filter Options (aligns with web project) ──────────────────
 const CATEGORIES = [
@@ -65,8 +68,12 @@ const SORT_OPTIONS = [
 ];
 
 export default function FreelancerSearchScreen() {
-  const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const {width} = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isWide = width >= 600;
+  // Job cards: one column on phones, two on tablets.
+  const numColumns = isWide ? 2 : 1;
   const queryClient = useQueryClient();
   // Notifications / agency proposals open a specific job: FreelancerSearch {jobId}.
   const deepLinkJobId: string | undefined = route.params?.jobId;
@@ -227,7 +234,8 @@ export default function FreelancerSearchScreen() {
   const renderJobCard = ({item}: {item: any}) => {
     const isSaved = savedJobIds.has(item._id);
     const budget = item.budget ? formatBudget(item.budget, item.currency) : 'Not specified';
-    const clientName = item.clientInfo?.name || 'Anonymous';
+    // Freelancers see client initials only.
+    const clientName = item.clientInfo?.name ? getPrivacyAwareName({name: item.clientInfo.name, role: 'client'}, 'freelancer') : 'Anonymous';
     const clientRating = item.clientInfo?.rating ?? 0;
     
     // Convert first/last name to initials
@@ -239,13 +247,16 @@ export default function FreelancerSearchScreen() {
       .join('') || '??';
 
     return (
-      <TouchableOpacity style={styles.card} activeOpacity={0.9} onPress={() => handleCardPress(item)}>
+      <TouchableOpacity
+        style={[styles.card, numColumns > 1 && styles.cardInGrid]}
+        activeOpacity={0.9}
+        onPress={() => handleCardPress(item)}>
         <View style={styles.cardHeader}>
           <View style={styles.clientRow}>
             <View style={styles.clientAvatar}>
               <Text style={styles.clientAvatarText}>{initials}</Text>
             </View>
-            <View>
+            <View style={styles.clientText}>
               <Text style={styles.clientName} numberOfLines={1}>{clientName}</Text>
               {clientRating > 0 && (
                 <View style={styles.ratingRow}>
@@ -258,6 +269,8 @@ export default function FreelancerSearchScreen() {
           <TouchableOpacity
             style={styles.bookmarkBtn}
             onPress={() => handleToggleSave(item._id)}
+            accessibilityRole="button"
+            accessibilityLabel={isSaved ? 'Unsave job' : 'Save job'}
             disabled={toggleSaveMutation.isPending}>
             <Icon
               name={isSaved ? 'bookmark' : 'bookmark'}
@@ -272,11 +285,11 @@ export default function FreelancerSearchScreen() {
         <Text style={styles.jobDesc} numberOfLines={2}>{item.description}</Text>
 
         <View style={styles.budgetDurationRow}>
-          <View>
+          <View style={styles.budgetCol}>
             <Text style={styles.label}>BUDGET</Text>
             <Text style={styles.budget}>{budget}</Text>
           </View>
-          <View style={{alignItems: 'flex-end'}}>
+          <View style={{alignItems: 'flex-end', flexShrink: 1}}>
             <Text style={styles.label}>POSTED</Text>
             <Text style={styles.postedText}>{item.timePosted || 'Recent'}</Text>
           </View>
@@ -311,12 +324,11 @@ export default function FreelancerSearchScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Search Header */}
+      <ScreenHeader title="Find Jobs" applyTopInset={false} />
+
+      {/* Search bar */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <View style={styles.searchBox}>
+        <View style={[styles.searchBox, isWide && styles.wideContent]}>
           <Icon name="search" size={16} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
             placeholder="Search projects..."
@@ -324,10 +336,15 @@ export default function FreelancerSearchScreen() {
             value={searchInput}
             onChangeText={setSearchInput}
             onSubmitEditing={handleSearchSubmit}
+            returnKeyType="search"
             style={styles.searchInput}
           />
           {searchInput.length > 0 && (
-            <TouchableOpacity onPress={() => {setSearchInput(''); setSearch(''); setPage(1);}} style={styles.clearSearchBtn}>
+            <TouchableOpacity
+              onPress={() => {setSearchInput(''); setSearch(''); setPage(1);}}
+              style={styles.clearSearchBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search">
               <Icon name="x" size={16} color={Colors.textMuted} />
             </TouchableOpacity>
           )}
@@ -390,7 +407,7 @@ export default function FreelancerSearchScreen() {
 
       {/* Main List */}
       {isLoading ? (
-        <View style={{flex: 1, padding: Spacing.lg}}>
+        <View style={[{flex: 1, padding: Spacing.lg}, isWide && styles.wideContent]}>
           <SkeletonInlineJobs count={3} />
         </View>
       ) : isError && jobsList.length === 0 ? (
@@ -428,7 +445,12 @@ export default function FreelancerSearchScreen() {
           data={jobsList}
           keyExtractor={item => item._id}
           renderItem={renderJobCard}
-          contentContainerStyle={styles.listContent}
+          key={numColumns}
+          numColumns={numColumns}
+          columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
+          contentContainerStyle={[styles.listContent, isWide && styles.wideContent]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
@@ -462,7 +484,7 @@ export default function FreelancerSearchScreen() {
       {/* Picker Modal overlay */}
       <Modal visible={activePicker != null} transparent animationType="fade" onRequestClose={() => setActivePicker(null)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setActivePicker(null)}>
-          <View style={styles.pickerCard}>
+          <View style={[styles.pickerCard, {paddingBottom: 24 + insets.bottom}]}>
             <View style={styles.pickerHeader}>
               <Text style={styles.pickerTitle}>
                 {activePicker === 'category' && 'Select Category'}
@@ -470,7 +492,11 @@ export default function FreelancerSearchScreen() {
                 {activePicker === 'duration' && 'Select Project Duration'}
                 {activePicker === 'sort' && 'Sort By'}
               </Text>
-              <TouchableOpacity onPress={() => setActivePicker(null)}>
+              <TouchableOpacity
+                onPress={() => setActivePicker(null)}
+                style={styles.pickerCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close">
                 <Icon name="x" size={18} color={Colors.text} />
               </TouchableOpacity>
             </View>
@@ -587,24 +613,21 @@ export default function FreelancerSearchScreen() {
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
     backgroundColor: Colors.white,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
-    gap: Spacing.sm,
   },
-  backBtn: {padding: 6},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   searchBox: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f1f5f9',
     borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.md,
-    height: 42,
+    paddingLeft: Spacing.md,
+    paddingRight: Spacing.xs,
+    minHeight: 44,
   },
   searchIcon: {marginRight: 8},
   searchInput: {
@@ -614,7 +637,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     padding: 0,
   },
-  clearSearchBtn: {padding: 4},
+  clearSearchBtn: {width: 40, height: 40, justifyContent: 'center', alignItems: 'center'},
 
   filterBar: {
     backgroundColor: Colors.white,
@@ -632,6 +655,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    minHeight: 44,
     gap: 4,
     marginRight: 6,
   },
@@ -652,6 +676,8 @@ const styles = StyleSheet.create({
   },
   clearFiltersBtn: {
     justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
   },
@@ -672,6 +698,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray200,
     ...Shadows.sm,
   },
+  cardInGrid: {flex: 1, maxWidth: '49%'},
+  gridRow: {gap: Spacing.md},
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -679,6 +707,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   clientRow: {flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1},
+  clientText: {flex: 1, minWidth: 0},
   clientAvatar: {
     width: 36,
     height: 36,
@@ -691,7 +720,7 @@ const styles = StyleSheet.create({
   clientName: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold, color: '#475569'},
   ratingRow: {flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 1},
   ratingText: {fontFamily: Fonts.family, fontSize: 10, fontWeight: Typography.bold, color: '#eab308'},
-  bookmarkBtn: {padding: 6},
+  bookmarkBtn: {width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginRight: -10},
   bookmarkIconActive: {color: Colors.accent},
 
   jobTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 4},
@@ -699,6 +728,7 @@ const styles = StyleSheet.create({
 
   budgetDurationRow: {
     flexDirection: 'row',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#EEF2FF',
@@ -706,6 +736,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     marginBottom: Spacing.md,
   },
+  budgetCol: {flexShrink: 1},
   label: {fontFamily: Fonts.family, fontSize: 8, fontWeight: Typography.bold, color: Colors.accentNavy, letterSpacing: 0.5, marginBottom: 2},
   budget: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.accent},
   postedText: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold, color: '#475569'},
@@ -722,6 +753,8 @@ const styles = StyleSheet.create({
   // Pagination
   paginationRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: Spacing.md,
@@ -736,6 +769,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    minHeight: 44,
     gap: 4,
     ...Shadows.sm,
   },
@@ -770,6 +804,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentNavy,
     paddingHorizontal: 20,
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
   },
   emptyResetBtnText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold},
@@ -786,17 +822,22 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     maxHeight: '60%',
     paddingBottom: 24,
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
+  pickerCloseBtn: {width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginRight: -12},
   pickerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 16,
+    paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
-  pickerTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: '#1B365D'},
+  pickerTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: '#1B365D', flex: 1},
   pickerScroll: {padding: Spacing.md},
   pickerItem: {
     paddingVertical: 14,

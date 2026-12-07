@@ -64,6 +64,9 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: Spacing.base,

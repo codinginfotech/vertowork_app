@@ -13,7 +13,6 @@ import {
   View,
   Animated,
   StyleSheet,
-  useWindowDimensions,
 } from 'react-native';
 import {Colors, BorderRadius, Spacing} from '../../theme';
 
@@ -127,12 +126,12 @@ export function SkeletonCard({children, style}: SkeletonCardProps) {
 
 /* ─── Skeleton: Job Card (matches RecommendedJobCard) ───────── */
 export function SkeletonJobCard() {
-  const {width} = useWindowDimensions();
+  // Percentages of the card, not of the window, so it fits phones and tablets alike.
   return (
     <SkeletonCard>
       {/* Title row */}
       <View style={skeletonStyles.row}>
-        <SkeletonBox width={width * 0.55} height={18} borderRadius={BorderRadius.xs} />
+        <SkeletonBox width="55%" height={18} borderRadius={BorderRadius.xs} />
         <SkeletonBox width={70} height={18} borderRadius={BorderRadius.sm} />
       </View>
       {/* Category pill */}
@@ -178,7 +177,7 @@ export function SkeletonHeader() {
   return (
     <View style={[skeletonStyles.row, {marginBottom: Spacing.lg}]}>
       <SkeletonCircle size={52} />
-      <View style={{marginLeft: 12}}>
+      <View style={{marginLeft: 12, flex: 1}}>
         <SkeletonText width={90} height={13} />
         <SkeletonText width={140} height={22} style={{marginTop: 6}} />
       </View>

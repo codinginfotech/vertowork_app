@@ -27,6 +27,7 @@ import {pick, types as docTypes, isErrorWithCode, errorCodes} from '@react-nativ
 import Video from 'react-native-video';
 import {API_BASE_URL} from '../../config/env';
 import {getCurrencySymbol} from '../../utils/currency';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 export interface ApplyJob {
   id: string;
@@ -64,6 +65,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
   const {data: membershipStatus} = useGetFreelancerMembershipStatus();
   const {data: videosData} = useGetResumeVideosByUserId(user?.id || '');
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
 
   const [bidAmount, setBidAmount] = useState('');
   const [coverLetter, setCoverLetter] = useState('');
@@ -398,7 +400,9 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
         onRequestClose={() => setPlayingVideoUrl(null)}>
         <View style={{flex: 1, backgroundColor: '#000'}}>
           <TouchableOpacity
-            style={{position: 'absolute', top: 44, right: 20, zIndex: 10, padding: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 20}}
+            style={{position: 'absolute', top: insets.top + 12, right: 20, zIndex: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22}}
+            accessibilityRole="button"
+            accessibilityLabel="Close video"
             onPress={() => setPlayingVideoUrl(null)}>
             <Icon name="x" size={22} color="#fff" />
           </TouchableOpacity>
@@ -441,7 +445,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
 
           {/* Header */}
           <View style={styles.sheetHeader}>
-            <View>
+            <View style={styles.sheetHeaderText}>
               <Text style={styles.sheetTitle}>Submit Proposal</Text>
               <Text style={styles.sheetSub} numberOfLines={1}>
                 {job?.title}
@@ -450,6 +454,8 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             <TouchableOpacity
               style={styles.closeBtn}
               onPress={handleClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
               disabled={loading}>
               <Text style={styles.closeBtnText}>✕</Text>
             </TouchableOpacity>
@@ -469,7 +475,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             style={styles.body}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.bodyContent}>
+            contentContainerStyle={[styles.bodyContent, {paddingBottom: Spacing.lg + insets.bottom}]}>
 
             {/* Bid Amount */}
             <Text style={styles.fieldLabel}>Your Bid Amount *</Text>
@@ -593,7 +599,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
                     </View>
                   ) : (
                     <View style={styles.videosContainer}>
-                      <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm}}>
+                      <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm}}>
                         <Text style={styles.selectVideoHelp}>Attach an elevator pitch video to stand out:</Text>
                         {videos.length < 3 && !inlineUploadVisible && (
                           <TouchableOpacity
@@ -810,6 +816,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     maxHeight: '88%',
     minHeight: '55%',
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     // top shadow
     shadowColor: '#000',
     shadowOffset: {width: 0, height: -4},
@@ -838,6 +848,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
+  sheetHeaderText: {flex: 1, minWidth: 0, paddingRight: Spacing.sm},
   sheetTitle: {
     fontFamily: Fonts.family,
     fontSize: Typography.lg,
@@ -849,12 +860,11 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     color: Colors.textSecondary,
     marginTop: 2,
-    maxWidth: 240,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.gray100,
     justifyContent: 'center',
     alignItems: 'center',
@@ -911,6 +921,9 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderRadius: 10,
     paddingVertical: 12,
+    paddingHorizontal: Spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
   },
@@ -958,6 +971,8 @@ const styles = StyleSheet.create({
   durationChip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: Colors.gray200,
@@ -982,6 +997,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentNavy,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 8,
   },
   upgradeBtnText: {
@@ -1110,6 +1127,8 @@ const styles = StyleSheet.create({
   /* Cancel */
   cancelBtn: {
     marginTop: Spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: Spacing.sm,
   },
@@ -1152,6 +1171,8 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   addProfileVideoText: {
     fontFamily: Fonts.family,
@@ -1172,6 +1193,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: Spacing.sm,
     fontWeight: Typography.medium,
+    flexShrink: 1,
   },
   videoSelectBtn: {
     flexDirection: 'row',
@@ -1181,6 +1203,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray200,
     borderRadius: BorderRadius.sm,
     padding: Spacing.sm,
+    minHeight: 48,
     marginBottom: Spacing.xs,
   },
   videoSelectBtnActive: {
@@ -1229,6 +1252,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#ea580c',
     borderRadius: BorderRadius.sm,
     paddingVertical: Spacing.xs,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   upgradeVideoBtnText: {
@@ -1241,6 +1266,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentGlow,
     paddingHorizontal: 8,
     paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.sm,
   },
   inlineUploadBtnText: {
@@ -1269,7 +1296,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray300,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.sm,
-    height: 36,
+    minHeight: 44,
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: Colors.text,
@@ -1277,6 +1304,7 @@ const styles = StyleSheet.create({
   },
   inlineUploadActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: Spacing.sm,
     marginTop: Spacing.md,
@@ -1284,6 +1312,8 @@ const styles = StyleSheet.create({
   cancelInlineBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.gray300,
@@ -1297,6 +1327,7 @@ const styles = StyleSheet.create({
   confirmInlineBtn: {
     paddingHorizontal: 14,
     paddingVertical: 6,
+    minHeight: 44,
     borderRadius: BorderRadius.md,
     backgroundColor: Colors.accent,
     justifyContent: 'center',
@@ -1327,6 +1358,8 @@ const styles = StyleSheet.create({
   changeFileBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accentGlow,
   },
@@ -1345,6 +1378,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderRadius: BorderRadius.md,
     paddingVertical: 12,
+    minHeight: 44,
     backgroundColor: Colors.accentGlow,
     gap: 8,
   },

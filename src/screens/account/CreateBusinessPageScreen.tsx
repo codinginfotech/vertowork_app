@@ -19,13 +19,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useAccountSwitch, useBusinessPages } from '../../hooks/useAccount';
 import { checkBusinessPageName, createBusinessPage } from '../../api/accountApi';
 import { apiErrorText } from '../../api/agencyApi';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const WHY = [
   { icon: 'briefcase', title: 'Post Jobs & Hire Top Talent', desc: 'Access a wide pool of skilled professionals.' },
@@ -35,7 +35,6 @@ const WHY = [
 ];
 
 export default function CreateBusinessPageScreen() {
-  const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const user = useAuthStore(s => s.user);
   const { switchAccount, switching } = useAccountSwitch();
@@ -117,14 +116,8 @@ export default function CreateBusinessPageScreen() {
       : '';
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Icon name="arrow-left" size={22} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>New Client Account</Text>
-        <View style={{ width: 22 }} />
-      </View>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScreenHeader title="New Client Account" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.h1}>Create Your</Text>
@@ -213,17 +206,8 @@ export default function CreateBusinessPageScreen() {
 
 export const formStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  topTitle: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
-  content: { padding: Spacing.lg, paddingBottom: Spacing['4xl'] },
+  // Centred and capped on tablets so the form stays readable.
+  content: { padding: Spacing.lg, paddingBottom: Spacing['4xl'], width: '100%', maxWidth: 640, alignSelf: 'center' },
   h1: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.extrabold, color: Colors.accentNavy },
   h2: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text, marginTop: Spacing['2xl'], marginBottom: Spacing.md },
   lead: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: Spacing.sm, marginBottom: Spacing.lg, lineHeight: 20 },
@@ -235,6 +219,7 @@ export const formStyles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: Spacing.md,
     paddingVertical: Platform.OS === 'ios' ? 12 : 8,
+    minHeight: 48,
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     color: Colors.text,
@@ -250,7 +235,8 @@ export const formStyles = StyleSheet.create({
     borderRadius: 8,
     marginTop: Spacing.md,
   },
-  submit: { backgroundColor: Colors.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: Spacing.lg },
+  submit: { backgroundColor: Colors.accent, borderRadius: 12, paddingVertical: 14, paddingHorizontal: Spacing.md, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.lg },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 },
   submitDisabled: { opacity: 0.5 },
   submitText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.base },
   notice: { backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 12, padding: Spacing.md },

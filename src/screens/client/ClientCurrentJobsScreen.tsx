@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, useWindowDimensions, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatBudget } from '../../utils/currency';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
@@ -9,6 +9,7 @@ import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import { useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { centeredContent } from './responsiveLayout';
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   active: { bg: '#dcfce7', text: '#16a34a' },
@@ -18,7 +19,6 @@ const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
 };
 
 export default function ClientCurrentJobsScreen() {
-  const { width } = useWindowDimensions();
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -27,6 +27,8 @@ export default function ClientCurrentJobsScreen() {
   const businessId = useActiveBusinessPageId();
   const { data, isLoading, isError, refetch } = useCurrentJobsClients(businessId);
   const jobs = data?.jobs || [];
+
+  const goOverview = () => navigation.navigate('ClientHome', { screen: 'Overview' });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -37,8 +39,8 @@ export default function ClientCurrentJobsScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+        <ScrollView style={styles.container} contentContainerStyle={centeredContent} showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={3} />
         </ScrollView>
       </SafeAreaView>
@@ -48,10 +50,10 @@ export default function ClientCurrentJobsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       {/* Header */}
-      <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+      <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, centeredContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
         <Text style={styles.pageTitle}>Current Jobs</Text>
@@ -72,7 +74,8 @@ export default function ClientCurrentJobsScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          jobs.map((job: any) => {
+          <View style={styles.grid}>
+          {jobs.map((job: any) => {
             const statusKey = (job.status || 'open').toLowerCase();
             const statusStyle = STATUS_COLORS[statusKey] || STATUS_COLORS.open;
             return (
@@ -83,7 +86,7 @@ export default function ClientCurrentJobsScreen() {
                       {job.status || 'Open'}
                     </Text>
                   </View>
-                  <Text style={styles.cardDate}>
+                  <Text style={styles.cardDate} numberOfLines={1}>
                     {job.createdAt ? new Date(job.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
                   </Text>
                 </View>
@@ -150,7 +153,8 @@ export default function ClientCurrentJobsScreen() {
                 </TouchableOpacity>
               </View>
             );
-          })
+          })}
+          </View>
         )}
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -164,29 +168,30 @@ export default function ClientCurrentJobsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
   content: { padding: Spacing.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md },
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
   emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', marginBottom: Spacing.xl, paddingHorizontal: 20 },
-  primaryBtn: { backgroundColor: Colors.accent, borderRadius: BorderRadius.lg, paddingVertical: 14, paddingHorizontal: 32 },
+  primaryBtn: { minHeight: 44, justifyContent: 'center', maxWidth: '100%', backgroundColor: Colors.accent, borderRadius: BorderRadius.lg, paddingVertical: 14, paddingHorizontal: 32 },
   primaryBtnText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.base },
-  card: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
+  card: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  cardHeader: { flexDirection: 'row', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   statusText: { fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold, textTransform: 'capitalize' },
-  cardDate: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted },
+  cardDate: { flexShrink: 1, fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted },
   cardTitle: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 4 },
   cardCategory: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.accent, fontWeight: Typography.medium, marginBottom: 6 },
   cardDesc: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
-  cardMeta: { flexDirection: 'row', gap: Spacing.xl, marginBottom: Spacing.md },
+  cardMeta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.xl, rowGap: Spacing.sm, marginBottom: Spacing.md },
   metaItem: {},
   metaLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
   metaValue: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
   skillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   skillChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   skillChipText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
-  outlineBtn: { borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
+  outlineBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm, borderWidth: 2, borderColor: Colors.accentNavy, borderRadius: BorderRadius.lg, paddingVertical: 12, alignItems: 'center' },
   outlineBtnText: { fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accentNavy },
 });

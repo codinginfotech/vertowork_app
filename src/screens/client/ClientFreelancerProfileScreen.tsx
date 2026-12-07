@@ -7,13 +7,12 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
-  useWindowDimensions,
   Share,
   Modal,
   Alert,
 } from 'react-native';
 import Video from 'react-native-video';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
@@ -21,13 +20,18 @@ import { useProfileDetails, useGetSavedFreelancers, useSaveFreelancer, useGetRes
 import { useRoute, useNavigation } from '@react-navigation/native';
 import HireForJobModal from '../../components/common/HireForJobModal'; // re-trigger TS cache
 import { SkeletonProfile } from '../../components/common/SkeletonLoader';
+import { centeredContent, useResponsiveLayout } from './responsiveLayout';
 
 import { API_BASE_URL, WEB_BASE_URL } from '../../config/env';
 
 export default function ClientFreelancerProfileScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { width } = useWindowDimensions();
+  const { contentWidth, isWide } = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
+  // Video grid: 2 columns on phones, 3 on tablets, inside the 16dp content padding.
+  const videoCols = isWide ? 3 : 2;
+  const videoCardWidth = Math.floor((contentWidth - Spacing.base * 2 - Spacing.md * (videoCols - 1)) / videoCols);
   const { userId } = route.params || {};
 
   const [activeTab, setActiveTab] = useState<'details' | 'videos' | 'podcasts'>('details');
@@ -74,9 +78,9 @@ export default function ClientFreelancerProfileScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <ClientHeader title="Profile" showBack={true} showMenu={false} />
-        <ScrollView showsVerticalScrollIndicator={false}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={centeredContent}>
           <SkeletonProfile />
         </ScrollView>
       </SafeAreaView>
@@ -85,12 +89,12 @@ export default function ClientFreelancerProfileScreen() {
 
   if (isError && !data) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['bottom']}>
         <ClientHeader title="Profile" showBack={true} showMenu={false} />
         <View style={styles.emptyMedia}>
           <Icon name="alert-circle" size={40} color={Colors.gray300} />
           <Text style={styles.emptyMediaTitle}>Couldn't load this profile.</Text>
-          <TouchableOpacity onPress={() => refetch()}>
+          <TouchableOpacity onPress={() => refetch()} style={styles.retryBtn}>
             <Text style={[styles.emptyMediaTitle, { color: Colors.accent }]}>Try again</Text>
           </TouchableOpacity>
         </View>
@@ -114,7 +118,9 @@ export default function ClientFreelancerProfileScreen() {
         onRequestClose={() => setPlayingVideoUrl(null)}>
         <View style={{flex: 1, backgroundColor: '#000'}}>
           <TouchableOpacity
-            style={{position: 'absolute', top: 44, right: 20, zIndex: 10, padding: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 20}}
+            style={{position: 'absolute', top: insets.top + 12, right: 16, zIndex: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22}}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             onPress={() => setPlayingVideoUrl(null)}>
             <Icon name="x" size={22} color="#fff" />
           </TouchableOpacity>
@@ -135,7 +141,7 @@ export default function ClientFreelancerProfileScreen() {
       </Modal>
       <ClientHeader title={name} showBack={true} showMenu={false} />
 
-      <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={centeredContent}>
         {/* Instagram/Premium Profile Header */}
         <View style={styles.premiumHeader}>
           <View style={styles.profileMainRow}>
@@ -171,7 +177,7 @@ export default function ClientFreelancerProfileScreen() {
           {/* Profile basic info */}
           <View style={styles.nameBlock}>
             <View style={styles.titleRow}>
-              <Text style={styles.nameText}>{name}</Text>
+              <Text style={styles.nameText} numberOfLines={2}>{name}</Text>
               {profile.badgeLabel && (
                 <View style={styles.badgeLabelContainer}>
                   <Text style={styles.badgeLabelText}>{profile.badgeLabel}</Text>
@@ -191,14 +197,14 @@ export default function ClientFreelancerProfileScreen() {
           <View style={styles.ctaRow}>
             <TouchableOpacity style={styles.hireBtn} onPress={() => setHireModalVisible(true)}>
               <Icon name="briefcase" size={16} color={Colors.white} style={styles.btnIcon} />
-              <Text style={styles.hireBtnText}>Hire for a Job</Text>
+              <Text style={styles.hireBtnText} numberOfLines={1}>Hire for a Job</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.iconCtaBtn} onPress={handleToggleSave}>
+            <TouchableOpacity style={styles.iconCtaBtn} onPress={handleToggleSave} accessibilityRole="button" accessibilityLabel={isSaved ? 'Saved' : 'Save'}>
               <Icon name="bookmark" size={18} color={isSaved ? Colors.accent : Colors.accentNavy} />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.iconCtaBtn} onPress={handleShare}>
+            <TouchableOpacity style={styles.iconCtaBtn} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share">
               <Icon name="share-2" size={18} color={Colors.accentNavy} />
             </TouchableOpacity>
           </View>
@@ -279,7 +285,7 @@ export default function ClientFreelancerProfileScreen() {
                     return (
                       <TouchableOpacity
                         key={video.id || index}
-                        style={[styles.videoCard, { width: (width - 48) / 2 }]}
+                        style={[styles.videoCard, { width: videoCardWidth }]}
                         onPress={() => setPlayingVideoUrl(videoSrc)}>
                         <View style={styles.thumbnailWrap}>
                           {video.thumbnail ? (
@@ -316,10 +322,10 @@ export default function ClientFreelancerProfileScreen() {
                       <Icon name="mic" size={20} color={Colors.white} />
                     </View>
                     <View style={styles.podcastInfo}>
-                      <Text style={styles.podcastTitle}>{podcast.title || 'Untitled Podcast'}</Text>
+                      <Text style={styles.podcastTitle} numberOfLines={2}>{podcast.title || 'Untitled Podcast'}</Text>
                       <Text style={styles.podcastDuration}>{podcast.duration || '00:00'}</Text>
                     </View>
-                    <TouchableOpacity style={styles.podcastPlay}>
+                    <TouchableOpacity style={styles.podcastPlay} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel="Play">
                       <Icon name="play" size={16} color={Colors.accent} />
                     </TouchableOpacity>
                   </View>
@@ -370,7 +376,12 @@ const styles = StyleSheet.create({
   profileMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xl,
+    gap: Spacing.lg,
+  },
+  retryBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
   },
   avatarContainer: {
     position: 'relative',
@@ -409,7 +420,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
   },
   statBox: {
+    flexShrink: 1,
     alignItems: 'center',
+    paddingHorizontal: 2,
   },
   statValue: {
     fontFamily: Fonts.family,
@@ -428,10 +441,12 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.xs,
   },
   nameText: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.lg,
     fontWeight: Typography.bold,
@@ -477,7 +492,9 @@ const styles = StyleSheet.create({
   },
   hireBtn: {
     flex: 1,
-    height: 44,
+    minWidth: 0,
+    minHeight: 44,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -513,6 +530,8 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 14,
     alignItems: 'center',
   },
@@ -581,6 +600,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   historyText: {
+    flex: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.text,
@@ -689,6 +709,8 @@ const styles = StyleSheet.create({
   },
   podcastInfo: {
     flex: 1,
+    minWidth: 0,
+    marginRight: Spacing.sm,
   },
   podcastTitle: {
     fontFamily: Fonts.family,
@@ -703,9 +725,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   podcastPlay: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: Colors.accentGlow,
     justifyContent: 'center',
     alignItems: 'center',

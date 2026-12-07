@@ -13,6 +13,8 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
@@ -117,17 +119,17 @@ export default function DisputeModal({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <View style={styles.container}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+          <TouchableOpacity onPress={handleClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
             <Icon name="x" size={20} color={Colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>File a Dispute</Text>
-          <View style={{ width: 36 }} />
+          <Text style={styles.headerTitle} numberOfLines={1}>File a Dispute</Text>
+          <View style={{ width: 44 }} />
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.form}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
           {/* Warning */}
           <View style={styles.warningBox}>
             <Icon name="alert-triangle" size={16} color='#92400E' />
@@ -221,7 +223,7 @@ export default function DisputeModal({
             )}
           </TouchableOpacity>
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -235,27 +237,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: 14,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 8,
     backgroundColor: Colors.white,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.gray100,
     justifyContent: 'center',
     alignItems: 'center',
   },
   headerTitle: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     fontWeight: Typography.bold,
     color: Colors.text,
   },
   form: {
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     padding: Spacing.base,
     gap: 10,
     paddingBottom: 40,
@@ -305,6 +312,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   option: {
+    minHeight: 36,
+    justifyContent: 'center',
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: BorderRadius.full,

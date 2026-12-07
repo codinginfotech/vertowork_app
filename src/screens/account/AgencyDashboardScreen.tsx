@@ -13,7 +13,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,6 +23,7 @@ import { useFreelancerPlans } from '../../hooks/usePayment';
 import type { MyAgency } from '../../api/agencyApi';
 import AgencyLogo, { AgencyTag } from '../../components/account/AgencyLogo';
 import FreelancerDrawer from '../../components/common/FreelancerDrawer';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 import { agencyStyles as s, Btn, NoPermission, SectionTitle } from '../../components/agency/TeamUi';
 import AgencyTeamSection from '../../components/agency/AgencyTeamSection';
 import AgencyPermissionsSection from '../../components/agency/AgencyPermissionsSection';
@@ -55,24 +55,30 @@ export default function AgencyDashboardScreen() {
 
   const openPublic = () => agency && navigation.navigate('AgencyProfile', { slug: agency.slug });
 
+  // Tab home in agency mode: the menu sits where pushed screens show the back arrow.
   const header = (
-    <View style={styles.header}>
-      <TouchableOpacity testID="open-menu" accessibilityLabel="Open menu" onPress={() => setDrawerOpen(true)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-        <Icon name="menu" size={22} color={Colors.text} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle} numberOfLines={1}>{agency?.name || active?.name || 'Agency'}</Text>
-      <TouchableOpacity onPress={() => navigation.navigate('Notifications')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-        <Icon name="bell" size={20} color={Colors.text} />
-      </TouchableOpacity>
-    </View>
+    <ScreenHeader
+      title={agency?.name || active?.name || 'Agency'}
+      left={
+        <TouchableOpacity
+          testID="open-menu"
+          accessibilityRole="button"
+          accessibilityLabel="Open menu"
+          onPress={() => setDrawerOpen(true)}
+          style={styles.menuBtn}>
+          <Icon name="menu" size={22} color={Colors.accentNavy} />
+        </TouchableOpacity>
+      }
+      right={<HeaderIconButton icon="bell" label="Notifications" onPress={() => navigation.navigate('Notifications')} />}
+    />
   );
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
         <ActivityIndicator color={Colors.accent} style={{ marginTop: 40 }} />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -81,9 +87,9 @@ export default function AgencyDashboardScreen() {
   // Any other failure (offline, timeout, 5xx) can be retried.
   if (gone || !agency) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
-        <View style={{ padding: Spacing.xl, alignItems: 'center', gap: Spacing.md }}>
+        <ScrollView contentContainerStyle={[styles.content, { padding: Spacing.xl, alignItems: 'center', gap: Spacing.md }]}>
           <Icon name={gone ? 'briefcase' : 'wifi-off'} size={34} color={Colors.accentNavy} />
           <Text style={s.strong}>{gone ? "This agency isn't available" : "Couldn't load the agency"}</Text>
           <Text style={[s.body, { textAlign: 'center' }]}>
@@ -98,9 +104,9 @@ export default function AgencyDashboardScreen() {
             loading={!!switching}
             onPress={() => switchAccount({ kind: 'freelancer' })}
           />
-        </View>
+        </ScrollView>
         <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -146,10 +152,10 @@ export default function AgencyDashboardScreen() {
   })();
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={styles.container}>
       {header}
       <ScrollView
-        contentContainerStyle={{ padding: Spacing.base, paddingBottom: Spacing['4xl'] }}
+        contentContainerStyle={[styles.content, { padding: Spacing.base, paddingBottom: Spacing['4xl'] }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -178,7 +184,7 @@ export default function AgencyDashboardScreen() {
         {content}
       </ScrollView>
       <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -198,7 +204,7 @@ function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency
           {agency.location ? (
             <View style={[s.row, { gap: 4, marginTop: 2 }]}>
               <Icon name="map-pin" size={12} color={Colors.gray500} />
-              <Text style={s.muted}>{agency.location}</Text>
+              <Text style={[s.muted, { flexShrink: 1 }]} numberOfLines={1}>{agency.location}</Text>
             </View>
           ) : null}
         </View>
@@ -209,7 +215,7 @@ function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency
         <Stat value={bids == null ? '…' : String(bids)} label="Agency bids" />
       </View>
       <View style={styles.planBox}>
-        <View style={{ flex: 1 }}>
+        <View style={styles.planText}>
           <Text style={s.muted}>Plan</Text>
           <Text style={s.strong}>{plan?.isPlus ? '👑 Agency Plus' : 'Agency Basic'}</Text>
           <Text style={s.muted}>
@@ -234,8 +240,8 @@ function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={[s.strong, { textTransform: 'capitalize' }]}>{value}</Text>
-      <Text style={s.muted}>{label}</Text>
+      <Text style={[s.strong, { textTransform: 'capitalize' }]} numberOfLines={1}>{value}</Text>
+      <Text style={[s.muted, { textAlign: 'center' }]} numberOfLines={2}>{label}</Text>
     </View>
   );
 }
@@ -258,15 +264,15 @@ function AgencyOverview({ agency, memberCount, onOpen }: { agency: MyAgency; mem
       />
       <View style={s.card}>
         <View style={[s.row, { justifyContent: 'space-between', marginBottom: 8 }]}>
-          <Text style={s.strong}>Set up your agency</Text>
+          <Text style={[s.strong, { flexShrink: 1 }]}>Set up your agency</Text>
           <Text style={s.muted}>{done} of {steps.length} done</Text>
         </View>
         {steps.map(st => (
-          <TouchableOpacity key={st.label} style={[s.row, { paddingVertical: 7 }]} onPress={() => onOpen(st.section)}>
+          <TouchableOpacity key={st.label} style={[s.row, { paddingVertical: 7, minHeight: 44 }]} onPress={() => onOpen(st.section)}>
             <View style={[styles.check, st.done && styles.checkDone]}>
               {st.done ? <Icon name="check" size={12} color={Colors.white} /> : null}
             </View>
-            <Text style={[s.body, st.done && { color: Colors.gray400 }]}>{st.label}</Text>
+            <Text style={[s.body, { flex: 1 }, st.done && { color: Colors.gray400 }]}>{st.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -277,22 +283,14 @@ function AgencyOverview({ agency, memberCount, onOpen }: { agency: MyAgency; mem
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.primaryLight },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  headerTitle: { flex: 1, fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
+  menuBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  // Centred and capped on tablets so cards stay readable.
+  content: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   name: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text, marginBottom: 4 },
-  stat: { flex: 1, alignItems: 'center', backgroundColor: Colors.primaryLight, borderRadius: 10, paddingVertical: 8 },
-  planBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.gray200 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray200, marginRight: 6 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: Colors.primaryLight, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 4 },
+  planBox: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.gray200 },
+  planText: { flex: 1, minWidth: 160 },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray200, marginRight: 6 },
   chipActive: { backgroundColor: Colors.accentNavy, borderColor: Colors.accentNavy },
   chipText: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.text },
   chipTextActive: { color: Colors.white, fontWeight: Typography.semibold },

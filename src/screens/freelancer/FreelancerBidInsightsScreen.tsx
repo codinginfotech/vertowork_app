@@ -9,11 +9,12 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useBidInsights} from '../../hooks/useProfile';
 import {SkeletonBidInsights} from '../../components/common/SkeletonLoader';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import {getPrivacyAwareName} from '../../utils/chatUtils';
 
 type BidStatus = 'pending' | 'accepted' | 'rejected' | string;
 
@@ -60,13 +61,11 @@ export default function FreelancerBidInsightsScreen() {
   const pagination = data?.pagination;
   const summary = data?.summary;
 
+  // Tab screen: the back arrow returns to the Overview tab (the home).
   const handleBack = () => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate('Overview');
-    }
+    navigation.navigate('FreelancerHome', {screen: 'Overview'});
   };
+  const isWide = width >= 600;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -76,21 +75,18 @@ export default function FreelancerBidInsightsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Bid Insights</Text>
-      </View>
+      <ScreenHeader title="Bid Insights" onBack={handleBack} applyTopInset={false} />
 
       {isLoading && page === 1 ? (
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={isWide && styles.wideContent}
+          showsVerticalScrollIndicator={false}>
           <SkeletonBidInsights />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
 
@@ -98,7 +94,11 @@ export default function FreelancerBidInsightsScreen() {
 
         {/* Summary Cards */}
         {summary && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.summaryScroll}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.summaryScroll}
+            contentContainerStyle={styles.summaryScrollContent}>
             <View style={[styles.summaryCard, {backgroundColor: '#eff6ff'}]}>
               <Text style={styles.summaryValue}>{summary.total || 0}</Text>
               <Text style={styles.summaryLabel}>Total Bids</Text>
@@ -198,7 +198,7 @@ export default function FreelancerBidInsightsScreen() {
                 {/* Client Row */}
                 <View style={styles.clientRow}>
                   <Text style={styles.clientFlag}>{getFlag(bid.clientInformation?.country)}</Text>
-                  <Text style={styles.clientNameText}>{bid.clientInformation?.name || 'Client'}</Text>
+                  <Text style={styles.clientNameText} numberOfLines={1}>{bid.clientInformation?.name ? getPrivacyAwareName({name: bid.clientInformation.name, role: 'client'}, 'freelancer') : 'Client'}</Text>
                   {(bid.clientInformation?.rating ?? 0) > 0 && (
                     <Text style={styles.clientRating}>⭐ {bid.clientInformation.rating}</Text>
                   )}
@@ -251,26 +251,7 @@ export default function FreelancerBidInsightsScreen() {
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   scrollContent: {padding: Spacing.lg},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-    marginLeft: Spacing.md,
-  },
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   loader: {flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryLight},
   loaderText: {marginTop: 12, color: Colors.textSecondary, fontFamily: Fonts.family, fontSize: Typography.sm},
   pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text},
@@ -278,12 +259,13 @@ const styles = StyleSheet.create({
 
   // Summary
   summaryScroll: {marginBottom: Spacing.md},
-  summaryCard: {borderRadius: BorderRadius.xl, padding: Spacing.md, marginRight: Spacing.sm, alignItems: 'center', minWidth: 80, borderWidth: 1, borderColor: Colors.gray200},
+  summaryScrollContent: {flexGrow: 1},
+  summaryCard: {borderRadius: BorderRadius.xl, padding: Spacing.md, marginRight: Spacing.sm, alignItems: 'center', minWidth: 80, flexGrow: 1, borderWidth: 1, borderColor: Colors.gray200},
   summaryValue: {fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.text},
   summaryLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2},
 
   avgBidCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, flexDirection: 'row', padding: Spacing.lg, marginBottom: Spacing.lg, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
-  avgBidCol: {flex: 1, alignItems: 'center'},
+  avgBidCol: {flex: 1, alignItems: 'center', paddingHorizontal: 4},
   avgBidDivider: {width: 1, backgroundColor: Colors.gray200},
   avgBidLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, marginBottom: 4},
   avgBidValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
@@ -307,9 +289,9 @@ const styles = StyleSheet.create({
   bidInfoLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginBottom: 2},
   bidInfoValue: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
 
-  clientRow: {flexDirection: 'row', alignItems: 'center', gap: Spacing.xs},
+  clientRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs},
   clientFlag: {fontFamily: Fonts.family, fontSize: 20},
-  clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium, flex: 1},
+  clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium, flexGrow: 1, flexShrink: 1, minWidth: 80},
   clientRating: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.text},
   jobsPosted: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
 
@@ -318,8 +300,8 @@ const styles = StyleSheet.create({
   chatBadgeText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#3b82f6', fontWeight: Typography.medium},
 
   // Pagination
-  pagination: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
-  pageBtn: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
+  pagination: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
+  pageBtn: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
   pageBtnDisabled: {opacity: 0.5},
   pageBtnText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
   pageInfo: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},

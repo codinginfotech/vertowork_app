@@ -9,7 +9,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Dimensions,
   TouchableWithoutFeedback,
   ScrollView,
   useWindowDimensions,
@@ -18,12 +17,14 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useGetClientMembershipStatus } from '../../hooks/useProfile';
 import AccountSwitchCard from '../account/AccountSwitchCard';
 
-const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.82, 320);
+// 82% of the window, capped at 320dp (read live so rotation / split-screen is right).
+const MAX_DRAWER_WIDTH = 320;
 
 interface ClientDrawerProps {
   visible: boolean;
@@ -74,6 +75,8 @@ const MENU_SECTIONS = [
 
 export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const drawerWidth = Math.min(width * 0.82, MAX_DRAWER_WIDTH);
   const navigation = useNavigation<any>();
   const { user, clearAuth } = useAuthStore();
   const { data: statusData } = useGetClientMembershipStatus();
@@ -83,7 +86,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
 
   const [showSelf, setShowSelf] = React.useState(visible);
 
-  const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const slideAnim = useRef(new Animated.Value(-MAX_DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -105,7 +108,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
     } else {
       Animated.parallel([
         Animated.timing(slideAnim, {
-          toValue: -DRAWER_WIDTH,
+          toValue: -drawerWidth,
           duration: 220,
           useNativeDriver: true,
         }),
@@ -118,7 +121,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
         setShowSelf(false);
       });
     }
-  }, [visible, slideAnim, backdropAnim]);
+  }, [visible, slideAnim, backdropAnim, drawerWidth]);
 
   // Android back closes the open menu instead of leaving the screen.
   useEffect(() => {
@@ -201,10 +204,10 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
       </TouchableWithoutFeedback>
 
       {/* Drawer panel */}
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: slideAnim }] }]}>
+      <Animated.View style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: slideAnim }] }]}>
         <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} bounces={false}>
           {/* User header */}
-          <View style={styles.userHeader}>
+          <View style={[styles.userHeader, { paddingTop: insets.top + 24 }]}>
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarText}>{getInitials(user?.name || 'User')}</Text>
             </View>
@@ -252,7 +255,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
                       color={item.accent ? Colors.white : '#1B365D'}
                     />
                   </View>
-                  <Text style={[
+                  <Text numberOfLines={2} style={[
                     styles.menuItemLabel,
                     item.accent && styles.menuItemLabelAccent,
                   ]}>
@@ -267,7 +270,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
         </ScrollView>
 
         {/* ── Sign Out Footer — always visible at bottom ── */}
-        <View style={styles.signOutFooter}>
+        <View style={[styles.signOutFooter, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>
           <View style={styles.signOutDivider} />
           <TouchableOpacity
             onPressIn={handleSignOutPressIn}
@@ -306,7 +309,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
     backgroundColor: Colors.white,
     ...Shadows.lg,
     elevation: 20,
@@ -338,6 +340,8 @@ const styles = StyleSheet.create({
   userEmail: { color: 'rgba(255,255,255,0.65)', fontFamily: Fonts.family, fontSize: Typography.xs, marginTop: 2 },
   planBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,

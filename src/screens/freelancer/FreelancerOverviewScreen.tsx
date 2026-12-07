@@ -29,6 +29,7 @@ import FreelancerDrawer from '../../components/common/FreelancerDrawer';
 import {useNavigation} from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNotificationsUnreadCount} from '../../hooks/useNotifications';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 const getInitials = (name: string) => {
@@ -208,24 +209,64 @@ export default function FreelancerOverviewScreen() {
     setApplyingJobId(null);
   };
 
+  /* ── Layout ─────────────────────────────────────────────── */
+  const isWide = width >= 600;
+  // Recommended jobs: one column on phones, two side by side on tablets.
+  const jobColumns = isWide ? 2 : 1;
+
+  /* Home tab: the menu sits where other screens have the back arrow. */
+  const menuButton = (
+    <TouchableOpacity
+      onPress={() => setDrawerOpen(true)}
+      style={styles.headerIconBtn}
+      testID="open-menu"
+      accessibilityRole="button"
+      accessibilityLabel="Open menu">
+      <Icon name="menu" size={22} color={Colors.accentNavy} />
+    </TouchableOpacity>
+  );
+
+  const bellButton = (
+    <TouchableOpacity
+      style={styles.headerIconBtn}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel="Notifications"
+      onPress={() => navigation.navigate('Notifications')}>
+      <Icon name="bell" size={20} color={Colors.accentNavy} />
+      {unreadCount > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </Text>
+        </View>
+      )}
+    </TouchableOpacity>
+  );
+
   /* ── Skeleton loader screen ─────────────────────────────── */
   if (profileLoading) {
     return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{paddingBottom: 32}}
-        showsVerticalScrollIndicator={false}>
-        <SkeletonDashboard />
-      </ScrollView>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ScreenHeader left={menuButton} right={bellButton} applyTopInset={false} />
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={[{paddingBottom: 32}, isWide && styles.wideContent]}
+          showsVerticalScrollIndicator={false}>
+          <SkeletonDashboard />
+        </ScrollView>
+        <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      </SafeAreaView>
     );
   }
 
   /* ─────────────────────────────────────────────────────────── */
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <ScreenHeader left={menuButton} right={bellButton} applyTopInset={false} />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -235,39 +276,21 @@ export default function FreelancerOverviewScreen() {
           />
         }>
 
-        {/* ── Header ── */}
+        {/* ── Welcome row ── */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => setDrawerOpen(true)} style={styles.hamburgerBtn} testID="open-menu" accessibilityLabel="Open menu">
-            <Icon name="menu" size={22} color={Colors.text} />
-          </TouchableOpacity>
           <View style={[styles.avatar, {backgroundColor: '#6366f1'}]}>
             <Text style={styles.avatarText}>{getInitials(name)}</Text>
           </View>
-          <View style={{flex: 1, marginRight: Spacing.xs}}>
+          <View style={styles.welcomeCol}>
             <Text style={styles.welcomeText} numberOfLines={1}>Welcome back 👋</Text>
             <Text style={styles.nameText} numberOfLines={1}>{name}</Text>
           </View>
-          <View style={styles.headerRightActions}>
-            <TouchableOpacity
-              style={styles.findJobsBtn}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('FreelancerSearch')}>
-              <Text style={styles.findJobsText}>Find Jobs</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.bellBtn}
-              activeOpacity={0.75}
-              onPress={() => navigation.navigate('Notifications')}>
-              <Icon name="bell" size={18} color={Colors.text} />
-              {unreadCount > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={styles.findJobsBtn}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('FreelancerSearch')}>
+            <Text style={styles.findJobsText}>Find Jobs</Text>
+          </TouchableOpacity>
         </View>
 
         {/* ── Plan Badge ── */}
@@ -275,7 +298,7 @@ export default function FreelancerOverviewScreen() {
           style={[styles.planBadge, isPlus ? styles.planBadgePlus : styles.planBadgeBasic]}
           onPress={() => navigation.navigate('FreelancerPlans')}>
           <Text style={styles.planEmoji}>{isPlus ? '⭐' : '⚡'}</Text>
-          <Text style={styles.planText}>{planLabel} Plan</Text>
+          <Text style={styles.planText} numberOfLines={1}>{planLabel} Plan</Text>
           {!isPlus && (
             <Text style={styles.planUpgrade}>Upgrade to Plus →</Text>
           )}
@@ -353,14 +376,17 @@ export default function FreelancerOverviewScreen() {
           </View>
         ) : (
           <Animated.View style={{opacity: fadeAnim, transform: [{translateY: slideAnim}]}}>
-            {recommendedJobs.map(job => (
-              <RecommendedJobCard
-                key={job.id}
-                job={job}
-                onApply={handleCardPress}
-                isApplying={applyingJobId === job.id}
-              />
-            ))}
+            <View style={jobColumns > 1 && styles.jobsGrid}>
+              {recommendedJobs.map(job => (
+                <RecommendedJobCard
+                  key={job.id}
+                  job={job}
+                  onApply={handleCardPress}
+                  isApplying={applyingJobId === job.id}
+                  style={jobColumns > 1 && styles.jobsGridItem}
+                />
+              ))}
+            </View>
             <TouchableOpacity
               style={styles.findMoreJobsBtn}
               activeOpacity={0.8}
@@ -408,6 +434,10 @@ const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   scroll: {flex: 1},
   scrollContent: {padding: Spacing.lg},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
+  headerIconBtn: {width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center'},
+  jobsGrid: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between'},
+  jobsGridItem: {width: '49%'},
 
   /* ─── NAVY + ORANGE PALETTE ───────────────────────────────
      Navy  #1B365D → section titles, name, labels, borders
@@ -421,16 +451,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     marginBottom: Spacing.lg,
   },
-  hamburgerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: BorderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.gray200,
-  },
   avatar: {
     width: 52,
     height: 52,
@@ -438,17 +458,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  welcomeCol: {flex: 1, minWidth: 0},
   avatarText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.md},
   welcomeText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
   nameText: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: '#1B365D'},
 
-  headerRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   findJobsBtn: {
     backgroundColor: Colors.accent,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: BorderRadius.lg,
@@ -460,20 +478,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: Typography.bold,
   },
-  bellBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.gray200,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   badge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: 6,
+    right: 6,
     backgroundColor: '#dc2626',
     minWidth: 16,
     height: 16,
@@ -498,6 +506,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     gap: Spacing.sm,
     borderWidth: 1,
+    minHeight: 48,
+    flexWrap: 'wrap',
   },
   planBadgeBasic: {backgroundColor: '#EEF2FF', borderColor: '#C8D3E8'},
   planBadgePlus: {backgroundColor: '#fff7ed', borderColor: '#fed7aa'},
@@ -508,6 +518,7 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semibold,
     color: '#1B365D',
     flex: 1,
+    minWidth: 80,
   },
   planUpgrade: {
     fontFamily: Fonts.family,
@@ -572,15 +583,19 @@ const styles = StyleSheet.create({
   },
   bidsFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
     borderTopColor: '#EEF2FF',
     paddingTop: Spacing.sm,
   },
-  bidsFooterText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#1B365D', fontWeight: Typography.medium},
+  bidsFooterText: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#1B365D', fontWeight: Typography.medium, flexShrink: 1},
   bidsBtn: {
     backgroundColor: Colors.accentNavy,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: BorderRadius.lg,
@@ -650,6 +665,7 @@ const styles = StyleSheet.create({
     borderColor: '#1B365D',
     borderRadius: BorderRadius.lg,
     paddingVertical: 12,
+    minHeight: 44,
     marginTop: Spacing.xs,
     marginBottom: Spacing.md,
     backgroundColor: 'transparent',

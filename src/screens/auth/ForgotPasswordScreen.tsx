@@ -7,7 +7,7 @@ import {
   StyleSheet,
   StatusBar,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,13 +19,15 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {sendPasswordReset, authErrorMessage} from '../../services/firebaseAuth';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 type ForgotPasswordNavProp = NativeStackNavigationProp<AuthStackParamList, 'ForgotPassword'>;
 
-const {width, height} = Dimensions.get('window');
+const CONTENT_MAX_WIDTH = 640;
 
 export default function ForgotPasswordScreen() {
   const navigation = useNavigation<ForgotPasswordNavProp>();
+  const {width, height} = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [focusedField, setFocusedField] = useState<'email' | null>(null);
@@ -100,8 +102,22 @@ export default function ForgotPasswordScreen() {
       <StatusBar barStyle="dark-content" backgroundColor={Colors.primary} />
 
       {/* Animated Orbs */}
-      <Animated.View style={[styles.orb, styles.orb1, {transform: [{translateY: orbY}]}]} />
-      <View style={styles.orb2} />
+      <Animated.View
+        style={[
+          styles.orb,
+          styles.orb1,
+          {width: width * 0.7, height: width * 0.7, top: -width * 0.1, right: -width * 0.2},
+          {transform: [{translateY: orbY}]},
+        ]}
+      />
+      <View
+        style={[
+          styles.orb2,
+          {width: width * 0.4, height: width * 0.4, bottom: height * 0.08, left: -width * 0.1},
+        ]}
+      />
+
+      <ScreenHeader transparent />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -110,14 +126,7 @@ export default function ForgotPasswordScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-
-          {/* Back Button */}
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}>
-            <Text style={styles.backIcon}>←</Text>
-            <Text style={styles.backText}>Back</Text>
-          </TouchableOpacity>
+          <View style={styles.content}>
 
           {/* Icon Header */}
           <Animated.View style={[styles.logoContainer, {transform: [{scale: logoScale}]}]}>
@@ -186,6 +195,7 @@ export default function ForgotPasswordScreen() {
             </Animated.View>
 
           </Animated.View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -203,7 +213,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
-    minHeight: height,
+  },
+  content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   orb: {
     position: 'absolute',
@@ -211,45 +225,17 @@ const styles = StyleSheet.create({
     opacity: 0.08,
   },
   orb1: {
-    width: width * 0.7,
-    height: width * 0.7,
     backgroundColor: Colors.accent,
-    top: -width * 0.1,
-    right: -width * 0.2,
   },
   orb2: {
     position: 'absolute',
-    width: width * 0.4,
-    height: width * 0.4,
     backgroundColor: Colors.accentDark,
     borderRadius: BorderRadius.full,
-    bottom: height * 0.08,
-    left: -width * 0.1,
     opacity: 0.06,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: Spacing['2xl'],
-    marginBottom: Spacing.xl,
-    paddingVertical: Spacing.xs,
-    paddingRight: Spacing.md,
-  },
-  backIcon: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xl,
-    color: Colors.text,
-    marginRight: Spacing.xs,
-  },
-  backText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.base,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
   },
   logoContainer: {
     alignItems: 'center',
+    marginTop: Spacing.lg,
     marginBottom: Spacing.xl,
   },
   logoCircle: {

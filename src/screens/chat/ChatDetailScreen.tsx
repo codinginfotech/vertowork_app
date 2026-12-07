@@ -21,14 +21,15 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-  Image,
   Keyboard,
   ScrollView,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
-import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
+import { Fonts, Colors, Typography, Spacing, BorderRadius } from '../../theme';
+import ScreenHeader, { HeaderIconButton } from '../../components/common/ScreenHeader';
 import { useAuthStore } from '../../store/authStore';
 import { useActingUserId } from '../../hooks/useAccount';
 import { useChatStore } from '../../store/chatStore';
@@ -62,7 +63,7 @@ import {
 } from '../../components/chat/ScheduledCalls';
 import { useUserBlock } from '../../hooks/useUserBlock';
 import type { ReportTarget } from '../../api/safetyApi';
-import { getPrivacyAwareName, getInitials } from '../../utils/chatUtils';
+import { getPrivacyAwareName } from '../../utils/chatUtils';
 import { filterMessage } from '../../utils/messageFilter';
 import { fundJobEscrow } from '../../utils/escrowPayment';
 import {
@@ -96,7 +97,6 @@ const dayLabel = (d: Date) =>
 
 export default function ChatDetailScreen() {
   const route = useRoute<any>();
-  const navigation = useNavigation<any>();
   const { user } = useAuthStore();
   // Agency mode: the agency is "me" here; user.id is the team member.
   const me = useActingUserId();
@@ -130,7 +130,9 @@ export default function ChatDetailScreen() {
   // the job's real state without reloading the chat.
   const [paymentOverride, setPaymentOverride] = useState<string | null>(null);
 
-  const insets = useSafeAreaInsets();
+  // Phones narrower than this get an icon-only Milestones button so the name keeps room.
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const compactHeader = windowWidth < 400;
   const flatListRef = useRef<FlatList>(null);
   const inputRef = useRef<TextInput>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,6 +184,9 @@ export default function ChatDetailScreen() {
     { name: participant.name, role: participant.role },
     user?.role as any,
   );
+  // Header photo: freelancers see a client's initials only (client privacy rule).
+  const hidePhoto = user?.role === 'freelancer' && participant?.role === 'client';
+  const headerImage = !hidePhoto && participant?.profileImage ? resolveFileUrl(participant.profileImage) : '';
   const isOtherOnline = !!onlineUsers[participant._id ?? ''];
   const isTyping = (typingUsers[chatId] || []).length > 0;
   const markRead = useMarkRead(participant._id);
@@ -631,63 +636,63 @@ export default function ChatDetailScreen() {
     </View>
   ), [chatLocked, pinnedJob, participant._id, displayName]);
 
-  const profileImage = resolveFileUrl(participant.profileImage);
-
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerCenter}>
-          {profileImage ? (
-            <Image source={{ uri: profileImage }} style={styles.headerAvatar} />
-          ) : (
-            <View style={[styles.headerAvatar, { backgroundColor: Colors.accentNavy }]}>
-              <Text style={styles.headerAvatarText}>{getInitials(displayName)}</Text>
-            </View>
-          )}
-          <View style={styles.headerNameWrap}>
-            <Text style={styles.headerName} numberOfLines={1}>{displayName}</Text>
-            <View style={styles.headerOnlineRow}>
-              <View style={[styles.headerOnlineDot, { backgroundColor: isOtherOnline ? Colors.success : Colors.gray300 }]} />
-              <Text style={styles.headerOnlineLabel}>
-                {isTyping ? 'typing...' : isOtherOnline ? 'Online' : 'Offline'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Action buttons: Milestones + Call + Three-dot */}
-        <View style={styles.headerActions}>
-          {isAssigned && jobIdForMilestones && (
-            <TouchableOpacity
-              style={styles.milestonesBtn}
-              onPress={() => setMilestoneSheetVisible(true)}
-            >
-              <Icon name="layers" size={14} color={Colors.accentNavy} />
-              <Text style={styles.milestonesBtnText}>Milestones</Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Call now / schedule. Calls start audio; the camera can be turned on mid-call. */}
-          {!blockState.isBlocked && (
-            <TouchableOpacity style={styles.headerIconBtn} onPress={() => setCallMenuOpen(true)}>
-              <Icon name="phone" size={20} color={Colors.accentNavy} />
-            </TouchableOpacity>
-          )}
-
-          {/* Three-dot → opens Chat Info bottom sheet */}
+    <View style={styles.container}>
+      {/* Header: name + online status, actions on the right */}
+      <ScreenHeader
+        center={
+          // Photo or initials, name and the online dot (tap: chat info).
           <TouchableOpacity
-            style={styles.headerIconBtn}
+            style={styles.headerCenter}
             onPress={() => setParticipantSheetVisible(true)}
-          >
-            <Icon name="more-vertical" size={20} color={Colors.accentNavy} />
+            accessibilityRole="button"
+            accessibilityLabel={`${displayName}, ${isOtherOnline ? 'online' : 'offline'}. Chat info`}>
+            {headerImage ? (
+              <Image source={{ uri: headerImage }} style={styles.headerAvatar} />
+            ) : (
+              <View style={[styles.headerAvatar, { backgroundColor: Colors.accentNavy }]}>
+                <Text style={styles.headerAvatarText}>{headerInitials(displayName)}</Text>
+              </View>
+            )}
+            <View style={styles.headerNameWrap}>
+              <Text style={styles.headerName} numberOfLines={1}>{displayName}</Text>
+              <View style={styles.headerOnlineRow}>
+                <View style={[styles.headerOnlineDot, { backgroundColor: isOtherOnline ? Colors.success : Colors.gray300 }]} />
+                <Text style={styles.headerOnlineLabel} numberOfLines={1}>
+                  {isTyping ? 'typing...' : isOtherOnline ? 'Online' : 'Offline'}
+                </Text>
+              </View>
+            </View>
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+        right={
+          <>
+            {/* Milestones + Call + Three-dot */}
+            {isAssigned && jobIdForMilestones && (
+              compactHeader ? (
+                <HeaderIconButton icon="layers" label="Milestones" onPress={() => setMilestoneSheetVisible(true)} />
+              ) : (
+                <TouchableOpacity
+                  style={styles.milestonesBtn}
+                  onPress={() => setMilestoneSheetVisible(true)}
+                  accessibilityRole="button"
+                >
+                  <Icon name="layers" size={14} color={Colors.accentNavy} />
+                  <Text style={styles.milestonesBtnText}>Milestones</Text>
+                </TouchableOpacity>
+              )
+            )}
+
+            {/* Call now / schedule. Calls start audio; the camera can be turned on mid-call. */}
+            {!blockState.isBlocked && (
+              <HeaderIconButton icon="phone" label="Call" onPress={() => setCallMenuOpen(true)} />
+            )}
+
+            {/* Three-dot → opens Chat Info bottom sheet */}
+            <HeaderIconButton icon="more-vertical" label="Chat info" onPress={() => setParticipantSheetVisible(true)} />
+          </>
+        }
+      />
 
       {/* Pinned Job Bar */}
       <PinnedJobBar
@@ -839,7 +844,11 @@ export default function ChatDetailScreen() {
               <Text style={styles.restrictionTitle}>{bannerTitle}</Text>
               <Text style={styles.restrictionText}>{restrictionError}</Text>
             </View>
-            <TouchableOpacity onPress={() => setRestrictionError(null)}>
+            <TouchableOpacity
+              onPress={() => setRestrictionError(null)}
+              hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+              accessibilityLabel="Dismiss"
+            >
               <Icon name="x" size={16} color={Colors.error} />
             </TouchableOpacity>
           </View>
@@ -883,7 +892,7 @@ export default function ChatDetailScreen() {
                   <Text style={styles.editTitle}>Editing message</Text>
                   <Text style={styles.editPreview} numberOfLines={1}>{getMessageText(editingMessage)}</Text>
                 </View>
-                <TouchableOpacity onPress={cancelEditing} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={cancelEditing} hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}>
                   <Icon name="x" size={18} color={Colors.textMuted} />
                 </TouchableOpacity>
               </View>
@@ -930,6 +939,7 @@ export default function ChatDetailScreen() {
                 style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
                 onPress={editingMessage ? saveEdit : handleSend}
                 disabled={!inputText.trim()}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
               >
                 <Icon name={editingMessage ? 'check' : 'send'} size={16} color={Colors.white} />
               </TouchableOpacity>
@@ -937,7 +947,7 @@ export default function ChatDetailScreen() {
 
             {/* Emoji picker bottom tray */}
             {emojiPickerVisible && (
-              <View style={styles.emojiPickerContainer}>
+              <View style={[styles.emojiPickerContainer, { height: Math.min(250, Math.round(windowHeight * 0.35)) }]}>
                 <FlatList
                   data={EMOJIS}
                   numColumns={8}
@@ -1057,7 +1067,20 @@ export default function ChatDetailScreen() {
   );
 }
 
+const headerInitials = (name: string) => {
+  const parts = (name || 'U').trim().split(/\s+/);
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();
+};
+
 const styles = StyleSheet.create({
+  headerCenter: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  headerAvatar: { width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center' },
+  headerAvatarText: { color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold },
+  headerNameWrap: { flexShrink: 1 },
+  headerName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text },
+  headerOnlineRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
+  headerOnlineDot: { width: 7, height: 7, borderRadius: 4 },
+  headerOnlineLabel: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.gray500 },
   container: {
     flex: 1,
     backgroundColor: Colors.primaryLight,
@@ -1065,75 +1088,9 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 4,
-  },
-  headerCenter: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerAvatarText: {
-    color: Colors.white,
-    fontFamily: Fonts.family,
-    fontSize: Typography.sm,
-    fontWeight: Typography.bold,
-  },
-  headerNameWrap: {
-    flexShrink: 1,
-  },
-  headerName: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.base,
-    fontWeight: Typography.semibold,
-    color: Colors.text,
-  },
-  headerOnlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  headerOnlineDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  headerOnlineLabel: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    color: Colors.textMuted,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  headerIconBtn: {
-    padding: 8,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.gray100,
-  },
   milestonesBtn: {
+    minHeight: 36,
+    marginRight: 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1180,12 +1137,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   attachBtn: {
-    padding: 8,
-    marginBottom: 2,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emojiBtn: {
-    padding: 8,
-    marginBottom: 2,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   input: {
     flex: 1,
@@ -1214,7 +1175,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray300,
   },
   emojiPickerContainer: {
-    height: 250,
     backgroundColor: Colors.white,
     borderTopWidth: 1,
     borderTopColor: Colors.gray200,
@@ -1371,7 +1331,10 @@ const styles = StyleSheet.create({
     color: Colors.accentNavy,
   },
   searchBtn: {
-    padding: 4,
+    minWidth: 40,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   restrictionBanner: {
     flexDirection: 'row',

@@ -19,7 +19,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {launchImageLibrary} from 'react-native-image-picker';
-import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {Fonts, Colors, Typography, Spacing, BorderRadius} from '../../theme';
 import {useSkillzDetail, useCreateSkillz, useUpdateSkillz} from '../../hooks/useSkillz';
 import {
   Service,
@@ -40,6 +40,7 @@ import {CATEGORIES, CATEGORY_NAMES} from '../../constants/categories';
 import {useAuthStore} from '../../store/authStore';
 import SelectSheet from '../../components/skillz/SelectSheet';
 import {SkeletonBox, SkeletonText} from '../../components/common/SkeletonLoader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const TITLE_PREFIX = /^I will\s+/i;
 
@@ -243,32 +244,20 @@ export default function SkillzFormScreen() {
     }
   };
 
-  const header = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        style={styles.backBtn}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel="Go back">
-        <Icon name="arrow-left" size={20} color={Colors.text} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{isEdit ? 'Edit Skillz' : 'New Skillz'}</Text>
-    </View>
-  );
+  const header = <ScreenHeader title={isEdit ? 'Edit Skillz' : 'New Skillz'} />;
 
   // ── Edit-mode gates ──
   if (isEdit && loadingExisting) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
-        <View style={{padding: Spacing.base, gap: 14}}>
+        <View style={[styles.content, {gap: 14}]}>
           <SkeletonText width="50%" height={22} />
           <SkeletonBox height={46} />
           <SkeletonBox height={46} />
           <SkeletonBox height={160} />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -276,7 +265,7 @@ export default function SkillzFormScreen() {
   const loadStatus = (loadError as any)?.status;
   if (isEdit && !existing && loadFailed && loadStatus !== 404) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
         <View style={styles.locked}>
           <Icon name="wifi-off" size={40} color={Colors.textMuted} />
@@ -287,13 +276,13 @@ export default function SkillzFormScreen() {
             <Text style={styles.submitText}>Try again</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (isEdit && (!existing || String(existing.userId) !== String(user?.id))) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
         <View style={styles.locked}>
           <Icon name="lock" size={40} color={Colors.textMuted} />
@@ -306,7 +295,7 @@ export default function SkillzFormScreen() {
             <Text style={styles.submitText}>Go to My Skillz</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -324,7 +313,7 @@ export default function SkillzFormScreen() {
       : null;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       {header}
       <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -461,7 +450,7 @@ export default function SkillzFormScreen() {
                 <Text style={styles.label}>Your unit</Text>
                 <View style={styles.prefixRow}>
                   <View style={styles.prefix}>
-                    <Text style={styles.prefixText}>
+                    <Text style={styles.prefixText} numberOfLines={1}>
                       {CURRENCY_SYMBOLS[form.currency]}
                       {form.price || '0'} /
                     </Text>
@@ -547,7 +536,7 @@ export default function SkillzFormScreen() {
                   )}
                   <View style={styles.tileActions}>
                     {i !== 0 && (
-                      <TouchableOpacity style={styles.tileBtn} onPress={() => makeCover(i)}>
+                      <TouchableOpacity style={styles.tileBtn} onPress={() => makeCover(i)} hitSlop={8}>
                         <Text style={styles.tileBtnText}>Make cover</Text>
                       </TouchableOpacity>
                     )}
@@ -586,6 +575,7 @@ export default function SkillzFormScreen() {
 
         {/* ── Actions ── */}
         <View style={styles.actionBar}>
+          <View style={styles.actionInner}>
           <TouchableOpacity style={styles.cancelBtn} onPress={() => navigation.goBack()} disabled={saving}>
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
@@ -599,6 +589,7 @@ export default function SkillzFormScreen() {
               <Text style={styles.submitText}>{isEdit ? 'Save changes' : 'Publish Skillz'}</Text>
             )}
           </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -607,25 +598,14 @@ export default function SkillzFormScreen() {
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
+  // Centred and capped on tablets so the form stays readable.
+  content: {
+    padding: Spacing.base,
+    paddingBottom: Spacing['2xl'],
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.accentNavy,
-    marginLeft: Spacing.md,
-  },
-  content: {padding: Spacing.base, paddingBottom: Spacing['2xl']},
   pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy},
   pageSub: {
     fontFamily: Fonts.family,
@@ -697,6 +677,7 @@ const styles = StyleSheet.create({
   prefixRow: {flexDirection: 'row'},
   prefix: {
     justifyContent: 'center',
+    maxWidth: '45%',
     paddingHorizontal: Spacing.md,
     backgroundColor: Colors.primaryMid,
     borderWidth: 1,
@@ -706,7 +687,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: BorderRadius.sm,
   },
   prefixText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
-  prefixInput: {flex: 1, borderTopLeftRadius: 0, borderBottomLeftRadius: 0},
+  prefixInput: {flex: 1, minWidth: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0},
   previewChip: {
     backgroundColor: Colors.accentNavyGlow,
     paddingHorizontal: 10,
@@ -770,11 +751,11 @@ const styles = StyleSheet.create({
   tileBtn: {
     backgroundColor: 'rgba(255,255,255,0.95)',
     paddingHorizontal: 8,
-    height: 26,
+    height: 30,
     borderRadius: BorderRadius.xs,
     justifyContent: 'center',
   },
-  tileIconBtn: {width: 26, paddingHorizontal: 0, alignItems: 'center'},
+  tileIconBtn: {width: 30, paddingHorizontal: 0, alignItems: 'center'},
   tileBtnText: {fontFamily: Fonts.family, fontSize: 11, fontWeight: Typography.semibold, color: Colors.accentNavy},
   addTile: {
     alignItems: 'center',
@@ -805,9 +786,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.gray200,
   },
+  actionInner: {flexDirection: 'row', gap: Spacing.sm, width: '100%', maxWidth: 640, alignSelf: 'center'},
   cancelBtn: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.gray300,
@@ -817,7 +799,8 @@ const styles = StyleSheet.create({
   cancelText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
   submitBtn: {
     flex: 2,
-    height: 48,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accent,
     alignItems: 'center',

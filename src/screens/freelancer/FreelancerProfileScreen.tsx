@@ -12,8 +12,11 @@ import {
   Image,
   Modal,
   Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Feather';
@@ -28,6 +31,7 @@ import {
   useGetFreelancerMembershipStatus,
 } from '../../hooks/useProfile';
 import {MainStackParamList} from '../../navigation/AppNavigator';
+import ScreenHeader, {HeaderIconButton} from '../../components/common/ScreenHeader';
 import {SkeletonProfile} from '../../components/common/SkeletonLoader';
 import {launchImageLibrary} from 'react-native-image-picker';
 import Video from 'react-native-video';
@@ -47,6 +51,9 @@ type ProfileTab = 'details' | 'portfolio' | 'history';
 export default function FreelancerProfileScreen() {
   const {user} = useAuthStore();
   const navigation = useNavigation<ProfileScreenNavProp>();
+  const {width} = useWindowDimensions();
+  const isWide = width >= 600;
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('details');
@@ -467,9 +474,15 @@ export default function FreelancerProfileScreen() {
 
   if (profileLoading || videosLoading || membershipLoading) {
     return (
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        <SkeletonProfile />
-      </ScrollView>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ScreenHeader title={isEditing ? 'Edit Profile' : 'Profile Overhaul'} applyTopInset={false} />
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={isWide && styles.wideContent}
+          showsVerticalScrollIndicator={false}>
+          <SkeletonProfile />
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -486,7 +499,9 @@ export default function FreelancerProfileScreen() {
         onRequestClose={() => setPlayingVideoUrl(null)}>
         <View style={{flex: 1, backgroundColor: '#000'}}>
           <TouchableOpacity
-            style={{position: 'absolute', top: 44, right: 20, zIndex: 10, padding: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 20}}
+            style={{position: 'absolute', top: insets.top + 12, right: 20, zIndex: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22}}
+            accessibilityRole="button"
+            accessibilityLabel="Close video"
             onPress={() => setPlayingVideoUrl(null)}>
             <Icon name="x" size={22} color="#fff" />
           </TouchableOpacity>
@@ -505,33 +520,32 @@ export default function FreelancerProfileScreen() {
           )}
         </View>
       </Modal>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Icon name="arrow-left" size={22} color="#1B365D" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? 'Edit Profile' : 'Profile Overhaul'}</Text>
-        {isEditing ? (
-          <TouchableOpacity
-            style={styles.saveHeaderBtn}
-            onPress={() => handleSaveProfile()}
-            disabled={profileMutation.isPending}>
-            {profileMutation.isPending ? (
-              <ActivityIndicator size="small" color={Colors.accent} />
-            ) : (
-              <Text style={styles.saveHeaderBtnText}>Save</Text>
-            )}
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.editHeaderBtn} onPress={() => setIsEditing(true)}>
-            <Icon name="edit-2" size={18} color={Colors.accent} />
-          </TouchableOpacity>
-        )}
-      </View>
+      <ScreenHeader
+        title={isEditing ? 'Edit Profile' : 'Profile Overhaul'}
+        applyTopInset={false}
+        right={
+          isEditing ? (
+            <TouchableOpacity
+              style={styles.saveHeaderBtn}
+              onPress={() => handleSaveProfile()}
+              accessibilityRole="button"
+              disabled={profileMutation.isPending}>
+              {profileMutation.isPending ? (
+                <ActivityIndicator size="small" color={Colors.accent} />
+              ) : (
+                <Text style={styles.saveHeaderBtnText}>Save</Text>
+              )}
+            </TouchableOpacity>
+          ) : (
+            <HeaderIconButton icon="edit-2" label="Edit profile" color={Colors.accent} onPress={() => setIsEditing(true)} />
+          )
+        }
+      />
 
       {/* Tabs */}
       {!isEditing && (
         <View style={styles.tabContainer}>
+          <View style={[styles.tabRow, isWide && styles.wideContent]}>
           {(['details', 'portfolio', 'history'] as const).map(tab => (
             <TouchableOpacity
               key={tab}
@@ -542,11 +556,14 @@ export default function FreelancerProfileScreen() {
               </Text>
             </TouchableOpacity>
           ))}
+          </View>
         </View>
       )}
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
         
@@ -571,7 +588,7 @@ export default function FreelancerProfileScreen() {
         </View>
 
         <View style={styles.nameCard}>
-          <Text style={styles.profileName}>{name}</Text>
+          <Text style={styles.profileName} numberOfLines={2}>{name}</Text>
           <Text style={styles.profileRoleText}>Freelancer</Text>
           {freelancer.profileCompleteness != null && (
             <View style={styles.progressContainer}>
@@ -770,6 +787,9 @@ export default function FreelancerProfileScreen() {
                 <View key={idx} style={styles.itemTag}>
                   <Text style={styles.itemTagText}>{l.language} ({l.level})</Text>
                   <TouchableOpacity
+                    hitSlop={{top: 12, bottom: 12, left: 8, right: 12}}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove language"
                     onPress={() => setLanguages(languages.filter((_, i) => i !== idx))}>
                     <Icon name="x" size={14} color="#ef4444" style={{marginLeft: 4}} />
                   </TouchableOpacity>
@@ -1335,6 +1355,7 @@ export default function FreelancerProfileScreen() {
         )}
         <View style={{height: 32}} />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1343,36 +1364,21 @@ const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   scrollContent: {paddingHorizontal: Spacing.lg, paddingBottom: 24},
   
-  // Header
-  header: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 1},
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-  },
-  backBtn: {padding: Spacing.xs},
-  headerTitle: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: '#1B365D'},
-  editHeaderBtn: {padding: Spacing.xs},
-  saveHeaderBtn: {paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs},
+  flex: {flex: 1},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
+  saveHeaderBtn: {minWidth: 48, minHeight: 48, paddingHorizontal: Spacing.sm, justifyContent: 'center', alignItems: 'center'},
   saveHeaderBtnText: {color: Colors.accent, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.sm},
 
   // Tabbed system style
+  tabRow: {flexDirection: 'row'},
   tabContainer: {
-    flexDirection: 'row',
     backgroundColor: Colors.white,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
   tabButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     flex: 1,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1471,6 +1477,7 @@ const styles = StyleSheet.create({
   },
   progressBg: {
     width: 100,
+    maxWidth: '50%',
     height: 6,
     backgroundColor: Colors.gray200,
     borderRadius: BorderRadius.sm,
@@ -1515,8 +1522,8 @@ const styles = StyleSheet.create({
   },
 
   // Meta row layout
-  metaRow: {flexDirection: 'row', gap: Spacing.md},
-  metaItem: {flex: 1},
+  metaRow: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md},
+  metaItem: {flexGrow: 1, flexBasis: 120},
   metaLabel: {fontFamily: Fonts.family, fontSize: Typography.xs - 2, color: Colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2},
   metaVal: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.semibold, color: Colors.text},
 
@@ -1593,6 +1600,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   portContent: {
+    minWidth: 0,
     flex: 1,
   },
   portTitle: {
@@ -1615,6 +1623,10 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   portDeleteBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: Spacing.xs,
     marginLeft: Spacing.xs,
   },
@@ -1649,6 +1661,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   upgradeBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: Colors.accent,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -1663,6 +1677,8 @@ const styles = StyleSheet.create({
 
   // Video display items
   videoHeaderRow: {
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1670,6 +1686,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   addVideoBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: Colors.accentGlow,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1698,12 +1716,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   addVideoActions: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: Spacing.sm,
     marginTop: Spacing.md,
   },
   cancelVideoBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: BorderRadius.md,
@@ -1717,6 +1738,8 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semibold,
   },
   confirmVideoBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: BorderRadius.md,
@@ -1751,6 +1774,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   videoContent: {
+    minWidth: 0,
     flex: 1,
   },
   videoTitleText: {
@@ -1766,6 +1790,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   deleteVideoBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
     padding: Spacing.xs,
   },
   emptyCard: {
@@ -1823,7 +1851,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray300,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.sm,
-    height: 40,
+    minHeight: 44,
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: Colors.text,
@@ -1834,14 +1862,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray300,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.sm,
-    height: 34,
+    minHeight: 44,
     fontFamily: Fonts.family,
     fontSize: Typography.xs - 1,
     color: Colors.text,
     backgroundColor: Colors.primaryLight,
   },
   textArea: {
-    height: 100,
+    minHeight: 100,
     textAlignVertical: 'top',
     paddingVertical: Spacing.sm,
   },
@@ -1851,6 +1879,7 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.md,
   },
   optionRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 8,
   },
@@ -1860,6 +1889,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray300,
     borderRadius: BorderRadius.md,
     paddingVertical: 6,
+    paddingHorizontal: 4,
+    minHeight: 44,
+    minWidth: 80,
+    justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: Colors.primaryLight,
   },
@@ -1883,7 +1916,7 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    height: 40,
+    minHeight: 44,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
     borderColor: Colors.gray300,
@@ -1899,7 +1932,7 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     flex: 2,
-    height: 40,
+    minHeight: 44,
     borderRadius: BorderRadius.md,
     backgroundColor: Colors.accent,
     justifyContent: 'center',
@@ -1914,12 +1947,18 @@ const styles = StyleSheet.create({
 
   // List additions
   listHeaderRow: {
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginVertical: 4,
   },
   listAddBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: BorderRadius.sm,
@@ -1940,6 +1979,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   confirmAddBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.md,
     paddingVertical: 6,
@@ -2026,6 +2067,8 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   changeFileBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: BorderRadius.sm,
@@ -2038,6 +2081,7 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
   },
   pickFileBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

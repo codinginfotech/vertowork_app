@@ -7,6 +7,8 @@ import {
   Animated,
   TouchableWithoutFeedback,
   Pressable,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 
@@ -27,6 +29,8 @@ interface Props {
   onApply: (job: RecommendedJob) => void;
   isApplying?: boolean;
   index?: number; // for staggered entrance animation
+  /** Outer style, e.g. a column width when the cards sit in a grid. */
+  style?: StyleProp<ViewStyle>;
 }
 
 export default function RecommendedJobCard({
@@ -34,6 +38,7 @@ export default function RecommendedJobCard({
   onApply,
   isApplying = false,
   index = 0,
+  style,
 }: Props) {
   const {title, budget, category, hasApplied} = job;
   const btnDisabled = hasApplied || isApplying;
@@ -156,6 +161,7 @@ export default function RecommendedJobCard({
     <Animated.View
       style={[
         styles.cardWrapper,
+        style,
         {
           opacity: fadeAnim,
           transform: [{translateY: slideAnim}, {scale: scaleAnim}],
@@ -165,7 +171,7 @@ export default function RecommendedJobCard({
         onPressIn={handleCardPressIn}
         onPressOut={handleCardPressOut}
         onPress={() => onApply(job)}>
-        <View style={styles.card}>
+        <View style={[styles.card, styles.cardFill]}>
           {/* Left accent bar animated */}
           <View style={styles.accentBar} />
 
@@ -191,7 +197,9 @@ export default function RecommendedJobCard({
                 onPressIn={handleBtnPressIn}
                 onPressOut={handleBtnPressOut}
                 onPress={() => !btnDisabled && onApply(job)}
-                disabled={btnDisabled}>
+                disabled={btnDisabled}
+                hitSlop={{top: 6, bottom: 6, left: 4, right: 4}}
+                accessibilityRole="button">
                 <Animated.View
                   style={[
                     styles.applyBtn,
@@ -242,6 +250,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Shadows.sm,
   },
+  cardFill: {flexGrow: 1},
 
   /* Animated left accent bar */
   accentBar: {
@@ -302,6 +311,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: BorderRadius.lg,
     minWidth: 90,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: Colors.accent,

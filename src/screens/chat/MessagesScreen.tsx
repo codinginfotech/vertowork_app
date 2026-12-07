@@ -95,8 +95,12 @@ export default function MessagesScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Messages</Text>
-        <TouchableOpacity style={styles.composeBtn} onPress={() => setNewConversationOpen(true)}>
+        <Text style={styles.headerTitle} numberOfLines={1}>Messages</Text>
+        <TouchableOpacity
+          style={styles.composeBtn}
+          onPress={() => setNewConversationOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="New conversation">
           <Icon name="edit" size={18} color={Colors.accentNavy} />
           {pendingRequests.length > 0 && (
             <View style={styles.requestBadge}>
@@ -106,6 +110,8 @@ export default function MessagesScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Body: centred and capped on tablets */}
+      <View style={styles.body}>
       {/* Search bar */}
       <View style={styles.searchWrapper}>
         <Icon name="search" size={16} color={Colors.textMuted} style={styles.searchIcon} />
@@ -171,8 +177,11 @@ export default function MessagesScreen() {
           }
           showsVerticalScrollIndicator={false}
           contentContainerStyle={sections.length === 0 ? styles.emptyFlex : undefined}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         />
       )}
+      </View>
       <NewConversationSheet
         visible={newConversationOpen}
         onClose={() => setNewConversationOpen(false)}
@@ -255,10 +264,16 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
     color: Colors.text,
   },
+  body: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   composeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.gray100,
     justifyContent: 'center',
     alignItems: 'center',
@@ -271,7 +286,7 @@ const styles = StyleSheet.create({
     marginVertical: 10,
     borderRadius: BorderRadius.lg,
     paddingHorizontal: 12,
-    height: 42,
+    minHeight: 44,
   },
   searchIcon: {
     marginRight: 8,

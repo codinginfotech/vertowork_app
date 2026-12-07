@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 
 export interface OverviewJob {
@@ -37,6 +38,7 @@ export default function JobDetailsDrawer({
   onApply,
   showApply = true,
 }: Props) {
+  const insets = useSafeAreaInsets();
   if (!job) return null;
 
   const {title, budget, category, description, skills, hasApplied} = job;
@@ -63,17 +65,22 @@ export default function JobDetailsDrawer({
 
           {/* Header */}
           <View style={styles.sheetHeader}>
-            <View style={{flex: 1, paddingRight: Spacing.sm}}>
-              <Text style={styles.sheetTitle}>Project Overview</Text>
-              <Text style={styles.categoryTag}>{category}</Text>
+            <View style={{flex: 1, minWidth: 0, paddingRight: Spacing.sm}}>
+              <Text style={styles.sheetTitle} numberOfLines={1}>Project Overview</Text>
+              <Text style={styles.categoryTag} numberOfLines={2}>{category}</Text>
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close">
               <Text style={styles.closeBtnText}>✕</Text>
             </TouchableOpacity>
           </View>
 
           {/* Scrollable Job Details */}
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             style={styles.body}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.bodyContent}>
@@ -105,12 +112,12 @@ export default function JobDetailsDrawer({
               </View>
             )}
 
-            <View style={{height: 24}} />
+            <View style={{height: showApply ? 24 : 24 + insets.bottom}} />
           </ScrollView>
 
           {/* Footer with Apply Action */}
           {showApply && (
-            <View style={styles.footer}>
+            <View style={[styles.footer, {paddingBottom: Spacing.lg + insets.bottom}]}>
               <TouchableOpacity
                 style={[
                   styles.applyBtn,
@@ -150,6 +157,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     maxHeight: '82%',
     minHeight: '50%',
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: {width: 0, height: -4},
     shadowOpacity: 0.15,
@@ -191,9 +202,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.gray100,
     justifyContent: 'center',
     alignItems: 'center',
@@ -289,6 +300,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.lg,
     paddingVertical: 14,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: Colors.accent,

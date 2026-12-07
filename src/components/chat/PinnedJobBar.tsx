@@ -34,9 +34,9 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
           <View style={styles.completedIconWrap}>
             <Icon name="check-circle" size={20} color={Colors.white} />
           </View>
-          <View>
+          <View style={styles.textCol}>
             <Text style={styles.completedTitle}>Job completed!</Text>
-            <Text style={styles.completedSub}>{pinnedJob.jobTitle} — All milestones released</Text>
+            <Text style={styles.completedSub} numberOfLines={2}>{pinnedJob.jobTitle} — All milestones released</Text>
           </View>
         </View>
       </View>
@@ -52,9 +52,9 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
             <View style={styles.assignedIconWrap}>
               <Icon name="shield" size={14} color={Colors.white} />
             </View>
-            <View>
+            <View style={styles.textCol}>
               <Text style={styles.assignedLabel}>JOB ASSIGNED</Text>
-              <Text style={styles.assignedTitle}>{pinnedJob.jobTitle}</Text>
+              <Text style={styles.assignedTitle} numberOfLines={2}>{pinnedJob.jobTitle}</Text>
             </View>
           </View>
           <View style={styles.assignedBadge}>
@@ -73,9 +73,9 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
         <View style={styles.discussionIcon}>
           <Icon name="clock" size={13} color={Colors.warning} />
         </View>
-        <View>
+        <View style={styles.textCol}>
           <Text style={styles.discussionLabel}>DISCUSSION IN PROGRESS</Text>
-          <Text style={styles.discussionTitle}>{pinnedJob.jobTitle}</Text>
+          <Text style={styles.discussionTitle} numberOfLines={2}>{pinnedJob.jobTitle}</Text>
           {pinnedJob.jobBudget ? (
             <Text style={styles.discussionBudget}>
               💰 {formatCurrency(pinnedJob.jobBudget, currency)}
@@ -84,8 +84,12 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
         </View>
       </View>
       {isClient && onAssignPress && (
-        <TouchableOpacity style={styles.assignBtn} onPress={onAssignPress} activeOpacity={0.8}>
-          <Text style={styles.assignBtnText}>{assignLabel}</Text>
+        <TouchableOpacity
+          style={styles.assignBtn}
+          onPress={onAssignPress}
+          activeOpacity={0.8}
+          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}>
+          <Text style={styles.assignBtnText} numberOfLines={1}>{assignLabel}</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -93,9 +97,14 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
 }
 
 const styles = StyleSheet.create({
+  textCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   // ── Discussion In Progress ──────────────────────────────────────────────────
   discussionBar: {
     flexDirection: 'row',
+    gap: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFBEB',
@@ -139,6 +148,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   assignBtn: {
+    minHeight: 40,
+    justifyContent: 'center',
+    flexShrink: 0,
     backgroundColor: Colors.accent,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -160,6 +172,7 @@ const styles = StyleSheet.create({
   },
   assignedHeader: {
     flexDirection: 'row',
+    gap: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,

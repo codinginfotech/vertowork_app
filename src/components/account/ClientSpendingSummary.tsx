@@ -36,7 +36,9 @@ export default function ClientSpendingSummary() {
             <Text style={styles.label}>{c.label}</Text>
             <Icon name={c.icon} size={16} color={Colors.accent} />
           </View>
-          <Text style={styles.value}>{c.value}</Text>
+          <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {c.value}
+          </Text>
           {c.note ? <Text style={styles.note}>{c.note}</Text> : null}
         </View>
       ))}
@@ -46,7 +48,8 @@ export default function ClientSpendingSummary() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  card: { width: '48%', flexGrow: 1, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 14, padding: Spacing.md },
+  // Two columns on phones, one on very narrow screens (minWidth), never overflowing.
+  card: { width: '48%', minWidth: 140, flexGrow: 1, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 14, padding: Spacing.md },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.gray500, flex: 1 },
   value: { fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginTop: 6 },

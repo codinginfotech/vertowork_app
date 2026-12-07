@@ -8,12 +8,14 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  useWindowDimensions,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useAuthStore} from '../../store/authStore';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import {
   useNotificationsList,
   useMarkNotificationAsRead,
@@ -182,6 +184,8 @@ function NotifRow({
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<any>();
+  const {width} = useWindowDimensions();
+  const isWide = width >= 600;
   const {user} = useAuthStore();
 
   const {data: notifications = [], isLoading, isError, refetch} = useNotificationsList(user?.id);
@@ -313,34 +317,34 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header with fade-in */}
-      <Animated.View style={[styles.header, {opacity: headerFade}]}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Notifications</Text>
-          {unreadCount > 0 && (
-            <View style={styles.unreadBadge}>
-              <Text style={styles.unreadBadgeText}>{unreadCount}</Text>
-            </View>
-          )}
-        </View>
-
-        <TouchableOpacity
-          onPress={handleMarkAllAsRead}
-          disabled={unreadCount === 0 || markAllAsRead.isPending}
-          style={styles.markAllBtn}>
-          <Text
-            style={[
-              styles.markAllText,
-              unreadCount === 0 && {color: Colors.textMuted},
-            ]}>
-            {markAllAsRead.isPending ? '...' : 'Mark All Read'}
-          </Text>
-        </TouchableOpacity>
-      </Animated.View>
+      <ScreenHeader
+        title="Notifications"
+        onBack={handleBack}
+        applyTopInset={false}
+        right={
+          <View style={styles.headerRight}>
+            {unreadCount > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>{unreadCount}</Text>
+              </View>
+            )}
+            <TouchableOpacity
+              onPress={handleMarkAllAsRead}
+              disabled={unreadCount === 0 || markAllAsRead.isPending}
+              accessibilityRole="button"
+              style={styles.markAllBtn}>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.markAllText,
+                  unreadCount === 0 && {color: Colors.textMuted},
+                ]}>
+                {markAllAsRead.isPending ? '...' : 'Mark All Read'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* Main List */}
       {isLoading ? (
@@ -361,7 +365,11 @@ export default function NotificationsScreen() {
               deleteDisabled={deleteNotif.isPending}
             />
           )}
-          contentContainerStyle={[styles.listContent, notifications.length === 0 && {flexGrow: 1}]}
+          contentContainerStyle={[
+            styles.listContent,
+            isWide && styles.wideContent,
+            notifications.length === 0 && {flexGrow: 1},
+          ]}
           showsVerticalScrollIndicator={false}
           refreshing={refreshing}
           onRefresh={handleRefresh}
@@ -397,31 +405,7 @@ const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
 
   /* ── Header ── */
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {padding: 6},
-  headerCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-  },
+  headerRight: {flexDirection: 'row', alignItems: 'center', gap: 4},
   unreadBadge: {
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.full,
@@ -437,7 +421,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: Typography.bold,
   },
-  markAllBtn: {padding: 6},
+  markAllBtn: {minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center'},
   markAllText: {
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
@@ -460,6 +444,7 @@ const styles = StyleSheet.create({
   },
 
   listContent: {padding: Spacing.md, gap: Spacing.sm},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
 
   /* ── Notification Card ── */
   itemCard: {
@@ -536,7 +521,11 @@ const styles = StyleSheet.create({
   },
 
   deleteBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    marginRight: -Spacing.sm,
+    justifyContent: 'center',
+    alignItems: 'center',
     alignSelf: 'center',
   },
 

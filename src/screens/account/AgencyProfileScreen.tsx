@@ -14,7 +14,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -27,12 +26,12 @@ import { findOrCreateChat } from '../../api/chatApi';
 import { getCurrencySymbol } from '../../utils/currency';
 import AgencyLogo, { AgencyTag, agencyLogoUri } from '../../components/account/AgencyLogo';
 import { agencyStyles as s, Btn, Dialog, MemberAvatar, RoleBadge } from '../../components/agency/TeamUi';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const monthYear = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
 
 export default function AgencyProfileScreen() {
-  const navigation = useNavigation<any>();
   const { slug } = (useRoute().params as { slug: string }) || { slug: '' };
   const role = useAuthStore(st => st.user?.role);
   const { data: agency, isLoading, isError } = useQuery({
@@ -48,32 +47,24 @@ export default function AgencyProfileScreen() {
   const { data: mine } = useMyAgencies();
   const isMember = !!agency && !!mine?.agencies.some(a => a._id === agency._id);
 
-  const top = (
-    <View style={styles.topBar}>
-      <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-        <Icon name="arrow-left" size={22} color={Colors.text} />
-      </TouchableOpacity>
-      <Text style={styles.topTitle} numberOfLines={1}>{agency?.name || 'Agency'}</Text>
-      <View style={{ width: 22 }} />
-    </View>
-  );
+  const top = <ScreenHeader title={agency?.name || 'Agency'} />;
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {top}
         <ActivityIndicator color={Colors.accent} style={{ marginTop: 40 }} />
-      </SafeAreaView>
+      </View>
     );
   }
   if (isError || !agency) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {top}
         <View style={{ padding: Spacing.xl, alignItems: 'center' }}>
           <Text style={s.strong}>Agency not found</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -90,14 +81,14 @@ export default function AgencyProfileScreen() {
   const work = [...(agency.activeJobsList ?? []).map(j => ({ ...j, active: true })), ...(agency.completedJobsList ?? []).map(j => ({ ...j, active: false }))];
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View style={styles.container}>
       {top}
       <ScrollView contentContainerStyle={{ paddingBottom: Spacing['4xl'] }}>
         <View style={styles.hero}>
           {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} /> : null}
           <View style={styles.heroShade} />
           <AgencyLogo name={agency.name} logo={agency.logo} size={72} style={{ borderWidth: 3, borderColor: Colors.white }} />
-          <Text style={styles.heroName}>{agency.name}</Text>
+          <Text style={styles.heroName} numberOfLines={2}>{agency.name}</Text>
           <AgencyTag verified={agency.verified} />
           <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 }]}>
             {agency.tagline ? <Text style={styles.heroMeta}>{agency.tagline}</Text> : null}
@@ -107,15 +98,15 @@ export default function AgencyProfileScreen() {
             {rate ? <Text style={styles.heroMeta}>{rate}/hr</Text> : null}
           </View>
           {agency.website ? (
-            <Text style={[styles.heroMeta, { textDecorationLine: 'underline' }]} onPress={() => Linking.openURL(agency.website).catch(() => {})}>
+            <Text style={[styles.heroMeta, { textDecorationLine: 'underline' }]} numberOfLines={1} onPress={() => Linking.openURL(agency.website).catch(() => {})}>
               {agency.website.replace(/^https?:\/\//, '')}
             </Text>
           ) : null}
           {!isMember && role === 'client' && <HireActions agency={agency} />}
         </View>
 
-        <View style={{ padding: Spacing.base }}>
-          <View style={[s.row, { marginBottom: Spacing.md }]}>
+        <View style={[styles.content, { padding: Spacing.base }]}>
+          <View style={[s.row, { flexWrap: 'wrap', marginBottom: Spacing.md }]}>
             {[
               { label: 'Jobs Done', value: agency.completedJobs ?? 0 },
               { label: 'Active Projects', value: agency.activeJobs ?? 0 },
@@ -123,8 +114,8 @@ export default function AgencyProfileScreen() {
               ...(agency.earnings ? [{ label: 'Earned', value: agency.earnings }] : []),
             ].map(st => (
               <View key={st.label} style={styles.stat}>
-                <Text style={s.strong}>{String(st.value)}</Text>
-                <Text style={s.muted}>{st.label}</Text>
+                <Text style={s.strong} numberOfLines={1}>{String(st.value)}</Text>
+                <Text style={[s.muted, { textAlign: 'center' }]} numberOfLines={2}>{st.label}</Text>
               </View>
             ))}
           </View>
@@ -163,7 +154,7 @@ export default function AgencyProfileScreen() {
                   <Text style={s.strong}>{p.title}</Text>
                   {p.description ? <Text style={s.body}>{p.description}</Text> : null}
                   {p.url ? (
-                    <Text style={[s.muted, { color: Colors.accent }]} onPress={() => Linking.openURL(p.url!).catch(() => {})}>
+                    <Text style={[s.muted, { color: Colors.accent }]} numberOfLines={1} onPress={() => Linking.openURL(p.url!).catch(() => {})}>
                       {p.url}
                     </Text>
                   ) : null}
@@ -178,8 +169,8 @@ export default function AgencyProfileScreen() {
               <View key={m._id} style={[s.row, { paddingVertical: 6 }]}>
                 <MemberAvatar name={m.name} photo={m.photo} />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.strong}>{m.name}</Text>
-                  {m.title ? <Text style={s.muted}>{m.title}</Text> : null}
+                  <Text style={s.strong} numberOfLines={1}>{m.name}</Text>
+                  {m.title ? <Text style={s.muted} numberOfLines={1}>{m.title}</Text> : null}
                 </View>
                 <RoleBadge role={m.role} />
               </View>
@@ -207,7 +198,7 @@ export default function AgencyProfileScreen() {
           <Text style={[s.muted, { textAlign: 'center' }]}>On VertoWork since {monthYear(agency.createdAt) || '—'}</Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -281,7 +272,7 @@ function HireActions({ agency }: { agency: Agency }) {
             <TouchableOpacity
               key={job._id}
               onPress={() => setSelected(job._id)}
-              style={[s.row, { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.gray100 }]}>
+              style={[s.row, { paddingVertical: 10, minHeight: 44, borderBottomWidth: 1, borderBottomColor: Colors.gray100 }]}>
               <Icon name={selected === job._id ? 'check-circle' : 'circle'} size={18} color={selected === job._id ? Colors.accent : Colors.gray400} />
               <View style={{ flex: 1 }}>
                 <Text style={s.strong} numberOfLines={1}>{job.title}</Text>
@@ -298,23 +289,13 @@ function HireActions({ agency }: { agency: Agency }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.primaryLight },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  topTitle: { flex: 1, textAlign: 'center', fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text },
+  // Centred and capped on tablets so cards stay readable.
+  content: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   hero: { alignItems: 'center', padding: Spacing.xl, backgroundColor: Colors.accentNavy, overflow: 'hidden', gap: 6 },
   heroShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,33,63,0.65)' },
   heroName: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.white, textAlign: 'center', marginTop: 6 },
   heroMeta: { fontFamily: Fonts.family, fontSize: Typography.xs, color: 'rgba(255,255,255,0.85)', marginHorizontal: 6 },
-  stat: { flex: 1, alignItems: 'center', backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1, borderColor: Colors.gray200, paddingVertical: 10 },
+  stat: { flexGrow: 1, flexBasis: 70, alignItems: 'center', paddingHorizontal: 4, backgroundColor: Colors.white, borderRadius: 12, borderWidth: 1, borderColor: Colors.gray200, paddingVertical: 10 },
   h: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: Colors.accentNavyGlow },
 });

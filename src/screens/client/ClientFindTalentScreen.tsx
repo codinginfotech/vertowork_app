@@ -11,6 +11,8 @@ import {
   Modal,
   ScrollView,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -20,9 +22,12 @@ import AgencyResults from '../../components/agency/AgencyResults';
 import { useGetAllFreelancerProfiles, useGetSavedFreelancers, useSaveFreelancer } from '../../hooks/useProfile';
 import { useNavigation } from '@react-navigation/native';
 import { SkeletonTalentList } from '../../components/common/SkeletonLoader';
+import { centeredContent, useResponsiveLayout } from './responsiveLayout';
 
 export default function ClientFindTalentScreen() {
   const navigation = useNavigation<any>();
+  const { columns } = useResponsiveLayout();
+  const numColumns = Math.min(columns(320), 2);
   const [search, setSearch] = useState('');
   // Find Talent → Freelancers | Agencies, as on the website.
   const [tab, setTab] = useState<'freelancers' | 'agencies'>('freelancers');
@@ -129,7 +134,7 @@ export default function ClientFindTalentScreen() {
   const renderFreelancer = ({ item }: { item: any }) => {
     const isSaved = savedIds.has(item.userId || item._id);
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, numColumns > 1 && styles.cardInGrid]}>
         <View style={styles.cardHeader}>
           <TouchableOpacity
             style={styles.profileTap}
@@ -141,14 +146,18 @@ export default function ClientFindTalentScreen() {
               <Text style={styles.nameText} numberOfLines={1}>{item.name || 'Anonymous'}</Text>
               <Text style={styles.titleText} numberOfLines={1}>{item.title || 'Freelancer'}</Text>
               {item.location && (
-                <Text style={styles.locationText}>
+                <Text style={styles.locationText} numberOfLines={1}>
                   <Icon name="map-pin" size={10} color={Colors.textSecondary} /> {item.location}
                 </Text>
               )}
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.saveBtn} onPress={() => toggleSave(item.userId || item._id)}>
+          <TouchableOpacity
+            style={styles.saveBtn}
+            onPress={() => toggleSave(item.userId || item._id)}
+            accessibilityRole="button"
+            accessibilityLabel={isSaved ? 'Saved' : 'Save'}>
             <Icon
               name="bookmark"
               size={20}
@@ -196,7 +205,7 @@ export default function ClientFindTalentScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ClientHeader title="Find Talent" showBack={true} showMenu={false} showFindTalent={false} />
 
-      <View style={styles.searchBarRow}>
+      <View style={[styles.searchBarRow, centeredContent]}>
         <View style={styles.searchInputWrap}>
           <Icon name="search" size={16} color={Colors.textMuted} style={styles.searchIcon} />
           <TextInput
@@ -209,18 +218,21 @@ export default function ClientFindTalentScreen() {
           />
         </View>
         {tab === 'freelancers' && (
-          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFilterModal(true)}>
+          <TouchableOpacity style={styles.filterBtn} onPress={() => setShowFilterModal(true)} accessibilityRole="button" accessibilityLabel="Filter Talent">
             <Icon name="sliders" size={18} color={Colors.accentNavy} />
           </TouchableOpacity>
         )}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 }, centeredContent]}>
         {(['freelancers', 'agencies'] as const).map(t => (
           <TouchableOpacity
             key={t}
             onPress={() => setTab(t)}
+            hitSlop={{ top: 6, bottom: 6 }}
             style={{
+              minHeight: 36,
+              justifyContent: 'center',
               paddingHorizontal: 14,
               paddingVertical: 7,
               borderRadius: 999,
@@ -254,26 +266,29 @@ export default function ClientFindTalentScreen() {
         />
       ) : (
         <FlatList
+          key={`cols-${numColumns}`}
           data={freelancers}
           keyExtractor={(item) => (item.userId || item._id).toString()}
           renderItem={renderFreelancer}
-          contentContainerStyle={styles.listContent}
+          numColumns={numColumns}
+          columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}
+          contentContainerStyle={[styles.listContent, centeredContent]}
           refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refetch} tintColor={Colors.accent} />}
         />
       )}
 
       {/* Filter Modal */}
       <Modal visible={showFilterModal} animationType="slide" transparent onRequestClose={() => setShowFilterModal(false)}>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Filter Talent</Text>
-              <TouchableOpacity onPress={() => setShowFilterModal(false)}>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => setShowFilterModal(false)} accessibilityRole="button" accessibilityLabel="Close">
                 <Icon name="x" size={20} color={Colors.text} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalForm}>
+            <ScrollView style={styles.modalForm} keyboardShouldPersistTaps="handled">
               <Text style={styles.filterLabel}>Hourly Rate (USD)</Text>
               <View style={styles.rateRange}>
                 <TextInput
@@ -323,7 +338,7 @@ export default function ClientFindTalentScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -356,14 +371,15 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: 40,
+    minWidth: 0,
+    height: 44,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.text,
   },
   filterBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.primaryLight,
     borderWidth: 1,
@@ -387,6 +403,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.gray200,
     ...Shadows.sm,
+  },
+  cardInGrid: {
+    flex: 1,
+    minWidth: 0,
+  },
+  columnWrapper: {
+    gap: Spacing.md,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -Spacing.sm,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -414,6 +444,7 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
   },
   nameText: {
     fontFamily: Fonts.family,
@@ -434,7 +465,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveBtn: {
-    padding: Spacing.xs,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -Spacing.sm,
+    marginRight: -Spacing.sm,
   },
   savedIcon: {
     // Fill option or styled accent color
@@ -449,6 +485,7 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.md,
   },
   metric: {
+    flex: 1,
     alignItems: 'center',
   },
   metricVal: {
@@ -462,6 +499,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: Colors.textSecondary,
     marginTop: 2,
+    textAlign: 'center',
     textTransform: 'uppercase',
   },
   skillsRow: {
@@ -487,6 +525,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.accentNavy,
     borderRadius: BorderRadius.lg,
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     alignItems: 'center',
   },
   viewProfileBtnText: {
@@ -525,6 +565,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius['2xl'],
     padding: Spacing.lg,
     maxHeight: '80%',
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',

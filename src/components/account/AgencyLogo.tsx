@@ -41,7 +41,7 @@ export function AgencyTag({ verified }: { verified?: boolean }) {
   return (
     <View style={[styles.tag, verified && styles.tagVerified]}>
       <Icon name={verified ? 'check-circle' : 'users'} size={11} color={verified ? Colors.white : Colors.accentNavy} />
-      <Text style={[styles.tagText, verified && { color: Colors.white }]}>{verified ? 'Verified agency' : 'Agency'}</Text>
+      <Text style={[styles.tagText, verified && { color: Colors.white }]} numberOfLines={1}>{verified ? 'Verified agency' : 'Agency'}</Text>
     </View>
   );
 }

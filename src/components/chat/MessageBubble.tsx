@@ -4,7 +4,8 @@
  * Long press opens the message actions (phones have no hover).
  */
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Alert, Modal, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Alert, Modal, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius } from '../../theme';
 import { formatTime } from '../../utils/chatUtils';
@@ -16,7 +17,8 @@ import {
   resolveFileUrl,
 } from '../../utils/chatMessages';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+// Bubbles take up to 80% of the row, capped so lines stay readable on tablets.
+const MAX_BUBBLE_WIDTH = 560;
 
 interface Props {
   message: any;
@@ -57,6 +59,9 @@ export default function MessageBubble({
   onLongPress,
 }: Props) {
   const [previewVisible, setPreviewVisible] = useState(false);
+  const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const bubbleMaxWidth = Math.min(windowWidth * 0.8, MAX_BUBBLE_WIDTH);
 
   const isSystem =
     message.messageType === 'system' ||
@@ -121,7 +126,7 @@ export default function MessageBubble({
   );
 
   return (
-    <View style={[styles.wrapper, isOwn ? styles.wrapperRight : styles.wrapperLeft]}>
+    <View style={[styles.wrapper, { maxWidth: bubbleMaxWidth }, isOwn ? styles.wrapperRight : styles.wrapperLeft]}>
       {!!message.senderName && (
         <Text style={[styles.senderName, isOwn ? styles.textRight : null]}>
           {isOwn || !otherUserName ? message.senderName : `${message.senderName} · ${otherUserName}`}
@@ -190,10 +195,18 @@ export default function MessageBubble({
         >
           <View style={styles.modalContainer}>
             <Image source={{ uri: fileUrl }} style={styles.modalImage} resizeMode="contain" />
-            <TouchableOpacity style={[styles.modalBtn, styles.modalDownloadBtn]} onPress={openFile}>
+            <TouchableOpacity
+              style={[styles.modalBtn, styles.modalDownloadBtn, { top: insets.top + 12 }]}
+              onPress={openFile}
+              accessibilityRole="button"
+              accessibilityLabel="Download">
               <Icon name="download" size={22} color={Colors.white} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.modalBtn} onPress={() => setPreviewVisible(false)}>
+            <TouchableOpacity
+              style={[styles.modalBtn, { top: insets.top + 12 }]}
+              onPress={() => setPreviewVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close">
               <Icon name="x" size={24} color={Colors.white} />
             </TouchableOpacity>
           </View>
@@ -396,8 +409,7 @@ const styles = StyleSheet.create({
   },
   modalBtn: {
     position: 'absolute',
-    top: 50,
-    right: 25,
+    right: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -407,10 +419,10 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   modalDownloadBtn: {
-    right: 80,
+    right: 72,
   },
   modalImage: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT * 0.8,
+    width: '100%',
+    height: '80%',
   },
 });

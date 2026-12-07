@@ -337,6 +337,9 @@ const styles = StyleSheet.create({
   },
   modal: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     borderRadius: 18,
     padding: 20,
     maxHeight: '90%',
@@ -464,6 +467,8 @@ const styles = StyleSheet.create({
   starBtn: {
     paddingRight: 6,
     paddingVertical: 2,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   error: {
     fontFamily: Fonts.family,

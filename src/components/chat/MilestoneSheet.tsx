@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, Shadows, BorderRadius } from '../../theme';
@@ -236,6 +238,7 @@ export default function MilestoneSheet({
         transparent
         animationType="slide"
         onRequestClose={onClose}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1}>
           <TouchableOpacity style={styles.sheet} activeOpacity={1}>
             <View style={styles.handleBar} />
@@ -251,7 +254,7 @@ export default function MilestoneSheet({
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
               {isLoading ? (
                 <ActivityIndicator size="large" color={Colors.accentNavy} style={{ marginTop: 40 }} />
               ) : milestones.length === 0 && !showProposeForm ? (
@@ -501,12 +504,13 @@ export default function MilestoneSheet({
             </ScrollView>
           </TouchableOpacity>
         </TouchableOpacity>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Input Modal for Actions */}
       {actionModal && (
         <Modal visible={true} transparent animationType="fade" onRequestClose={closeActionModal}>
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={styles.inputModal}>
               <Text style={styles.modalTitle}>
                 {actionModal === 'reject' ? 'Reject Proposal' : 
@@ -536,7 +540,10 @@ export default function MilestoneSheet({
                     <View key={`${att.url}-${index}`} style={styles.attachmentRow}>
                       <Icon name="paperclip" size={13} color={Colors.accentNavy} />
                       <Text style={styles.attachmentName} numberOfLines={1}>{att.name}</Text>
-                      <TouchableOpacity onPress={() => setAttachments(prev => prev.filter((_, i) => i !== index))}>
+                      <TouchableOpacity
+                        onPress={() => setAttachments(prev => prev.filter((_, i) => i !== index))}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        accessibilityLabel="Remove">
                         <Icon name="x" size={16} color={Colors.error} />
                       </TouchableOpacity>
                     </View>
@@ -569,7 +576,7 @@ export default function MilestoneSheet({
                 </TouchableOpacity>
               </View>
             </View>
-          </View>
+          </KeyboardAvoidingView>
           <AttachmentPicker
             visible={attachmentPickerVisible}
             onClose={() => setAttachmentPickerVisible(false)}
@@ -607,14 +614,15 @@ const styles = StyleSheet.create({
   closeEarlyBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#FECACA', paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   closeEarlyText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold, color: Colors.error },
   closeEarlyHint: { fontFamily: Fonts.family, fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 6 },
+  flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, minHeight: '60%', maxHeight: '90%' },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, minHeight: '60%', maxHeight: '90%', width: '100%', maxWidth: 720, alignSelf: 'center' },
   handleBar: { width: 40, height: 4, backgroundColor: Colors.gray300, borderRadius: 2, alignSelf: 'center', marginTop: 12, marginBottom: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: Colors.gray200, gap: 10 },
-  closeBtn: { marginLeft: 'auto', padding: 4 },
-  headerTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.bold, color: Colors.text },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: Colors.gray200, gap: 10 },
+  closeBtn: { marginLeft: 'auto', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  headerTitle: { flexShrink: 1, fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.bold, color: Colors.text },
   scroll: { flex: 1 },
-  scrollContent: { padding: 24, paddingBottom: 50 },
+  scrollContent: { padding: 20, paddingBottom: 50 },
 
   emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40, width: '100%' },
   emptyTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 8 },
@@ -624,7 +632,7 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: '#fff', fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.semibold },
   outlineBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.gray300, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   outlineBtnText: { color: Colors.text, fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.semibold },
-  actionRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 },
 
   section: { flex: 1 },
   sectionTitle: { fontFamily: Fonts.family, fontSize: 16, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 16 },
@@ -634,9 +642,9 @@ const styles = StyleSheet.create({
   // The milestone you can act on gets a clear accent border so it reads as
   // interactive rather than as another flat card.
   milestoneCardActive: { borderColor: Colors.accentNavy, borderWidth: 2 },
-  milestoneHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  milestoneHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minWidth: 0 },
   milestoneIndex: { width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.gray100, textAlign: 'center', lineHeight: 24, fontFamily: Fonts.family, fontSize: 12, fontWeight: Typography.bold, color: Colors.textMuted },
-  milestoneTitleWrap: { flex: 1 },
+  milestoneTitleWrap: { flex: 1, minWidth: 0 },
   milestoneTitle: { fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.medium, color: Colors.text, flex: 1 },
   milestoneAmount: { fontFamily: Fonts.family, fontSize: 16, fontWeight: Typography.bold, color: Colors.accentNavy },
 
@@ -653,13 +661,13 @@ const styles = StyleSheet.create({
   notesLabel: { fontFamily: Fonts.family, fontSize: 12, fontWeight: Typography.semibold, color: Colors.textMuted, marginBottom: 4 },
   notesText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text, lineHeight: 20 },
 
-  actionBtnPrimary: { backgroundColor: Colors.accentNavy, paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 16 },
+  actionBtnPrimary: { minHeight: 44, justifyContent: 'center', backgroundColor: Colors.accentNavy, paddingVertical: 12, borderRadius: 10, alignItems: 'center', marginTop: 16 },
   actionBtnTextPrimary: { color: '#fff', fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold },
 
   proposeForm: { gap: 16 },
   proposalInputRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-end' },
-  inputGroupTitle: { flex: 2 },
-  inputGroupAmount: { flex: 1 },
+  inputGroupTitle: { flex: 2, minWidth: 0 },
+  inputGroupAmount: { flex: 1, minWidth: 80 },
   label: { fontFamily: Fonts.family, fontSize: 12, fontWeight: Typography.medium, color: Colors.textMuted, marginBottom: 6 },
   input: { height: 46, backgroundColor: Colors.gray100, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 10, paddingHorizontal: 12, fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text },
   amountWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.gray100, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 10, height: 46, paddingHorizontal: 12 },
@@ -667,17 +675,17 @@ const styles = StyleSheet.create({
   amountInput: { flex: 1, fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text, padding: 0 },
   removeBtn: { width: 46, height: 46, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FEF2F2', borderRadius: 10 },
 
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, alignSelf: 'flex-start' },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, minHeight: 44, alignSelf: 'flex-start' },
   addBtnText: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.semibold, color: Colors.accentNavy },
 
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
-  inputModal: { backgroundColor: '#fff', borderRadius: 20, padding: 24, ...Shadows.lg },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 16 },
+  inputModal: { backgroundColor: '#fff', borderRadius: 20, padding: 20, width: '100%', maxWidth: 520, alignSelf: 'center', maxHeight: '90%', ...Shadows.lg },
   modalTitle: { fontFamily: Fonts.family, fontSize: 18, fontWeight: Typography.bold, color: Colors.text, marginBottom: 8 },
   modalSubtitle: { fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.textMuted, marginBottom: 16 },
   textArea: { backgroundColor: Colors.gray100, borderWidth: 1, borderColor: Colors.gray200, borderRadius: 12, padding: 12, minHeight: 100, fontFamily: Fonts.family, fontSize: 14, fontWeight: Typography.regular, color: Colors.text },
-  modalActionRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 24 },
-  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
+  modalActionRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 12, marginTop: 24 },
+  modalCancelBtn: { minHeight: 44, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   modalCancelText: { fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.medium, color: Colors.textMuted },
-  modalSubmitBtn: { backgroundColor: Colors.accentNavy, paddingVertical: 10, paddingHorizontal: 20, borderRadius: 10 },
+  modalSubmitBtn: { minHeight: 44, justifyContent: 'center', backgroundColor: Colors.accentNavy, paddingVertical: 10, paddingHorizontal: 20, borderRadius: 10 },
   modalSubmitText: { fontFamily: Fonts.family, fontSize: 15, fontWeight: Typography.semibold, color: '#fff' },
 });

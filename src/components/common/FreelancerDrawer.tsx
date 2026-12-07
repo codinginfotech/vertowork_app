@@ -10,7 +10,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Dimensions,
   TouchableWithoutFeedback,
   ScrollView,
   useWindowDimensions,
@@ -19,13 +18,15 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useFreelancerPlans } from '../../hooks/usePayment';
 import AccountSwitchCard from '../account/AccountSwitchCard';
 import { useAgencyMode } from '../../hooks/useAccount';
 
-const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.82, 320);
+/** 82% of the window, capped so it stays a side panel on tablets. */
+const drawerWidthFor = (windowWidth: number) => Math.min(windowWidth * 0.82, 320);
 
 interface FreelancerDrawerProps {
   visible: boolean;
@@ -86,6 +87,8 @@ const MENU_SECTIONS = [
 
 export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerProps) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const drawerWidth = drawerWidthFor(width);
   const navigation = useNavigation<any>();
   const { user, clearAuth } = useAuthStore();
   const { data: planData } = useFreelancerPlans();
@@ -95,7 +98,7 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
 
   const [showSelf, setShowSelf] = React.useState(visible);
 
-  const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const slideAnim = useRef(new Animated.Value(-drawerWidth)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
 
   // Agency mode: the agency's plan and bids (the server answers for the agency).
@@ -126,7 +129,7 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
     } else {
       Animated.parallel([
         Animated.timing(slideAnim, {
-          toValue: -DRAWER_WIDTH,
+          toValue: -drawerWidth,
           duration: 220,
           useNativeDriver: true,
         }),
@@ -139,6 +142,7 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
         setShowSelf(false);
       });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, slideAnim, backdropAnim]);
 
   // Android back closes the open menu instead of leaving the screen.
@@ -219,14 +223,14 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
       </TouchableWithoutFeedback>
 
       {/* Drawer panel */}
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: slideAnim }] }]}>
+      <Animated.View style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: slideAnim }] }]}>
         <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} bounces={false}>
           {/* User header */}
-          <View style={styles.userHeader}>
+          <View style={[styles.userHeader, { paddingTop: insets.top + Spacing.lg }]}>
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarText}>{getInitials(user?.name || 'User')}</Text>
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.userName} numberOfLines={1}>{user?.name || 'Freelancer'}</Text>
               <Text style={styles.userEmail} numberOfLines={1}>{user?.email || ''}</Text>
             </View>
@@ -280,7 +284,9 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
                       color={(item as any).accent ? Colors.white : '#1B365D'}
                     />
                   </View>
-                  <Text style={[
+                  <Text
+                    numberOfLines={1}
+                    style={[
                     styles.menuItemLabel,
                     (item as any).accent && styles.menuItemLabelAccent,
                   ]}>
@@ -300,12 +306,13 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
         </ScrollView>
 
         {/* ── Sign Out Footer — always visible at bottom ── */}
-        <View style={styles.signOutFooter}>
+        <View style={[styles.signOutFooter, { paddingBottom: Math.max(insets.bottom, 8) + 16 }]}>
           <View style={styles.signOutDivider} />
           <TouchableOpacity
             onPressIn={handleSignOutPressIn}
             onPressOut={handleSignOutPressOut}
             onPress={handleSignOut}
+            accessibilityRole="button"
             activeOpacity={1}>
             <Animated.View
               style={[
@@ -339,7 +346,6 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    width: DRAWER_WIDTH,
     backgroundColor: Colors.white,
     ...Shadows.lg,
     elevation: 20,
@@ -375,6 +381,8 @@ const styles = StyleSheet.create({
   // Plan badge
   planBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
@@ -416,6 +424,7 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 12,
+    minHeight: 48,
   },
   menuItemIcon: {
     width: 34,

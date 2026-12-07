@@ -16,13 +16,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Colors } from '../../theme';
 import { useAuthStore } from '../../store/authStore';
 import { useAccountSwitch, useMyAgencies } from '../../hooks/useAccount';
 import { TEAM_SIZES, apiErrorText, checkAgencyName, createAgency } from '../../api/agencyApi';
 import { formStyles as styles } from './CreateBusinessPageScreen';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const toList = (text: string) => [...new Set(text.split(',').map(x => x.trim()).filter(Boolean))];
 
@@ -34,7 +34,6 @@ const WHY = [
 ];
 
 export default function CreateAgencyScreen() {
-  const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const user = useAuthStore(st => st.user);
   const isFreelancerSignup = user?.accountRole === 'freelancer';
@@ -100,14 +99,8 @@ export default function CreateAgencyScreen() {
   const owned = mine?.agencies.find(a => a.myRole === 'owner');
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Icon name="arrow-left" size={22} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Create Agency</Text>
-        <View style={{ width: 22 }} />
-      </View>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScreenHeader title="Create Agency" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.h1}>Create Your</Text>
@@ -194,14 +187,13 @@ export default function CreateAgencyScreen() {
                   <TouchableOpacity
                     key={t}
                     onPress={() => setTeamSize(t)}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: teamSize === t ? Colors.accent : Colors.gray200,
-                      backgroundColor: teamSize === t ? '#FFF4EF' : Colors.white,
-                    }}>
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: teamSize === t ? Colors.accent : Colors.gray200,
+                        backgroundColor: teamSize === t ? '#FFF4EF' : Colors.white,
+                      },
+                    ]}>
                     <Text style={styles.hint}>{t} people</Text>
                   </TouchableOpacity>
                 ))}

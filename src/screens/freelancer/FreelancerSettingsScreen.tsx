@@ -12,8 +12,9 @@ import {
   Linking,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Feather';
@@ -27,6 +28,7 @@ import {
 import {MainStackParamList} from '../../navigation/AppNavigator';
 import {WEB_BASE_URL} from '../../config/env';
 import {useAgencyMode} from '../../hooks/useAccount';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 // Matches the PUT /api/contacts/[id] contract on the website.
 interface ContactForm {
@@ -136,6 +138,10 @@ export default function FreelancerSettingsScreen() {
     }
   };
 
+  const {width} = useWindowDimensions();
+  const isWide = width >= 600;
+  const insets = useSafeAreaInsets();
+
   const bidsRemaining =
     membershipData?.bidsRemaining ??
     membershipData?.subscription?.bitsRemaining ??
@@ -225,13 +231,10 @@ export default function FreelancerSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
-      </View>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScreenHeader title="Settings" onBack={handleBack} applyTopInset={false} />
+      <ScrollView
+        contentContainerStyle={[styles.content, isWide && styles.wideContent]}
+        showsVerticalScrollIndicator={false}>
 
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -241,8 +244,8 @@ export default function FreelancerSettingsScreen() {
             </Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{user?.name || 'Freelancer'}</Text>
-            <Text style={styles.profileEmail}>{user?.email}</Text>
+            <Text style={styles.profileName} numberOfLines={2}>{user?.name || 'Freelancer'}</Text>
+            <Text style={styles.profileEmail} numberOfLines={1}>{user?.email}</Text>
             <View style={styles.roleBadge}>
               <Text style={styles.roleText}>Freelancer</Text>
             </View>
@@ -313,12 +316,14 @@ export default function FreelancerSettingsScreen() {
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, {paddingBottom: Spacing.lg + insets.bottom}]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Contact Info</Text>
               <TouchableOpacity
                 onPress={() => setContactModalOpen(false)}
-                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                style={styles.modalCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close">
                 <Icon name="x" size={20} color={Colors.text} />
               </TouchableOpacity>
             </View>
@@ -373,7 +378,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.lg,
     maxHeight: '88%',
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
+  modalCloseBtn: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12},
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -404,6 +414,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
+    minHeight: 48,
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     color: Colors.text,
@@ -414,6 +425,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentNavy,
     borderRadius: BorderRadius.md,
     paddingVertical: Spacing.md,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -428,26 +440,7 @@ const styles = StyleSheet.create({
   },
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   content: {padding: Spacing.lg},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-    marginLeft: Spacing.md,
-  },
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text, marginBottom: Spacing.lg},
 
   profileCard: {
@@ -470,7 +463,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   profileAvatarText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold},
-  profileInfo: {flex: 1, marginLeft: Spacing.md},
+  profileInfo: {flex: 1, minWidth: 0, marginLeft: Spacing.md},
   profileName: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text},
   profileEmail: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: 6},
   roleBadge: {
@@ -487,13 +480,15 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     padding: Spacing.lg,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: Spacing.sm,
     alignItems: 'center',
     marginBottom: Spacing.lg,
     borderWidth: 1,
     borderColor: '#fde68a',
   },
   bidsEmoji: {fontFamily: Fonts.family, fontSize: 30, marginRight: Spacing.md},
-  bidsInfo: {flex: 1},
+  bidsInfo: {flex: 1, minWidth: 120},
   bidsTitle: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#92400e', textTransform: 'uppercase', letterSpacing: 0.5},
   bidsValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: '#78350f'},
   bidsSub: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.regular, color: '#92400e'},
@@ -501,6 +496,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#d97706',
     paddingHorizontal: 14,
     paddingVertical: 8,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
   },
   bidsBtnText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.bold},
@@ -535,7 +532,7 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   settingIconText: {fontFamily: Fonts.family, fontSize: 20},
-  settingContent: {flex: 1},
+  settingContent: {flex: 1, minWidth: 0},
   settingLabel: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.text},
   settingSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2},
   chevron: {fontFamily: Fonts.family, fontSize: 22, color: Colors.textMuted, marginLeft: Spacing.sm},

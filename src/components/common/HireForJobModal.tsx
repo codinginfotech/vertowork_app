@@ -96,9 +96,14 @@ export default function HireForJobModal({
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <Icon name="briefcase" size={20} color={Colors.accent} />
-              <Text style={styles.title}>Hire {freelancerName}</Text>
+              <Text style={styles.title} numberOfLines={2}>Hire {freelancerName}</Text>
             </View>
-            <TouchableOpacity onPress={onClose} disabled={submitting}>
+            <TouchableOpacity
+              onPress={onClose}
+              disabled={submitting}
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close">
               <Icon name="x" size={20} color={Colors.text} />
             </TouchableOpacity>
           </View>
@@ -169,7 +174,7 @@ export default function HireForJobModal({
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <>
-                  <Text style={styles.proceedBtnText}>Proceed to Chat</Text>
+                  <Text style={styles.proceedBtnText} numberOfLines={1}>Proceed to Chat</Text>
                   <Icon name="arrow-right" size={14} color={Colors.white} />
                 </>
               )}
@@ -195,7 +200,15 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     width: '100%',
     maxWidth: 420,
+    maxHeight: '90%',
     ...Shadows.lg,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -Spacing.sm,
   },
   header: {
     flexDirection: 'row',
@@ -206,11 +219,14 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   titleRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
   },
   title: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.md,
     fontWeight: Typography.bold,
@@ -225,6 +241,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   jobListScroll: {
+    flexShrink: 1,
     maxHeight: 220,
     marginBottom: Spacing.lg,
   },
@@ -244,6 +261,8 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   postJobBtn: {
+    minHeight: 40,
+    justifyContent: 'center',
     marginTop: Spacing.sm,
     backgroundColor: Colors.accentGlow,
     borderWidth: 1,
@@ -260,6 +279,9 @@ const styles = StyleSheet.create({
   },
   jobCard: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    minHeight: 48,
     justifyContent: 'space-between',
     alignItems: 'center',
     borderWidth: 1,
@@ -275,7 +297,10 @@ const styles = StyleSheet.create({
   radioRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 140,
+    minWidth: 0,
     gap: Spacing.sm,
   },
   radioCircle: {
@@ -324,7 +349,8 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    height: 44,
+    minWidth: 0,
+    minHeight: 44,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
     borderColor: Colors.accentNavy,
@@ -339,7 +365,9 @@ const styles = StyleSheet.create({
   },
   proceedBtn: {
     flex: 2,
-    height: 44,
+    minWidth: 0,
+    minHeight: 44,
+    paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -351,6 +379,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   proceedBtnText: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,

@@ -14,6 +14,7 @@ import {useChatStore} from '../store/chatStore';
 import AgencyDashboardScreen from '../screens/account/AgencyDashboardScreen';
 import {useActiveAgency, useAgencyMode} from '../hooks/useAccount';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import ScreenHeader from '../components/common/ScreenHeader';
 
 const Tab = createBottomTabNavigator();
 
@@ -23,32 +24,46 @@ function OverviewTab() {
 }
 
 /** In agency mode the job lists are the agency's: "See jobs & contracts" needed. */
-function withJobsPermission(Screen: React.ComponentType<any>) {
+function withJobsPermission(Screen: React.ComponentType<any>, title: string) {
   return function JobsTab(props: any) {
     const {active, agency, isLoading} = useActiveAgency();
+    // Same header as the tab screen itself: the back arrow returns to Overview.
+    const header = (
+      <ScreenHeader
+        title={title}
+        applyTopInset={false}
+        onBack={() => props.navigation?.navigate('FreelancerHome', {screen: 'Overview'})}
+      />
+    );
     if (active && isLoading) {
       return (
-        <SafeAreaView style={styles.noAccess}>
-          <ActivityIndicator color={Colors.accent} />
+        <SafeAreaView style={styles.screen} edges={['top']}>
+          {header}
+          <View style={styles.noAccess}>
+            <ActivityIndicator color={Colors.accent} />
+          </View>
         </SafeAreaView>
       );
     }
     if (active && !agency?.myPermissions.view_jobs) {
       return (
-        <SafeAreaView style={styles.noAccess}>
-          <Icon name="lock" size={28} color={Colors.accentNavy} />
-          <Text style={styles.noAccessTitle}>No access</Text>
-          <Text style={styles.noAccessText}>
-            You don't have permission to see the agency's jobs. Ask the agency owner or an admin.
-          </Text>
+        <SafeAreaView style={styles.screen} edges={['top']}>
+          {header}
+          <View style={styles.noAccess}>
+            <Icon name="lock" size={28} color={Colors.accentNavy} />
+            <Text style={styles.noAccessTitle}>No access</Text>
+            <Text style={styles.noAccessText}>
+              You don't have permission to see the agency's jobs. Ask the agency owner or an admin.
+            </Text>
+          </View>
         </SafeAreaView>
       );
     }
     return <Screen {...props} />;
   };
 }
-const CurrentTab = withJobsPermission(FreelancerCurrentJobsScreen);
-const CompletedTab = withJobsPermission(FreelancerCompletedJobsScreen);
+const CurrentTab = withJobsPermission(FreelancerCurrentJobsScreen, 'Current Jobs');
+const CompletedTab = withJobsPermission(FreelancerCompletedJobsScreen, 'Completed Jobs');
 
 function MessageTabIcon({color, size}: {color: string; size: number}) {
   const {totalUnread} = useChatStore();
@@ -100,7 +115,8 @@ export default function FreelancerNavigator() {
 }
 
 const styles = StyleSheet.create({
-  noAccess: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8, backgroundColor: Colors.primaryLight},
+  screen: {flex: 1, backgroundColor: Colors.primaryLight},
+  noAccess: {flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8, width: '100%', maxWidth: 720, alignSelf: 'center'},
   noAccessTitle: {fontFamily: Fonts.family, fontSize: 17, fontWeight: '700', color: Colors.text},
   noAccessText: {fontFamily: Fonts.family, fontSize: 13, color: Colors.textSecondary, textAlign: 'center'},
   badge: {

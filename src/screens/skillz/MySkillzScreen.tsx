@@ -13,13 +13,13 @@ import {
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
-import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {Fonts, Colors, Typography, Spacing, BorderRadius} from '../../theme';
 import {useMySkillz, useUpdateSkillz, useDeleteSkillz} from '../../hooks/useSkillz';
 import {Service, skillzErrorMessage} from '../../api/skillzApi';
 import SkillzCard, {SkeletonSkillzCard} from '../../components/skillz/SkillzCard';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 export default function MySkillzScreen() {
   const navigation = useNavigation<any>();
@@ -111,11 +111,11 @@ export default function MySkillzScreen() {
       <View style={styles.headerActions}>
         <TouchableOpacity style={styles.outlineBtn} onPress={() => navigation.navigate('Skillz')}>
           <Icon name="search" size={16} color={Colors.accentNavy} />
-          <Text style={styles.outlineBtnText}>Browse Skillz</Text>
+          <Text style={styles.outlineBtnText} numberOfLines={1}>Browse Skillz</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.accentBtn} onPress={() => navigation.navigate('SkillzForm')}>
           <Icon name="plus" size={16} color={Colors.white} />
-          <Text style={styles.accentBtnText}>Post a Skillz</Text>
+          <Text style={styles.accentBtnText} numberOfLines={1}>Post a Skillz</Text>
         </TouchableOpacity>
       </View>
 
@@ -151,18 +151,8 @@ export default function MySkillzScreen() {
     );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Go back">
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Skillz</Text>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader title="My Skillz" />
 
       <FlatList
         data={isLoading ? [] : services}
@@ -216,38 +206,28 @@ export default function MySkillzScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
+  // Centred and capped on tablets so cards stay readable.
+  listContent: {
+    padding: Spacing.base,
+    paddingBottom: Spacing['2xl'],
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.accentNavy,
-    marginLeft: Spacing.md,
-  },
-  listContent: {padding: Spacing.base, paddingBottom: Spacing['2xl']},
 
   title: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy},
   subtitle: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4},
   headerActions: {flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.base, marginBottom: Spacing.base},
   outlineBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.accentNavy,
@@ -260,7 +240,8 @@ const styles = StyleSheet.create({
   outlineBtnText: {fontFamily: Fonts.family, color: Colors.accentNavy, fontWeight: Typography.semibold, fontSize: Typography.sm},
   accentBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -289,7 +270,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    height: 34,
+    height: 36,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.gray300,
@@ -321,7 +302,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Spacing.lg,
   },
-  modalCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.md, padding: Spacing.lg},
+  modalCard: {
+    backgroundColor: Colors.white,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.lg,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+  },
   modalTitle: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text},
   modalBody: {
     fontFamily: Fonts.family,

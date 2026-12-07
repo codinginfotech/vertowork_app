@@ -17,7 +17,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation, useRoute} from '@react-navigation/native';
 import {useQueryClient} from '@tanstack/react-query';
-import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {Fonts, Colors, Typography, Spacing, BorderRadius} from '../../theme';
 import {useSkillzDetail} from '../../hooks/useSkillz';
 import {
   PRICE_UNIT_OPTIONS,
@@ -34,6 +34,7 @@ import {
   useSellerDisplayName,
 } from '../../components/skillz/SkillzCard';
 import {SkeletonBox, SkeletonText} from '../../components/common/SkeletonLoader';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 export default function SkillzDetailScreen() {
   const navigation = useNavigation<any>();
@@ -78,27 +79,13 @@ export default function SkillzDetailScreen() {
     }
   };
 
-  const header = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        style={styles.backBtn}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel="Go back">
-        <Icon name="arrow-left" size={20} color={Colors.text} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle} numberOfLines={1}>
-        Skillz
-      </Text>
-    </View>
-  );
+  const header = <ScreenHeader title="Skillz" />;
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
-        <View style={{padding: Spacing.base, gap: 12}}>
+        <View style={[styles.content, {gap: 12}]}>
           <SkeletonText width="40%" />
           <SkeletonText width="90%" height={22} />
           <SkeletonText width="60%" />
@@ -106,13 +93,13 @@ export default function SkillzDetailScreen() {
           <SkeletonText width="100%" />
           <SkeletonText width="85%" />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (isError || !service) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.container}>
         {header}
         <View style={styles.notFound}>
           <Icon name="alert-circle" size={44} color={Colors.textMuted} />
@@ -124,7 +111,7 @@ export default function SkillzDetailScreen() {
             <Text style={styles.accentBtnText}>Browse Skillz</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -138,7 +125,7 @@ export default function SkillzDetailScreen() {
       : null;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       {header}
       <ScrollView
         contentContainerStyle={styles.content}
@@ -148,12 +135,15 @@ export default function SkillzDetailScreen() {
         }>
         {/* Breadcrumb */}
         <View style={styles.breadcrumb}>
-          <TouchableOpacity onPress={() => navigation.navigate('Skillz', {category: '', crumbAt: Date.now()})}>
+          <TouchableOpacity
+            hitSlop={12}
+            onPress={() => navigation.navigate('Skillz', {category: '', crumbAt: Date.now()})}>
             <Text style={styles.crumbLink}>Skillz</Text>
           </TouchableOpacity>
           <Icon name="chevron-right" size={13} color={Colors.textMuted} />
           <TouchableOpacity
             style={{flexShrink: 1}}
+            hitSlop={12}
             onPress={() => navigation.navigate('Skillz', {category: service.category, crumbAt: Date.now()})}>
             <Text style={styles.crumbLink} numberOfLines={1}>
               {service.category}
@@ -186,8 +176,9 @@ export default function SkillzDetailScreen() {
           <View style={{flex: 1}}>
             <TouchableOpacity
               disabled={isOwner}
+              hitSlop={10}
               onPress={() => navigation.navigate('ClientFreelancerProfile', {userId: String(service.userId)})}>
-              <Text style={styles.sellerName}>{sellerName}</Text>
+              <Text style={styles.sellerName} numberOfLines={1}>{sellerName}</Text>
             </TouchableOpacity>
             {!!sellerMeta && (
               <Text style={styles.sellerMeta} numberOfLines={1}>
@@ -270,16 +261,17 @@ export default function SkillzDetailScreen() {
 
       {/* Action bar */}
       <View style={styles.actionBar}>
+        <View style={styles.actionInner}>
         {isOwner ? (
           <>
             <TouchableOpacity style={styles.outlineBtn} onPress={() => navigation.navigate('MySkillz')}>
-              <Text style={styles.outlineBtnText}>Manage my Skillz</Text>
+              <Text style={styles.outlineBtnText} numberOfLines={1}>Manage my Skillz</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.navyBtn}
               onPress={() => navigation.navigate('SkillzForm', {id: service._id})}>
               <Icon name="edit-2" size={16} color={Colors.white} />
-              <Text style={styles.accentBtnText}>Edit Skillz</Text>
+              <Text style={styles.accentBtnText} numberOfLines={1}>Edit Skillz</Text>
             </TouchableOpacity>
           </>
         ) : (
@@ -287,7 +279,7 @@ export default function SkillzDetailScreen() {
             <TouchableOpacity
               style={styles.outlineBtn}
               onPress={() => navigation.navigate('ClientFreelancerProfile', {userId: String(service.userId)})}>
-              <Text style={styles.outlineBtnText}>View profile</Text>
+              <Text style={styles.outlineBtnText} numberOfLines={1}>View profile</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.accentBtn} onPress={contactSeller} disabled={contacting}>
               {contacting ? (
@@ -295,12 +287,13 @@ export default function SkillzDetailScreen() {
               ) : (
                 <>
                   <Icon name="message-circle" size={16} color={Colors.white} />
-                  <Text style={styles.accentBtnText}>Contact seller</Text>
+                  <Text style={styles.accentBtnText} numberOfLines={1}>Contact seller</Text>
                 </>
               )}
             </TouchableOpacity>
           </>
         )}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -322,26 +315,14 @@ function DetailRow({icon, label, value}: {icon: string; label: string; value: st
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
+  // Centred and capped on tablets so the page stays readable.
+  content: {
+    padding: Spacing.base,
+    paddingBottom: Spacing['2xl'],
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.accentNavy,
-    marginLeft: Spacing.md,
-    flex: 1,
-  },
-  content: {padding: Spacing.base, paddingBottom: Spacing['2xl']},
 
   breadcrumb: {flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: Spacing.md},
   crumbLink: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.accentNavy, fontWeight: Typography.medium},
@@ -473,9 +454,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.gray200,
   },
+  actionInner: {flexDirection: 'row', gap: Spacing.sm, width: '100%', maxWidth: 640, alignSelf: 'center'},
   outlineBtn: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.accentNavy,
@@ -485,7 +468,8 @@ const styles = StyleSheet.create({
   outlineBtnText: {fontFamily: Fonts.family, color: Colors.accentNavy, fontWeight: Typography.semibold, fontSize: Typography.sm},
   accentBtn: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -495,7 +479,8 @@ const styles = StyleSheet.create({
   },
   navyBtn: {
     flex: 1,
-    height: 48,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accentNavy,
     flexDirection: 'row',

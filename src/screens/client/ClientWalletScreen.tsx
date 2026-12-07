@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -23,6 +25,7 @@ import {
 import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
 import { SkeletonCard, SkeletonText, SkeletonBox } from '../../components/common/SkeletonLoader';
+import { centeredContent } from './responsiveLayout';
 
 export default function ClientWalletScreen() {
   const { user } = useAuthStore();
@@ -118,7 +121,7 @@ export default function ClientWalletScreen() {
     return (
       <View style={styles.txItem}>
         <View style={styles.txInfoCol}>
-          <Text style={styles.txTitle}>{item.description || (isCredit ? 'Fund Added' : 'Payment Debited')}</Text>
+          <Text style={styles.txTitle} numberOfLines={2}>{item.description || (isCredit ? 'Fund Added' : 'Payment Debited')}</Text>
           <Text style={styles.txDate}>
             {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN', {
               day: 'numeric',
@@ -141,7 +144,7 @@ export default function ClientWalletScreen() {
       <ClientHeader title="My Wallet" showBack={true} showMenu={false} />
 
       {loading && balance === null ? (
-        <View style={{padding: Spacing.lg}}>
+        <View style={[{padding: Spacing.lg}, centeredContent]}>
           {/* Shimmer Wallet Card */}
           <SkeletonCard style={{backgroundColor: Colors.accentNavy, height: 180}}>
             <SkeletonBox width="30%" height={14} style={{backgroundColor: 'rgba(255,255,255,0.15)'}} />
@@ -164,11 +167,11 @@ export default function ClientWalletScreen() {
           ))}
         </View>
       ) : (
-        <View style={styles.flex}>
+        <View style={[styles.flex, centeredContent]}>
           {/* Balance Widget */}
           <View style={styles.balanceWidget}>
             <Text style={styles.balanceLabel}>Total Balance</Text>
-            <Text style={styles.balanceVal}>
+            <Text style={styles.balanceVal} numberOfLines={1} adjustsFontSizeToFit>
               {balance !== null ? `₹${balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
             </Text>
 
@@ -188,6 +191,7 @@ export default function ClientWalletScreen() {
                 <TouchableOpacity
                   key={f}
                   style={[styles.filterChip, filter === f && styles.filterChipActive]}
+                  hitSlop={{ top: 6, bottom: 6 }}
                   onPress={() => setFilter(f)}>
                   <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>
                     {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -207,7 +211,7 @@ export default function ClientWalletScreen() {
                   <View style={styles.emptyState}>
                     <Icon name="alert-circle" size={40} color={Colors.gray300} />
                     <Text style={styles.emptyText}>Couldn't load your wallet.</Text>
-                    <TouchableOpacity onPress={fetchData}>
+                    <TouchableOpacity onPress={fetchData} style={styles.retryBtn}>
                       <Text style={[styles.emptyText, { color: Colors.accent }]}>Try again</Text>
                     </TouchableOpacity>
                   </View>
@@ -237,11 +241,16 @@ export default function ClientWalletScreen() {
         animationType="slide"
         transparent
         onRequestClose={() => { if (!submitting) setTopUpModalVisible(false); }}>
-        <View style={styles.backdrop}>
+        <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add Money to Wallet</Text>
-              <TouchableOpacity onPress={() => setTopUpModalVisible(false)} disabled={submitting}>
+              <TouchableOpacity
+                onPress={() => setTopUpModalVisible(false)}
+                disabled={submitting}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close">
                 <Icon name="x" size={20} color={Colors.text} />
               </TouchableOpacity>
             </View>
@@ -272,7 +281,7 @@ export default function ClientWalletScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -313,7 +322,20 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     marginBottom: Spacing.lg,
   },
+  retryBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.md,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -Spacing.sm,
+  },
   addMoneyBtn: {
+    minHeight: 44,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
@@ -345,9 +367,12 @@ const styles = StyleSheet.create({
   },
   filtersRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
   },
   filterChip: {
+    minHeight: 32,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: BorderRadius.full,
@@ -382,6 +407,8 @@ const styles = StyleSheet.create({
   },
   txInfoCol: {
     flex: 1,
+    minWidth: 0,
+    marginRight: Spacing.sm,
   },
   txTitle: {
     fontFamily: Fonts.family,
@@ -420,6 +447,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: BorderRadius['2xl'],
     borderTopRightRadius: BorderRadius['2xl'],
     padding: Spacing.lg,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -430,6 +460,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
   },
   modalTitle: {
+    flex: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.md,
     fontWeight: Typography.bold,
@@ -469,7 +500,7 @@ const styles = StyleSheet.create({
     paddingLeft: Spacing.xs,
   },
   modalPrimaryBtn: {
-    height: 48,
+    minHeight: 48,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     flexDirection: 'row',

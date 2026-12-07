@@ -17,6 +17,7 @@ import {useFreelancerCompletedJobs} from '../../hooks/useProfile';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
 import {formatBudget} from '../../utils/currency';
 import {getPrivacyAwareName} from '../../utils/chatUtils';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 // Privacy rule: freelancers only ever see a client's initials.
 const clientInitials = (job: any) =>
@@ -51,13 +52,11 @@ export default function FreelancerCompletedJobsScreen() {
   const stats = data?.stats || {totalCompleted: 0, totalEarned: 0, averageRating: 0};
   const pagination = data?.pagination || {totalPages: 1};
 
+  // Tab screen: the back arrow returns to the Overview tab (the home).
   const handleBack = () => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.navigate('Overview');
-    }
+    navigation.navigate('FreelancerHome', {screen: 'Overview'});
   };
+  const isWide = width >= 600;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -86,21 +85,19 @@ export default function FreelancerCompletedJobsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Completed Jobs</Text>
-      </View>
+      <ScreenHeader title="Completed Jobs" onBack={handleBack} applyTopInset={false} />
 
       {isLoading && page === 1 ? (
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={isWide && styles.wideContent}
+          showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={4} />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />}>
 
@@ -189,7 +186,7 @@ export default function FreelancerCompletedJobsScreen() {
                     </View>
                     <View style={styles.clientInfo}>
                       <Text style={styles.jobTitle} numberOfLines={2}>{job.title}</Text>
-                      <Text style={styles.clientName}>{clientName}</Text>
+                      <Text style={styles.clientName} numberOfLines={1}>{clientName}</Text>
                     </View>
                   </View>
                   {rating > 0 && (
@@ -282,33 +279,14 @@ export default function FreelancerCompletedJobsScreen() {
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
   scrollContent: {padding: Spacing.lg},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {
-    padding: 6,
-  },
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: '#1B365D',
-    marginLeft: Spacing.md,
-  },
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   loader: {flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primaryLight},
   loaderText: {marginTop: 12, color: Colors.textSecondary, fontFamily: Fonts.family, fontSize: Typography.sm},
   pageTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.text},
   pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4, marginBottom: Spacing.lg},
 
-  statsRow: {flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.lg},
-  statCard: {flex: 1, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.md, alignItems: 'center', ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
+  statsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginBottom: Spacing.lg},
+  statCard: {flexGrow: 1, flexBasis: 90, minWidth: 90, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.md, alignItems: 'center', ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
   statEmoji: {fontFamily: Fonts.family, fontSize: 24, marginBottom: 4},
   statValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
   statLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, textAlign: 'center', marginTop: 2},
@@ -317,9 +295,9 @@ const styles = StyleSheet.create({
   searchContainer: {flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.primaryLight, borderRadius: BorderRadius.lg, paddingHorizontal: Spacing.sm, height: 44, marginBottom: Spacing.md},
   searchIcon: {marginRight: Spacing.xs},
   searchInput: {flex: 1, color: Colors.text, fontFamily: Fonts.family, fontSize: Typography.base},
-  sortRow: {flexDirection: 'row', alignItems: 'center', gap: Spacing.xs},
+  sortRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs},
   sortLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginRight: 4},
-  sortTab: {paddingHorizontal: 12, paddingVertical: 6, borderRadius: BorderRadius.full, backgroundColor: Colors.primaryLight},
+  sortTab: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: BorderRadius.full, backgroundColor: Colors.primaryLight},
   sortTabActiveNavy: {backgroundColor: Colors.accentNavyGlow},
   sortTabTextActiveNavy: {color: Colors.accentNavy, fontFamily: Fonts.family, fontWeight: Typography.bold},
   sortTabActiveOrange: {backgroundColor: Colors.accentGlow},
@@ -333,7 +311,7 @@ const styles = StyleSheet.create({
 
   jobCard: {backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
   cardHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.md},
-  clientRow: {flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, flex: 1},
+  clientRow: {flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, flex: 1, marginRight: Spacing.sm},
   avatar: {width: 40, height: 40, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center', flexShrink: 0},
   avatarText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold},
   clientInfo: {flex: 1},
@@ -353,12 +331,12 @@ const styles = StyleSheet.create({
 
   metaRow: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.gray200, paddingTop: Spacing.md},
   metaItem: {flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, flex: 1, minWidth: '40%'},
-  metaTextCol: {},
+  metaTextCol: {flexShrink: 1},
   metaLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
   metaValue: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text},
 
-  pagination: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
-  pageBtn: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
+  pagination: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.lg},
+  pageBtn: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: BorderRadius.lg, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.gray300},
   pageBtnDisabled: {opacity: 0.5},
   pageBtnText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.textSecondary},
   pageInfo: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},

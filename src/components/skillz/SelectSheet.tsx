@@ -65,7 +65,7 @@ export default function SelectSheet({
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} />
         <View style={[styles.sheet, {paddingBottom: insets.bottom + Spacing.base}]}>
           <View style={styles.handle} />
-          <Text style={styles.sheetTitle}>{title || label || placeholder}</Text>
+          <Text style={styles.sheetTitle} numberOfLines={2}>{title || label || placeholder}</Text>
           <FlatList
             data={options}
             keyExtractor={o => o.value || '__empty'}
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   field: {
-    height: 46,
+    minHeight: 46,
     borderWidth: 1,
     borderColor: Colors.inputBorder,
     backgroundColor: Colors.white,
@@ -120,6 +120,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.base,
     maxHeight: '70%',
+    // Full width on phones; a centred sheet on tablets.
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   handle: {
     alignSelf: 'center',
@@ -141,11 +145,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+    minHeight: 48,
     paddingVertical: 13,
     paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
   },
   optionActive: {backgroundColor: Colors.accentNavyGlow},
-  optionText: {fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.text},
+  optionText: {fontFamily: Fonts.family, flex: 1, fontSize: Typography.base, color: Colors.text},
   optionTextActive: {fontWeight: Typography.semibold, color: Colors.accentNavy},
 });

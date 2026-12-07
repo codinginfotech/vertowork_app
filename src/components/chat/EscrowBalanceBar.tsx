@@ -49,7 +49,11 @@ export default function EscrowBalanceBar({ jobId, currency = 'INR' }: Props) {
         {isLoading && !escrow ? (
           <ActivityIndicator size="small" color={Colors.accentNavy} />
         ) : escrow?.needsDeposit ? (
-          <TouchableOpacity style={styles.depositBtn} onPress={handleDeposit} disabled={depositing}>
+          <TouchableOpacity
+            style={styles.depositBtn}
+            onPress={handleDeposit}
+            disabled={depositing}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}>
             <Text style={styles.depositText}>
               {depositing
                 ? 'Processing…'
@@ -88,6 +92,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: 10,
     minHeight: 44,
     paddingHorizontal: Spacing.base,
@@ -109,6 +114,9 @@ const styles = StyleSheet.create({
   },
   columns: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    flexShrink: 1,
     gap: 12,
   },
   column: {
@@ -129,6 +137,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     backgroundColor: Colors.accentNavy,
     borderRadius: 8,
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },

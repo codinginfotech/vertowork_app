@@ -1,4 +1,4 @@
-import React, {useState, useRef, useEffect} from 'react';
+import React, {useState, useRef, useEffect, useMemo} from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   StyleSheet,
   StatusBar,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -27,15 +27,17 @@ import {
   AuthResult,
 } from '../../services/firebaseAuth';
 import BrandLogo from '../../components/common/BrandLogo';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import {WEB_BASE_URL} from '../../config/env';
 
 type SignUpNavProp = NativeStackNavigationProp<AuthStackParamList, 'SignUp'>;
 
-const {width, height} = Dimensions.get('window');
 
 type UserRole = 'freelancer' | 'client';
 
 export default function SignUpScreen() {
+  const {width, height} = useWindowDimensions();
+  const styles = useMemo(() => makeStyles(width, height), [width, height]);
   const navigation = useNavigation<SignUpNavProp>();
 
   const [name, setName] = useState('');
@@ -190,6 +192,8 @@ export default function SignUpScreen() {
       <Animated.View style={[styles.orb, styles.orb1, {transform: [{translateY: orb1Y}]}]} />
       <Animated.View style={[styles.orb, styles.orb2, {transform: [{translateY: orb2Y}]}]} />
 
+      <ScreenHeader transparent />
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -197,14 +201,7 @@ export default function SignUpScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-
-          {/* Back Button */}
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => navigation.goBack()}>
-            <Text style={styles.backIcon}>←</Text>
-            <Text style={styles.backText}>Back</Text>
-          </TouchableOpacity>
+          <View style={styles.content}>
 
           {/* ── Logo ── */}
           <Animated.View style={[styles.logoContainer, {transform: [{scale: logoScale}]}]}>
@@ -229,6 +226,7 @@ export default function SignUpScreen() {
                 style={styles.roleOption}
                 onPress={() => handleRoleSelect('freelancer')}>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.roleText,
                     role === 'freelancer' && styles.roleTextActive,
@@ -240,6 +238,7 @@ export default function SignUpScreen() {
                 style={styles.roleOption}
                 onPress={() => handleRoleSelect('client')}>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.roleText,
                     role === 'client' && styles.roleTextActive,
@@ -432,13 +431,16 @@ export default function SignUpScreen() {
               Privacy Policy
             </Text>
           </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+/** Built per window size so rotation / split-screen / tablets resize correctly. */
+const makeStyles = (width: number, height: number) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.primary,
@@ -449,7 +451,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
-    minHeight: height,
+  },
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
 
   orb: {
@@ -472,33 +478,11 @@ const styles = StyleSheet.create({
     right: -width * 0.15,
   },
 
-  // Back button
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.md,
-    paddingVertical: Spacing.xs,
-    paddingRight: Spacing.md,
-  },
-  backIcon: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xl,
-    color: Colors.text,
-    marginRight: Spacing.xs,
-  },
-  backText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.base,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
-  },
 
   logoContainer: {
     alignItems: 'center',
     marginBottom: Spacing.xl,
-    marginTop: Spacing.xl,
+    marginTop: Spacing.md,
   },
   logoCircle: {
     width: 64,
@@ -562,7 +546,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
     position: 'relative',
     overflow: 'hidden',
-    height: 46,
+    height: 48,
     borderWidth: 1.5,
     borderColor: Colors.inputBorder,
   },
@@ -573,7 +557,12 @@ const styles = StyleSheet.create({
     width: '48%',
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.md,
-    ...Shadows.sm,
+    // iOS shadow only: Android draws a view with `elevation` above its siblings
+    // whatever their zIndex, which hid the selected tab's label.
+    shadowColor: Shadows.sm.shadowColor,
+    shadowOffset: Shadows.sm.shadowOffset,
+    shadowOpacity: Shadows.sm.shadowOpacity,
+    shadowRadius: Shadows.sm.shadowRadius,
   },
   roleOption: {
     flex: 1,
@@ -618,7 +607,7 @@ const styles = StyleSheet.create({
   inputContainerError: {borderColor: Colors.error},
   inputIcon: {fontFamily: Fonts.family, fontSize: 16, marginRight: Spacing.sm},
   input: {flex: 1, fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.text, paddingVertical: 0},
-  eyeBtn: {padding: Spacing.xs},
+  eyeBtn: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
   eyeIcon: {fontFamily: Fonts.family, fontSize: 16},
   errorText: {
     fontFamily: Fonts.family,
@@ -656,6 +645,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     color: Colors.textMuted,
     marginHorizontal: Spacing.md,
+    flexShrink: 1,
   },
 
   // ── Google Sign In/Up Button ──
@@ -696,7 +686,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.base,
   },
 
-  signInRow: {flexDirection: 'row', justifyContent: 'center'},
+  signInRow: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', minHeight: 44},
   signInPrompt: {fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.textSecondary},
   signInLink: {
     fontFamily: Fonts.family,

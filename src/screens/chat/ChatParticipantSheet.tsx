@@ -177,12 +177,17 @@ export default function ChatParticipantSheet({
             {/* Handle bar */}
             <View style={styles.handleBar} />
 
-            {/* Back button for sub-sections */}
+            {/* Back button for sub-sections: same size and place as the screen header's arrow */}
             {section !== 'main' && (
-              <TouchableOpacity style={styles.backRow} onPress={() => setSection('main')}>
-                <Icon name="arrow-left" size={16} color={Colors.accentNavy} />
-                <Text style={styles.backText}>Back</Text>
-              </TouchableOpacity>
+              <View style={styles.backRow}>
+                <TouchableOpacity
+                  style={styles.backBtn}
+                  onPress={() => setSection('main')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back">
+                  <Icon name="arrow-left" size={22} color={Colors.accentNavy} />
+                </TouchableOpacity>
+              </View>
             )}
 
             {section === 'main' && (
@@ -196,7 +201,7 @@ export default function ChatParticipantSheet({
                 </View>
 
                 {/* Name & status */}
-                <Text style={styles.name}>{displayName}</Text>
+                <Text style={styles.name} numberOfLines={2}>{displayName}</Text>
                 <Text style={styles.onlineLabel}>{isOnline ? 'Online' : 'Offline'}</Text>
                 {participant?.title ? (
                   <Text style={styles.jobTitle}>{participant.title}</Text>
@@ -207,7 +212,7 @@ export default function ChatParticipantSheet({
                   {participant?.location ? (
                     <View style={styles.metaRow}>
                       <Text style={styles.metaLabel}>Location</Text>
-                      <Text style={styles.metaValue}>{participant.location}</Text>
+                      <Text style={styles.metaValue} numberOfLines={2}>{participant.location}</Text>
                     </View>
                   ) : null}
                   <View style={styles.metaRow}>
@@ -458,11 +463,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF4EE',
   },
   disputeRow: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   disputeBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
     alignItems: 'center',
     paddingVertical: 10,
     borderRadius: 10,
@@ -493,6 +502,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     paddingTop: 12,
     maxHeight: '85%',
+    // Full width on phones; a centred, readable sheet on tablets.
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   handleBar: {
     width: 40,
@@ -502,18 +515,19 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 12,
   },
+  // Matches ScreenHeader: 56dp row, 48dp button, 4dp from the edge (sheet pads 16).
   backRow: {
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    marginBottom: 4,
+    marginHorizontal: -(Spacing.base - 4),
   },
-  backText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.sm,
-    color: Colors.accentNavy,
-    fontWeight: Typography.medium,
+  backBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionTitle: {
     fontFamily: Fonts.family,
@@ -583,6 +597,7 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 12,
   },
   metaLabel: {
     fontFamily: Fonts.family,
@@ -594,8 +609,11 @@ const styles = StyleSheet.create({
     fontSize: Typography.sm,
     fontWeight: Typography.medium,
     color: Colors.text,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   menuItem: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

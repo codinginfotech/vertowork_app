@@ -12,15 +12,16 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useMyInvitations, useMarkInvitationsSeen} from '../../hooks/useProfile';
 import {getCurrencySymbol} from '../../utils/currency';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
 import type {MyInvitation} from '../../api/profileApi';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const timeAgo = (iso: string | null) => {
   if (!iso) return '';
@@ -37,6 +38,8 @@ const skillName = (s: unknown) =>
 
 export default function FreelancerInvitationsScreen() {
   const navigation = useNavigation<any>();
+  const {width} = useWindowDimensions();
+  const isWide = width >= 600;
   const {data, isLoading, isError, refetch} = useMyInvitations();
   const markSeen = useMarkInvitationsSeen();
   const [refreshing, setRefreshing] = useState(false);
@@ -79,9 +82,9 @@ export default function FreelancerInvitationsScreen() {
                   {initials.replace(/[.\s]/g, '').slice(0, 2) || 'C'}
                 </Text>
               </View>
-              <View>
-                <Text style={styles.clientNameText}>{initials}</Text>
-                <Text style={styles.inviteTimeText}>Invited {timeAgo(inv.invitedAt)}</Text>
+              <View style={styles.clientText}>
+                <Text style={styles.clientNameText} numberOfLines={1}>{initials}</Text>
+                <Text style={styles.inviteTimeText} numberOfLines={1}>Invited {timeAgo(inv.invitedAt)}</Text>
               </View>
             </View>
             {!inv.viewedAt && inv.job.open && (
@@ -139,15 +142,9 @@ export default function FreelancerInvitationsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Invitations</Text>
-        <View style={{width: 36}} />
-      </View>
+      <ScreenHeader title="Invitations" applyTopInset={false} />
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />
@@ -208,19 +205,8 @@ export default function FreelancerInvitationsScreen() {
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  backBtn: {width: 36, height: 36, justifyContent: 'center', alignItems: 'center'},
-  headerTitle: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
   scrollContent: {padding: Spacing.lg},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
   pageSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg},
 
   section: {marginBottom: Spacing.xl},
@@ -230,7 +216,8 @@ const styles = StyleSheet.create({
   inviteCardClosed: {opacity: 0.6},
   inviteBody: {padding: Spacing.lg},
   inviteHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.md},
-  clientLeft: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1},
+  clientLeft: {flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1, marginRight: Spacing.sm},
+  clientText: {flex: 1, minWidth: 0},
   clientAvatar: {width: 40, height: 40, borderRadius: BorderRadius.full, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.accentNavy},
   clientAvatarText: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.sm},
   clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text},

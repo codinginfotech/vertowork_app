@@ -23,6 +23,7 @@ import { getWalletStatus, deleteClientDraft } from '../../api/profileApi';
 import axiosInstance from '../../api/axiosInstance';
 import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
+import { centeredContent } from './responsiveLayout';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const inr = (n: number) =>
@@ -232,7 +233,7 @@ export default function ClientPaymentScreen() {
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ClientHeader title="Process Payment" showBack={true} showMenu={false} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, centeredContent]} showsVerticalScrollIndicator={false}>
         {/* Order Details Card */}
         <View style={styles.orderCard}>
           <Text style={styles.sectionTitle}>Payment Summary</Text>
@@ -255,7 +256,7 @@ export default function ClientPaymentScreen() {
           <View style={styles.divider} />
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total Payable Now</Text>
-            <Text style={styles.totalVal}>{inr(totalNow)}</Text>
+            <Text style={styles.totalVal} numberOfLines={1}>{inr(totalNow)}</Text>
           </View>
         </View>
 
@@ -272,7 +273,7 @@ export default function ClientPaymentScreen() {
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>
+                  <Text style={styles.primaryBtnText} numberOfLines={2}>
                     {awaitingVerify ? 'Retry Payment Verification' : 'Fund Milestone Contract'}
                   </Text>
                   <Icon name="shield" size={16} color={Colors.white} />
@@ -295,7 +296,7 @@ export default function ClientPaymentScreen() {
                 <ActivityIndicator size="small" color={Colors.white} />
               ) : (
                 <>
-                  <Text style={styles.primaryBtnText}>Complete & Post Job</Text>
+                  <Text style={styles.primaryBtnText} numberOfLines={2}>Complete & Post Job</Text>
                   <Icon name="check" size={16} color={Colors.white} />
                 </>
               )}
@@ -313,7 +314,7 @@ export default function ClientPaymentScreen() {
 
             <View style={styles.walletCard}>
               <Text style={styles.walletLabel}>Available Balance</Text>
-              <Text style={styles.walletVal}>
+              <Text style={styles.walletVal} numberOfLines={1} adjustsFontSizeToFit>
                 {walletBalance !== null ? inr(walletBalance) : walletError ? '—' : 'Loading...'}
               </Text>
             </View>
@@ -343,7 +344,7 @@ export default function ClientPaymentScreen() {
                   <ActivityIndicator size="small" color={Colors.white} />
                 ) : (
                   <>
-                    <Text style={styles.primaryBtnText}>Confirm Wallet Payment</Text>
+                    <Text style={styles.primaryBtnText} numberOfLines={2}>Confirm Wallet Payment</Text>
                     <Icon name="arrow-right" size={16} color={Colors.white} />
                   </>
                 )}
@@ -409,10 +410,12 @@ const styles = StyleSheet.create({
   },
   totalRow: {
     flexDirection: 'row',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   totalLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     fontWeight: Typography.bold,
@@ -448,7 +451,9 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     width: '100%',
-    height: 50,
+    minHeight: 50,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -458,6 +463,8 @@ const styles = StyleSheet.create({
     ...Shadows.sm,
   },
   primaryBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: Fonts.family,
     fontSize: Typography.base,
     fontWeight: Typography.semibold,
@@ -491,6 +498,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   insufficientText: {
+    textAlign: 'center',
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     color: Colors.error,
@@ -498,7 +506,7 @@ const styles = StyleSheet.create({
   },
   topUpBtn: {
     width: '100%',
-    height: 50,
+    minHeight: 50,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
     borderColor: Colors.accentNavy,

@@ -502,6 +502,9 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: Spacing.base,
@@ -509,6 +512,9 @@ const styles = StyleSheet.create({
   },
   sheetTall: {
     backgroundColor: Colors.white,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: Spacing.base,
@@ -524,6 +530,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.gray100,
   },
   sheetTitle: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.md,
     fontWeight: Typography.bold,
@@ -531,7 +538,11 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     marginLeft: 'auto',
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10,
   },
   withText: {
     fontFamily: Fonts.family,
@@ -739,6 +750,7 @@ const styles = StyleSheet.create({
     gap: 5,
     backgroundColor: Colors.accent,
     borderRadius: 8,
+    minHeight: 36,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },

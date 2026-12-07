@@ -8,6 +8,8 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -16,6 +18,7 @@ import ClientHeader from '../../components/common/ClientHeader';
 import { useCreateJobDraft, useUpdateJobDraft, useFreelancerCategories } from '../../hooks/useProfile';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { centeredContent, useResponsiveLayout, MAX_CONTENT_WIDTH } from './responsiveLayout';
 
 // A plain number (optionally with paise) — "1,000", "5..0" or pasted text would
 // otherwise reach the server as NaN/null.
@@ -25,6 +28,9 @@ export default function PostJobScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const { draftData, initialStep } = route.params || {};
+  const { width } = useResponsiveLayout();
+  // Footer spans the screen (top border) but its buttons line up with the centred content.
+  const footerPadX = Math.max(Spacing.lg, (width - MAX_CONTENT_WIDTH) / 2 + Spacing.lg);
 
   // "Post Job" on a complete draft opens straight at review (step 5).
   const draftComplete = !!(
@@ -193,8 +199,8 @@ export default function PostJobScreen() {
         showBack={true}
         showMenu={false}
         rightExtra={
-          <TouchableOpacity style={styles.saveDraftHeaderBtn} onPress={handleSaveDraft} disabled={loading}>
-            <Text style={styles.saveDraftHeaderBtnText}>Save Draft</Text>
+          <TouchableOpacity style={styles.saveDraftHeaderBtn} onPress={handleSaveDraft} disabled={loading} accessibilityRole="button">
+            <Text style={styles.saveDraftHeaderBtnText} numberOfLines={1}>Save Draft</Text>
           </TouchableOpacity>
         }
       />
@@ -212,7 +218,12 @@ export default function PostJobScreen() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[styles.scrollContent, centeredContent]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
         {step === 1 && (
           <View style={styles.stepContainer}>
             <Text style={styles.stepTitle}>1. Choose Category</Text>
@@ -382,7 +393,7 @@ export default function PostJobScreen() {
       </ScrollView>
 
       {/* Footer Navigation */}
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingHorizontal: footerPadX }]}>
         {step > 1 ? (
           <TouchableOpacity style={styles.backBtn} onPress={handlePrev} disabled={loading}>
             <Text style={styles.backBtnText}>Back</Text>
@@ -393,7 +404,7 @@ export default function PostJobScreen() {
 
         {step < 5 ? (
           <TouchableOpacity style={styles.nextBtn} onPress={handleNext} disabled={loading}>
-            <Text style={styles.nextBtnText}>Continue</Text>
+            <Text style={styles.nextBtnText} numberOfLines={1}>Continue</Text>
             <Icon name="arrow-right" size={14} color={Colors.white} />
           </TouchableOpacity>
         ) : (
@@ -402,13 +413,14 @@ export default function PostJobScreen() {
               <ActivityIndicator size="small" color={Colors.white} />
             ) : (
               <>
-                <Text style={styles.postBtnText}>Proceed to Payment</Text>
+                <Text style={styles.postBtnText} numberOfLines={2}>Proceed to Payment</Text>
                 <Icon name="check-circle" size={14} color={Colors.white} />
               </>
             )}
           </TouchableOpacity>
         )}
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -418,7 +430,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.white,
   },
+  flex: {
+    flex: 1,
+  },
   saveDraftHeaderBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.sm,
     paddingVertical: 6,
     borderRadius: BorderRadius.sm,
@@ -479,6 +496,8 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
   },
   dropdownItem: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.md,
@@ -520,6 +539,9 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   optionChip: {
+    minHeight: 40,
+    justifyContent: 'center',
+    maxWidth: '100%',
     borderWidth: 1,
     borderColor: Colors.gray200,
     borderRadius: BorderRadius.full,
@@ -586,6 +608,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   payOptionName: {
+    flexShrink: 1,
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,
@@ -626,7 +649,9 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     flex: 1,
-    height: 48,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
     borderColor: Colors.accentNavy,
@@ -641,7 +666,9 @@ const styles = StyleSheet.create({
   },
   nextBtn: {
     flex: 2,
-    height: 48,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accentNavy,
     flexDirection: 'row',
@@ -657,7 +684,9 @@ const styles = StyleSheet.create({
   },
   postBtn: {
     flex: 2,
-    height: 48,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: Spacing.xs,
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -666,6 +695,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   postBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
     fontWeight: Typography.semibold,

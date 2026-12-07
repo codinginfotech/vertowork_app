@@ -3,7 +3,7 @@
  * 6-digit OTP screen). Firebase emails a verification link; once it's opened,
  * "I've verified" exchanges the Firebase token for the VertoWork session.
  */
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   StyleSheet,
   StatusBar,
   Animated,
-  Dimensions,
+  useWindowDimensions,
   ScrollView,
   ActivityIndicator,
   Alert,
@@ -29,14 +29,16 @@ import {
   authErrorMessage,
 } from '../../services/firebaseAuth';
 import {askForRole} from '../../utils/askForRole';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 type Nav = NativeStackNavigationProp<AuthStackParamList, 'VerifyEmail'>;
 type Route = RouteProp<AuthStackParamList, 'VerifyEmail'>;
 
-const {width, height} = Dimensions.get('window');
 const RESEND_SECONDS = 60;
 
 export default function VerifyEmailScreen() {
+  const {width, height} = useWindowDimensions();
+  const styles = useMemo(() => makeStyles(width, height), [width, height]);
   const navigation = useNavigation<Nav>();
   const {email} = useRoute<Route>().params;
 
@@ -124,11 +126,13 @@ export default function VerifyEmailScreen() {
       <View style={[styles.orb, styles.orb1]} />
       <View style={[styles.orb, styles.orb2]} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backIcon}>←</Text>
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
+      <ScreenHeader transparent />
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
 
         <Animated.View style={[styles.iconContainer, {transform: [{scale: iconScale}]}]}>
           <View style={styles.iconCircle}>
@@ -166,7 +170,7 @@ export default function VerifyEmailScreen() {
             {countdown > 0 ? (
               <Text style={styles.resendMuted}>Resend link in {countdown}s</Text>
             ) : (
-              <TouchableOpacity onPress={handleResend} disabled={isResending}>
+              <TouchableOpacity onPress={handleResend} disabled={isResending} style={styles.resendBtn}>
                 <Text style={styles.resendLink}>{isResending ? 'Sending…' : 'Resend Link'}</Text>
               </TouchableOpacity>
             )}
@@ -176,20 +180,23 @@ export default function VerifyEmailScreen() {
             <Text style={styles.altText}>Use a different account</Text>
           </TouchableOpacity>
         </Animated.View>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+/** Built per window size so rotation / split-screen / tablets resize correctly. */
+const makeStyles = (width: number, height: number) =>
+  StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primary},
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing['3xl'],
     justifyContent: 'center',
-    minHeight: height,
   },
+  content: {width: '100%', maxWidth: 640, alignSelf: 'center'},
   orb: {position: 'absolute', borderRadius: BorderRadius.full},
   orb1: {
     width: width * 0.7,
@@ -207,23 +214,7 @@ const styles = StyleSheet.create({
     left: -width * 0.1,
     opacity: 0.06,
   },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: Spacing['2xl'],
-    marginBottom: Spacing.xl,
-    paddingVertical: Spacing.xs,
-    paddingRight: Spacing.md,
-  },
-  backIcon: {fontFamily: Fonts.family, fontSize: Typography.xl, color: Colors.text, marginRight: Spacing.xs},
-  backText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.base,
-    color: Colors.textSecondary,
-    fontWeight: Typography.medium,
-  },
-  iconContainer: {alignItems: 'center', marginBottom: Spacing.xl},
+  iconContainer: {alignItems: 'center', marginTop: Spacing.md, marginBottom: Spacing.xl},
   iconCircle: {
     width: 80,
     height: 80,
@@ -272,7 +263,9 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: Colors.accent,
     borderRadius: BorderRadius.lg,
-    height: 54,
+    minHeight: 54,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
     ...Shadows.accent,
@@ -284,10 +277,12 @@ const styles = StyleSheet.create({
     fontWeight: Typography.bold,
     color: Colors.white,
     letterSpacing: 0.3,
+    textAlign: 'center',
   },
-  resendRow: {alignItems: 'center', marginTop: Spacing.lg},
+  resendRow: {alignItems: 'center', justifyContent: 'center', marginTop: Spacing.md, minHeight: 44},
+  resendBtn: {minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.md},
   resendMuted: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textMuted},
   resendLink: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.accent},
-  altRow: {alignItems: 'center', marginTop: Spacing.md},
+  altRow: {alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: Spacing.xs},
   altText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary},
 });

@@ -160,13 +160,13 @@ export default function SkillzCard({service, onPress, ownerActions}: SkillzCardP
               {!!ownerActions && (
                 <View style={styles.metaItem}>
                   <Icon name="eye" size={13} color={Colors.textSecondary} />
-                  <Text style={styles.metaText}>{service.views ?? 0}</Text>
+                  <Text style={styles.metaText} numberOfLines={1}>{service.views ?? 0}</Text>
                 </View>
               )}
             </View>
-            <View style={{alignItems: 'flex-end'}}>
+            <View style={styles.priceBox}>
               <Text style={styles.startingAt}>STARTING AT</Text>
-              <Text style={styles.price}>
+              <Text style={styles.price} numberOfLines={2}>
                 {formatServiceAmount(service.price, service.currency)}
                 <Text style={styles.unit}> / {formatServiceUnit(service)}</Text>
               </Text>
@@ -266,6 +266,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap: Spacing.md,
     marginTop: Spacing.base,
     paddingTop: Spacing.md,
     borderTopWidth: 1,
@@ -281,10 +282,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     fontWeight: Typography.medium,
   },
-  price: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text},
+  priceBox: {alignItems: 'flex-end', flexShrink: 1},
+  price: {fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.text, textAlign: 'right'},
   unit: {fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.medium, color: Colors.textSecondary},
   ownerActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
     paddingHorizontal: Spacing.base,

@@ -11,10 +11,9 @@ import {
   FlatList,
   RefreshControl,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation, useRoute} from '@react-navigation/native';
-import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import {Fonts, Colors, Typography, Spacing, BorderRadius} from '../../theme';
 import {useSkillzList} from '../../hooks/useSkillz';
 import {
   PRICE_UNIT_OPTIONS,
@@ -26,6 +25,7 @@ import {
 import {CATEGORY_NAMES} from '../../constants/categories';
 import SkillzCard, {SkeletonSkillzCard} from '../../components/skillz/SkillzCard';
 import SelectSheet from '../../components/skillz/SelectSheet';
+import ScreenHeader from '../../components/common/ScreenHeader';
 
 const CATEGORY_OPTIONS = [
   {value: '', label: 'All categories'},
@@ -132,14 +132,14 @@ export default function SkillzBrowseScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('MySkillz')}>
             <Icon name="layers" size={16} color={Colors.accentNavy} />
-            <Text style={styles.outlineBtnText}>My Skillz</Text>
+            <Text style={styles.outlineBtnText} numberOfLines={1}>My Skillz</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accentBtn}
             activeOpacity={0.85}
             onPress={() => navigation.navigate('SkillzForm')}>
             <Icon name="plus" size={16} color={Colors.white} />
-            <Text style={styles.accentBtnText}>Post a Skillz</Text>
+            <Text style={styles.accentBtnText} numberOfLines={1}>Post a Skillz</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -189,7 +189,7 @@ export default function SkillzBrowseScreen() {
           <View style={styles.filtersHeader}>
             <Text style={styles.filtersTitle}>Filters</Text>
             {hasFilters && (
-              <TouchableOpacity onPress={clearAll}>
+              <TouchableOpacity onPress={clearAll} style={styles.clearBtn}>
                 <Text style={styles.clearLink}>Clear all</Text>
               </TouchableOpacity>
             )}
@@ -238,7 +238,7 @@ export default function SkillzBrowseScreen() {
           {pagination ? `${pagination.total} Skillz found` : ' '}
           {isFetching && !isLoading ? <Text style={styles.updating}> (updating…)</Text> : null}
         </Text>
-        <View style={{width: 170}}>
+        <View style={styles.sortBox}>
           <SelectSheet
             value={sort}
             options={SORT_OPTIONS}
@@ -313,18 +313,8 @@ export default function SkillzBrowseScreen() {
     );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Go back">
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Skillz</Text>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader title="Skillz" />
 
       <FlatList
         ref={listRef}
@@ -346,31 +336,15 @@ export default function SkillzBrowseScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accentNavy} />
         }
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-    ...Shadows.sm,
-  },
-  backBtn: {padding: 6},
-  headerTitle: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.lg,
-    fontWeight: Typography.bold,
-    color: Colors.accentNavy,
-    marginLeft: Spacing.md,
-  },
-  listContent: {padding: Spacing.base},
+  // Centred and capped on tablets so cards stay readable.
+  listContent: {padding: Spacing.base, width: '100%', maxWidth: 640, alignSelf: 'center'},
+  sortBox: {flexBasis: '45%', minWidth: 130, maxWidth: 200},
 
   hero: {marginBottom: Spacing.base},
   heroTitle: {fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy},
@@ -384,7 +358,7 @@ const styles = StyleSheet.create({
   heroActions: {flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.base},
   outlineBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
@@ -398,7 +372,8 @@ const styles = StyleSheet.create({
   outlineBtnText: {fontFamily: Fonts.family, color: Colors.accentNavy, fontWeight: Typography.semibold, fontSize: Typography.sm},
   accentBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 44,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.accent,
     flexDirection: 'row',
@@ -419,7 +394,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray200,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.md,
-    height: 46,
+    minHeight: 46,
   },
   searchInput: {fontFamily: Fonts.family, flex: 1, fontSize: Typography.sm, color: Colors.text, paddingVertical: 0},
   filterToggle: {
@@ -462,6 +437,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   filtersTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text},
+  clearBtn: {minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end'},
   clearLink: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.accent},
   filterLabel: {
     fontFamily: Fonts.family,
@@ -514,8 +490,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   pageBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: BorderRadius.sm,
     backgroundColor: Colors.white,
     borderWidth: 1,

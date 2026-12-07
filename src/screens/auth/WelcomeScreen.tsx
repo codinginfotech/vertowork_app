@@ -6,11 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   StatusBar,
-  SafeAreaView,
-  Dimensions,
   Animated,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
@@ -18,7 +17,6 @@ import BrandLogo from '../../components/common/BrandLogo';
 
 type WelcomeNavProp = NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 
-const {width} = Dimensions.get('window');
 
 export default function WelcomeScreen() {
   const navigation = useNavigation<WelcomeNavProp>();
@@ -188,6 +186,9 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: Spacing['3xl'],
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   
   // Hero Styles
@@ -341,7 +342,8 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: Colors.accent,
-    height: 52,
+    minHeight: 52,
+    paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
@@ -356,7 +358,8 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     backgroundColor: Colors.white,
-    height: 52,
+    minHeight: 52,
+    paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.md,
     borderWidth: 2,
     borderColor: Colors.text,
@@ -374,11 +377,13 @@ const styles = StyleSheet.create({
   footerContainer: {
     marginTop: Spacing.xl,
     alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
   },
   footerText: {
     fontFamily: Fonts.family,
     fontSize: Typography.xs,
     color: Colors.textMuted,
     fontWeight: Typography.medium,
+    textAlign: 'center',
   },
 });

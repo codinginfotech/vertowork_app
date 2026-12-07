@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
-  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatBudget } from '../../utils/currency';
@@ -20,6 +19,7 @@ import ClientHeader from '../../components/common/ClientHeader';
 import ClientDrawer from '../../components/common/ClientDrawer';
 import { useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { centeredContent } from './responsiveLayout';
 
 const formatRelativeDate = (dateString?: string): string => {
   if (!dateString) return 'Recently';
@@ -39,7 +39,6 @@ const formatRelativeDate = (dateString?: string): string => {
 };
 
 export default function ClientDraftJobsScreen() {
-  const { width } = useWindowDimensions();
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -49,6 +48,8 @@ export default function ClientDraftJobsScreen() {
   const deleteDraft = useDeleteClientDraft();
 
   const drafts = data?.drafts || [];
+
+  const goOverview = () => navigation.navigate('ClientHome', { screen: 'Overview' });
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -84,8 +85,8 @@ export default function ClientDraftJobsScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
-        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+        <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+        <ScrollView style={styles.container} contentContainerStyle={centeredContent} showsVerticalScrollIndicator={false}>
           <SkeletonJobList count={3} />
         </ScrollView>
       </SafeAreaView>
@@ -95,10 +96,10 @@ export default function ClientDraftJobsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       {/* Header */}
-      <ClientHeader showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
+      <ClientHeader showBack onBack={goOverview} showMenu={true} onMenuPress={() => setDrawerVisible(true)} />
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, centeredContent]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />
@@ -106,7 +107,7 @@ export default function ClientDraftJobsScreen() {
 
         {/* Header */}
         <View style={styles.headerRow}>
-          <View>
+          <View style={styles.flex1}>
             <Text style={styles.pageTitle}>Draft Jobs</Text>
             <Text style={styles.pageSub}>
               {drafts.length} draft{drafts.length !== 1 ? 's' : ''} saved
@@ -131,7 +132,7 @@ export default function ClientDraftJobsScreen() {
             </Text>
           </View>
         ) : (
-          <>
+          <View style={styles.grid}>
             {drafts.map((draft: any) => (
               <View key={draft._id} style={styles.draftCard}>
                 {/* Card Header */}
@@ -142,6 +143,9 @@ export default function ClientDraftJobsScreen() {
                   </View>
                   <TouchableOpacity
                     style={styles.menuBtn}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete Draft"
                     onPress={() => handleDelete(draft._id, draft.title)}>
                     <Icon name="trash-2" size={16} color={Colors.error} />
                   </TouchableOpacity>
@@ -244,7 +248,7 @@ export default function ClientDraftJobsScreen() {
                 </View>
               </View>
             ))}
-          </>
+          </View>
         )}
 
         {/* Create new draft CTA */}
@@ -268,6 +272,8 @@ export default function ClientDraftJobsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.white },
   scrollContent: { padding: Spacing.lg },
+  flex1: { flex: 1, minWidth: 0 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.lg },
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4 },
@@ -276,30 +282,30 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontFamily: Fonts.family, fontSize: 36 },
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 24, lineHeight: 20 },
-  draftCard: { backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
+  draftCard: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md },
   draftBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   draftBadgeText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: '#2563eb', fontWeight: Typography.semibold },
-  menuBtn: { width: 32, height: 32, borderRadius: BorderRadius.md, backgroundColor: '#fef2f2', justifyContent: 'center', alignItems: 'center' },
+  menuBtn: { width: 36, height: 36, borderRadius: BorderRadius.md, backgroundColor: '#fef2f2', justifyContent: 'center', alignItems: 'center' },
   draftTitle: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: Spacing.xs },
   draftDesc: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: 20, marginBottom: Spacing.md },
   draftDescEmpty: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textMuted, fontStyle: 'italic', marginBottom: Spacing.md },
   metaRow: { gap: Spacing.sm, marginBottom: Spacing.md },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  metaText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
+  metaText: { flexShrink: 1, fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
   skillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: Spacing.md },
   skillChip: { backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },
   skillChipText: { fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary },
-  completenessRow: { flexDirection: 'row', gap: Spacing.lg, marginBottom: Spacing.lg, borderTopWidth: 1, borderTopColor: Colors.gray200, paddingTop: Spacing.md },
+  completenessRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.lg, rowGap: Spacing.xs, marginBottom: Spacing.lg, borderTopWidth: 1, borderTopColor: Colors.gray200, paddingTop: Spacing.md },
   completenessItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   completenessText: { fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.medium },
   actionRow: { flexDirection: 'row', gap: Spacing.sm },
-  editBtn: { flex: 1, height: 44, borderRadius: BorderRadius.lg, borderWidth: 2, borderColor: Colors.accentNavy, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.xs },
+  editBtn: { flex: 1, minHeight: 44, paddingHorizontal: Spacing.xs, borderRadius: BorderRadius.lg, borderWidth: 2, borderColor: Colors.accentNavy, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.xs },
   editBtnText: { color: Colors.accentNavy, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm },
-  postBtn: { flex: 1, height: 44, borderRadius: BorderRadius.lg, backgroundColor: Colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.xs },
+  postBtn: { flex: 1, minHeight: 44, paddingHorizontal: Spacing.xs, borderRadius: BorderRadius.lg, backgroundColor: Colors.accent, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: Spacing.xs },
   postBtnText: { color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.semibold, fontSize: Typography.sm },
   newDraftCard: { borderWidth: 2, borderStyle: 'dashed', borderColor: Colors.gray300, borderRadius: BorderRadius.xl, backgroundColor: Colors.white, paddingVertical: 40, alignItems: 'center', marginBottom: Spacing.md },
   newDraftIconWrap: { width: 64, height: 64, borderRadius: BorderRadius.full, backgroundColor: Colors.accentGlow, justifyContent: 'center', alignItems: 'center', marginBottom: Spacing.md },
-  newDraftTitle: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accent, marginBottom: 4 },
-  newDraftSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
+  newDraftTitle: { textAlign: 'center', fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accent, marginBottom: 4 },
+  newDraftSub: { textAlign: 'center', paddingHorizontal: Spacing.md, fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
 });

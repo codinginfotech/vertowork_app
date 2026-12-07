@@ -19,7 +19,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation, useRoute, RouteProp} from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
 import Video from 'react-native-video';
@@ -34,6 +34,8 @@ import AgencyLogo, {AgencyTag} from '../../components/account/AgencyLogo';
 import {formatBudget} from '../../utils/currency';
 import {API_BASE_URL} from '../../config/env';
 import {MainStackParamList} from '../../navigation/AppNavigator';
+import ScreenHeader from '../../components/common/ScreenHeader';
+import {centeredContent} from './responsiveLayout';
 
 type Tab = 'all' | 'shortlisted';
 
@@ -50,6 +52,7 @@ export default function ClientJobDetailScreen() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [playingUrl, setPlayingUrl] = useState<string | null>(null);
   const [messagingId, setMessagingId] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
 
   const {data, isLoading, refetch} = useJobProposals(jobId);
   const shortlistMut = useSetProposalShortlist(jobId);
@@ -113,18 +116,11 @@ export default function ClientJobDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {jobTitle || 'Job Details'}
-        </Text>
-      </View>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
+      <ScreenHeader title={jobTitle || 'Job Details'} />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, centeredContent]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
@@ -159,8 +155,9 @@ export default function ClientJobDetailScreen() {
             <TouchableOpacity
               key={t.id}
               style={[styles.tabBtn, tab === t.id && styles.tabBtnActive]}
+              hitSlop={{top: 6, bottom: 6}}
               onPress={() => setTab(t.id)}>
-              <Text style={[styles.tabText, tab === t.id && styles.tabTextActive]}>
+              <Text style={[styles.tabText, tab === t.id && styles.tabTextActive]} numberOfLines={1}>
                 {t.label}
               </Text>
             </TouchableOpacity>
@@ -211,7 +208,9 @@ export default function ClientJobDetailScreen() {
         onRequestClose={() => setPlayingUrl(null)}>
         <View style={styles.videoBackdrop}>
           <TouchableOpacity
-            style={styles.videoClose}
+            style={[styles.videoClose, {top: insets.top + 12}]}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
             onPress={() => setPlayingUrl(null)}
             hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}>
             <Icon name="x" size={26} color="#fff" />
@@ -293,8 +292,9 @@ function ProposalCard({
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
         )}
-        <View style={{flex: 1}}>
+        <View style={{flex: 1, minWidth: 0}}>
           <Text
+            numberOfLines={2}
             style={[styles.name, agency && {textDecorationLine: 'underline'}]}
             onPress={agency?.slug ? () => cardNavigation.navigate('AgencyProfile', {slug: agency.slug}) : undefined}>
             {name}
@@ -335,7 +335,7 @@ function ProposalCard({
           <Text style={styles.cover} numberOfLines={expanded ? undefined : 3}>
             {p.proposalText}
           </Text>
-          <TouchableOpacity onPress={onToggleExpand}>
+          <TouchableOpacity onPress={onToggleExpand} style={styles.moreBtn}>
             <Text style={styles.moreLink}>
               {expanded ? 'Show less' : 'Read more'}
             </Text>
@@ -385,22 +385,6 @@ function ProposalCard({
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
-    gap: Spacing.sm,
-    backgroundColor: Colors.white,
-  },
-  backBtn: {padding: 4},
-  headerTitle: {
-    flex: 1,
-    fontFamily: Fonts.family,
-    fontSize: Typography.md,
-    fontWeight: '700',
-    color: Colors.text,
-  },
   content: {padding: Spacing.lg},
 
   jobCard: {
@@ -417,13 +401,15 @@ const styles = StyleSheet.create({
     color: Colors.text,
     marginBottom: Spacing.md,
   },
-  jobMetaRow: {flexDirection: 'row', justifyContent: 'space-between'},
-  jobMeta: {flex: 1},
+  jobMetaRow: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: Spacing.sm},
+  jobMeta: {flexGrow: 1, flexBasis: 80, minWidth: 0, paddingRight: Spacing.xs},
   metaLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginBottom: 2},
   metaValue: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: '700', color: Colors.text},
 
-  tabs: {flexDirection: 'row', gap: 8, marginBottom: Spacing.md},
+  tabs: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.md},
   tabBtn: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
@@ -485,6 +471,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentNavy,
     paddingHorizontal: 14,
     paddingVertical: 9,
+    minHeight: 44,
     borderRadius: 10,
   },
   videoBtnText: {color: '#fff', fontFamily: Fonts.family, fontSize: 12, fontWeight: '700'},
@@ -508,7 +495,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   moreLink: {
-    marginTop: 6,
     fontFamily: Fonts.family,
     fontSize: 12,
     fontWeight: '700',
@@ -522,9 +508,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    minHeight: 44,
+    paddingHorizontal: Spacing.xs,
     paddingVertical: 11,
     borderRadius: 10,
   },
+  moreBtn: {minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start'},
   actionSolid: {backgroundColor: Colors.accentNavy},
   actionSolidText: {color: '#fff', fontFamily: Fonts.family, fontSize: 13, fontWeight: '700'},
   actionOutline: {
@@ -539,6 +528,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.92)',
     justifyContent: 'center',
   },
-  videoClose: {position: 'absolute', top: 40, right: 20, zIndex: 10, padding: 8},
-  video: {width: '100%', height: '70%'},
+  videoClose: {position: 'absolute', right: 16, zIndex: 10, width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  video: {width: '100%', aspectRatio: 16 / 9, maxHeight: '80%', alignSelf: 'center'},
 });

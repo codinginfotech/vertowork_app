@@ -27,13 +27,15 @@ import {
   Share,
   Platform,
   useWindowDimensions,
+  KeyboardAvoidingView,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
-import {useNavigation, useRoute, RouteProp} from '@react-navigation/native';
+import {useRoute, RouteProp} from '@react-navigation/native';
 // @ts-ignore
 import RazorpayCheckout from 'react-native-razorpay';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
+import ScreenHeader from '../../components/common/ScreenHeader';
 import {
   useWalletBalance,
   useWalletStats,
@@ -112,7 +114,7 @@ type EarningsRange = '3months' | '6months' | '1year';
 
 export default function PaymentCenterScreen() {
   const {width} = useWindowDimensions();
-  const navigation = useNavigation();
+  const isWide = width >= 600;
   const route = useRoute<RouteProp<MainStackParamList, 'PaymentCenter'>>();
   const {user} = useAuthStore();
 
@@ -287,22 +289,19 @@ export default function PaymentCenterScreen() {
   // Agency mode: wait for the permissions; without "View payments page" show no data.
   if (agencyMode && agencyLoading) {
     return (
-      <SafeAreaView style={[styles.container, {justifyContent: 'center'}]} edges={['top']}>
-        <ActivityIndicator color={Colors.accent} />
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ScreenHeader title="Payment Center" applyTopInset={false} />
+        <View style={styles.centerFill}>
+          <ActivityIndicator color={Colors.accent} />
+        </View>
       </SafeAreaView>
     );
   }
   if (agencyMode && !agency?.myPermissions.view_payments) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Icon name="arrow-left" size={20} color={Colors.text} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Payment Center</Text>
-          <View style={{width: 36}} />
-        </View>
-        <View style={{padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm}}>
+        <ScreenHeader title="Payment Center" applyTopInset={false} />
+        <View style={[{padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm}, isWide && styles.wideContent]}>
           <Icon name="lock" size={32} color={Colors.accentNavy} />
           <Text style={[styles.headerTitle, {textAlign: 'center'}]}>No access to {agency?.name ?? agencyMode.name}'s payments</Text>
           <Text style={{fontFamily: Fonts.family, color: Colors.textSecondary, textAlign: 'center'}}>
@@ -315,17 +314,11 @@ export default function PaymentCenterScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Payment Center</Text>
-        <View style={{width: 36}} />
-      </View>
+      <ScreenHeader title="Payment Center" applyTopInset={false} />
 
       {/* Main tab bar — 4 equal tabs in one row */}
       <View style={styles.tabBar}>
+        <View style={[styles.tabBarInner, isWide && styles.wideContent]}>
         {([
           {id: 'overview', label: 'Overview', icon: 'bar-chart-2'},
           {id: 'transactions', label: 'Txns', icon: 'list'},
@@ -342,11 +335,14 @@ export default function PaymentCenterScreen() {
             </Text>
           </TouchableOpacity>
         ))}
+        </View>
       </View>
 
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.scrollContent, isWide && styles.wideContent]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.accent} />}>
 
         {/* ════════════════════════════════════════
@@ -514,7 +510,7 @@ export default function PaymentCenterScreen() {
             <View style={styles.recentCard}>
               <View style={styles.recentCardHeader}>
                 <Text style={styles.recentCardTitle}>Recent Activity</Text>
-                <TouchableOpacity onPress={() => setActiveTab('transactions')}>
+                <TouchableOpacity style={styles.linkBtn} onPress={() => setActiveTab('transactions')}>
                   <Text style={styles.viewAllLink}>View all →</Text>
                 </TouchableOpacity>
               </View>
@@ -692,7 +688,7 @@ export default function PaymentCenterScreen() {
                 <View style={styles.recentCard}>
                   <View style={styles.recentCardHeader}>
                     <Text style={styles.recentCardTitle}>Recent Activity</Text>
-                    <TouchableOpacity onPress={() => setWalletTab('history')}>
+                    <TouchableOpacity style={styles.linkBtn} onPress={() => setWalletTab('history')}>
                       <Text style={styles.viewAllLink}>View all →</Text>
                     </TouchableOpacity>
                   </View>
@@ -756,7 +752,7 @@ export default function PaymentCenterScreen() {
                         <View style={[styles.methodBtnIcon, {backgroundColor: selectedMethod === m.id ? '#1B365D' : '#f7fafc'}]}>
                           <Icon name={m.icon} size={18} color={selectedMethod === m.id ? Colors.white : Colors.textMuted} />
                         </View>
-                        <View style={{flex: 1}}>
+                        <View style={{flex: 1, minWidth: 0}}>
                           <Text style={styles.methodBtnLabel}>{m.label}</Text>
                           <Text style={styles.methodBtnDesc}>{m.desc}</Text>
                         </View>
@@ -911,6 +907,7 @@ export default function PaymentCenterScreen() {
 
         <View style={{height: 40}} />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -1048,7 +1045,7 @@ function WithdrawSection() {
         <View style={styles.withdrawHeaderRow}>
           <Text style={[styles.addCardTitle, {marginBottom: 0}]}>Withdrawal Method</Text>
           {!showAddForm && methods.length < maxMethods && (
-            <TouchableOpacity onPress={() => setShowAddForm(true)}>
+            <TouchableOpacity style={styles.linkBtn} onPress={() => setShowAddForm(true)}>
               <Text style={styles.viewAllLink}>+ Add account</Text>
             </TouchableOpacity>
           )}
@@ -1078,7 +1075,7 @@ function WithdrawSection() {
                       color={active ? Colors.white : Colors.textMuted}
                     />
                   </View>
-                  <View style={{flex: 1}}>
+                  <View style={{flex: 1, minWidth: 0}}>
                     <Text style={styles.methodBtnLabel}>
                       {payoutTitle(m)}
                       {m.isPrimary ? '  · Primary' : ''}
@@ -1086,11 +1083,11 @@ function WithdrawSection() {
                     <Text style={styles.methodBtnDesc} numberOfLines={1}>{payoutDetails(m)}</Text>
                     <View style={{flexDirection: 'row', gap: 14, marginTop: 4}}>
                       {!m.isPrimary && (
-                        <TouchableOpacity onPress={() => setPrimary.mutate(m._id)}>
+                        <TouchableOpacity style={styles.linkBtn} onPress={() => setPrimary.mutate(m._id)}>
                           <Text style={styles.viewAllLink}>Make primary</Text>
                         </TouchableOpacity>
                       )}
-                      <TouchableOpacity onPress={() => handleRemove(m)}>
+                      <TouchableOpacity style={styles.linkBtn} onPress={() => handleRemove(m)}>
                         <Text style={[styles.viewAllLink, {color: '#dc2626'}]}>Remove</Text>
                       </TouchableOpacity>
                     </View>
@@ -1125,7 +1122,7 @@ function WithdrawSection() {
             placeholderTextColor={Colors.textMuted}
           />
           {balance >= minAmount && (
-            <TouchableOpacity onPress={() => setWithdrawalAmount(String(balance))}>
+            <TouchableOpacity style={styles.linkBtn} onPress={() => setWithdrawalAmount(String(balance))}>
               <Text style={styles.viewAllLink}>Withdraw all</Text>
             </TouchableOpacity>
           )}
@@ -1349,7 +1346,7 @@ function AddPayoutMethodForm({onDone}: {onDone: () => void}) {
       {error ? <Text style={[styles.minNote, {color: '#dc2626'}]}>{error}</Text> : null}
 
       <View style={styles.payoutFormActions}>
-        <TouchableOpacity onPress={onDone}>
+        <TouchableOpacity style={styles.linkBtn} onPress={onDone}>
           <Text style={styles.viewAllLink}>Cancel</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -1367,31 +1364,23 @@ const NAVY = '#1B365D';
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: Colors.primaryLight},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 14,
-    backgroundColor: Colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.gray200,
-  },
-  backBtn: {padding: 6},
+  flex: {flex: 1},
+  centerFill: {flex: 1, justifyContent: 'center', alignItems: 'center'},
+  wideContent: {width: '100%', maxWidth: 720, alignSelf: 'center'},
+  linkBtn: {minHeight: 44, justifyContent: 'center'},
   headerTitle: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: NAVY},
 
   scrollContent: {padding: Spacing.lg, gap: Spacing.md},
 
   // Tab bar — 4 equal compact tabs in one row
   tabBar: {
-    flexDirection: 'row',
     backgroundColor: Colors.white,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 8,
-    gap: 6,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
+  tabBarInner: {flexDirection: 'row', gap: 6},
   tabBtn: {
     flex: 1,
     flexDirection: 'column',
@@ -1400,6 +1389,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingVertical: 6,
     paddingHorizontal: 4,
+    minHeight: 44,
     borderRadius: BorderRadius.md,
     backgroundColor: Colors.primaryLight,
     minWidth: 0,
@@ -1436,7 +1426,7 @@ const styles = StyleSheet.create({
   },
   walletIconLabel: {color: 'rgba(255,255,255,0.8)', fontFamily: Fonts.family, fontSize: Typography.sm},
   balanceCardLabel: {color: 'rgba(255,255,255,0.8)', fontFamily: Fonts.family, fontSize: Typography.sm, marginBottom: 4},
-  balanceSkeleton: {height: 40, width: 160, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.15)', marginBottom: 8},
+  balanceSkeleton: {height: 40, width: 160, maxWidth: '100%', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.15)', marginBottom: 8},
   balanceAmount: {
     fontFamily: Fonts.family,
     fontSize: 36,
@@ -1445,9 +1435,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   balanceCardSub: {color: 'rgba(255,255,255,0.55)', fontFamily: Fonts.family, fontSize: Typography.xs, marginBottom: Spacing.md},
-  balanceStatsRow: {flexDirection: 'row', gap: 8},
+  balanceStatsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
   balanceStat: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 90,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: BorderRadius.md,
     padding: 10,
@@ -1455,16 +1446,18 @@ const styles = StyleSheet.create({
   balanceStatLabel: {color: 'rgba(255,255,255,0.65)', fontFamily: Fonts.family, fontSize: 10, marginBottom: 2},
   balanceStatValue: {color: Colors.white, fontFamily: Fonts.family, fontWeight: Typography.bold, fontSize: Typography.sm},
   statSkeletonBox: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 90,
     height: 52,
     borderRadius: BorderRadius.md,
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
 
   // Quick actions
-  quickActionsRow: {flexDirection: 'row', gap: Spacing.md},
+  quickActionsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md},
   quickAction: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 130,
     backgroundColor: Colors.white,
     borderRadius: BorderRadius.xl,
     padding: Spacing.md,
@@ -1496,10 +1489,11 @@ const styles = StyleSheet.create({
   },
   recentCardHeader: {
     flexDirection: 'row',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.xs,
     borderBottomWidth: 1,
     borderBottomColor: Colors.gray200,
   },
@@ -1532,7 +1526,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexShrink: 0,
   },
-  txInfo: {flex: 1},
+  txInfo: {flex: 1, minWidth: 0},
   txDesc: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.medium, color: Colors.text, marginBottom: 2},
   txCatBadge: {
     alignSelf: 'flex-start',
@@ -1544,7 +1538,7 @@ const styles = StyleSheet.create({
   },
   txCatText: {fontFamily: Fonts.family, fontSize: 9, color: '#2563eb', fontWeight: Typography.semibold},
   txDate: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
-  txRight: {alignItems: 'flex-end', gap: 4},
+  txRight: {alignItems: 'flex-end', gap: 4, flexShrink: 0, maxWidth: '45%'},
   txAmount: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold},
   txStatusBadge: {paddingHorizontal: 8, paddingVertical: 2, borderRadius: 100},
   txStatusText: {fontFamily: Fonts.family, fontSize: 10, fontWeight: Typography.semibold},
@@ -1554,6 +1548,9 @@ const styles = StyleSheet.create({
   filterPill: {
     flex: 1,
     paddingVertical: 8,
+    paddingHorizontal: 4,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
     backgroundColor: Colors.white,
     borderWidth: 1,
@@ -1567,6 +1564,7 @@ const styles = StyleSheet.create({
   // Summary chips
   summaryRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
     backgroundColor: Colors.white,
     borderRadius: BorderRadius.xl,
@@ -1575,7 +1573,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray200,
     ...Shadows.sm,
   },
-  summaryChip: {flex: 1, alignItems: 'center'},
+  summaryChip: {flexGrow: 1, flexBasis: 80, alignItems: 'center'},
   summaryChipLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted, marginBottom: 2},
   summaryChipValue: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.bold},
 
@@ -1587,6 +1585,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingVertical: 8,
     paddingHorizontal: 16,
+    minHeight: 44,
     backgroundColor: Colors.white,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
@@ -1611,10 +1610,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     paddingVertical: 10,
+    paddingHorizontal: 4,
+    minHeight: 44,
+    minWidth: 0,
     borderRadius: BorderRadius.lg,
   },
   walletTabBtnActive: {backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.gray200},
-  walletTabText: {fontFamily: Fonts.family, fontSize: 11, fontWeight: Typography.semibold, color: Colors.textMuted},
+  walletTabText: {fontFamily: Fonts.family, fontSize: 11, fontWeight: Typography.semibold, color: Colors.textMuted, flexShrink: 1},
   walletTabTextActive: {color: NAVY},
 
   // Add money
@@ -1632,6 +1634,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: '22%',
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
     borderWidth: 2,
     borderColor: Colors.gray200,
@@ -1653,6 +1657,7 @@ const styles = StyleSheet.create({
   customInput: {
     flex: 1,
     paddingVertical: 12,
+    minHeight: 48,
     fontFamily: Fonts.family,
     fontSize: Typography.lg,
     fontWeight: Typography.semibold,
@@ -1702,7 +1707,7 @@ const styles = StyleSheet.create({
   currentBalanceLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
   currentBalanceValue: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text},
 
-  summaryLine: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  summaryLine: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center'},
   summaryLineLabel: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textMuted},
   summaryLineValue: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.semibold, color: Colors.text},
   summaryLineTotal: {
@@ -1729,6 +1734,8 @@ const styles = StyleSheet.create({
   errorBanner: {backgroundColor: '#fef2f2', borderColor: '#fecaca'},
   withdrawHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
@@ -1751,6 +1758,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    minHeight: 44,
     backgroundColor: Colors.white,
   },
   payoutFormActions: {
@@ -1762,6 +1770,8 @@ const styles = StyleSheet.create({
   payoutSaveBtn: {
     paddingHorizontal: 16,
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.lg,
     backgroundColor: '#1B365D',
   },
@@ -1772,6 +1782,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 14,
+    minHeight: 48,
     borderRadius: BorderRadius.lg,
     backgroundColor: NAVY,
     ...Shadows.sm,
@@ -1790,8 +1801,11 @@ const styles = StyleSheet.create({
 
   // Earnings Dashboard — Stats cards
   statsGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
+  // Two per row on phones (one on very narrow screens), more on tablets.
   statCard: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: '45%',
+    minWidth: 130,
     backgroundColor: Colors.white,
     borderRadius: BorderRadius.xl,
     padding: Spacing.md,
@@ -1801,7 +1815,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statCardSkeleton: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: '45%',
+    minWidth: 130,
     height: 90,
     borderRadius: BorderRadius.xl,
     backgroundColor: Colors.gray200,
@@ -1838,6 +1854,8 @@ const styles = StyleSheet.create({
   },
   chartHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: Spacing.md,
@@ -1852,6 +1870,8 @@ const styles = StyleSheet.create({
   rangeBtn: {
     paddingVertical: 4,
     paddingHorizontal: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: BorderRadius.md,
     backgroundColor: Colors.primaryLight,
   },
