@@ -54,6 +54,8 @@ export default function ForgotPasswordScreen() {
         Animated.timing(orbAnim, {toValue: 1, duration: 4000, useNativeDriver: true}),
         Animated.timing(orbAnim, {toValue: 0, duration: 4000, useNativeDriver: true}),
       ]),
+      // One float cycle, then rest (an endless loop redraws at ~60 fps forever).
+      {iterations: 1},
     ).start();
   }, []);
 

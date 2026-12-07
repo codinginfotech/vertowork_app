@@ -91,6 +91,8 @@ export default function RecommendedJobCard({
             useNativeDriver: true,
           }),
         ]),
+        // A short shimmer, not forever: endless loops keep the screen redrawing.
+        {iterations: 3},
       ).start();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
