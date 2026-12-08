@@ -19,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { WEB_BASE_URL } from '../../config/env';
 import { useAccountSwitch, useActiveAgency } from '../../hooks/useAccount';
-import { useFreelancerPlans } from '../../hooks/usePayment';
+import { useGetFreelancerMembershipStatus } from '../../hooks/useProfile';
 import type { MyAgency } from '../../api/agencyApi';
 import AgencyLogo, { AgencyTag } from '../../components/account/AgencyLogo';
 import FreelancerDrawer from '../../components/common/FreelancerDrawer';
@@ -190,8 +190,10 @@ export default function AgencyDashboardScreen() {
 
 /** Sidebar of the website's dashboard: identity, team, role, bids, plan. */
 function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency; memberCount: number; onOpenPublic: () => void }) {
-  const { data: plans } = useFreelancerPlans();
-  const bids = plans?.subscription?.bidsRemaining;
+  // Same source as the website's AgencyBids: this endpoint also creates the
+  // agency's starting bids on its first visit (the plans endpoint showed 0).
+  const { data: membership } = useGetFreelancerMembershipStatus();
+  const bids = membership?.bidsRemaining ?? membership?.subscription?.bidsRemaining;
   const plan = agency.plan;
   return (
     <View style={s.card}>

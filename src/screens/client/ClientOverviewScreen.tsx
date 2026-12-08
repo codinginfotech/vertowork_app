@@ -41,13 +41,16 @@ export default function ClientOverviewScreen() {
   // Rehire/Hire state
   const [hireFreelancer, setHireFreelancer] = useState<{ id: string; name: string } | null>(null);
 
-  const { data: freelancerProfiles, isLoading: profilesLoading, refetch: refetchProfiles } = useGetAllFreelancerProfiles({ limit: 4 });
+  const { data: freelancerProfiles, isLoading: profilesLoading, refetch: refetchProfiles } = useGetAllFreelancerProfiles({ limit: 5 });
   // Scoped to the active client account, like the Drafts and Completed tabs.
   const businessId = useActiveBusinessPageId();
   const { data: drafts, isLoading: draftsLoading, isError: draftsError, refetch: refetchDrafts } = useGetClientDrafts(businessId);
   const { data: completedJobsData, refetch: refetchCompleted } = useCompletedJobs(1, 1, businessId);
 
-  const freelancerProfilesData = freelancerProfiles?.profiles?.slice(0, 4) || [];
+  // Never recommend the client's own freelancer profile to them.
+  const freelancerProfilesData = (freelancerProfiles?.profiles || [])
+    .filter((p: any) => String(p.userId ?? p._id ?? '') !== String(user?.id ?? ''))
+    .slice(0, 4);
   const draftsData = drafts?.drafts?.slice(0, 1) || [];
   const lastCompletedJob = completedJobsData?.jobs?.[0];
   const isLoading = profilesLoading || draftsLoading;

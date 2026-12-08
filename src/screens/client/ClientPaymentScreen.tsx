@@ -209,8 +209,8 @@ export default function ClientPaymentScreen() {
     try {
       await axiosInstance.post('/api/jobs', {
         ...jobPayload,
-        // The app's wizard has a single category step; the route requires both.
-        subCategory: jobPayload?.subCategory || jobPayload?.category,
+        // Category and subcategory come from the wizard (same list as the website).
+        subCategory: jobPayload?.subCategory,
         freelancerSource: jobPayload?.freelancerSource || 'any',
         jobVisibility: jobPayload?.jobVisibility || 'public',
         payLater: true,

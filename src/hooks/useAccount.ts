@@ -25,6 +25,7 @@ import {
 } from '../api/agencyApi';
 import { navigationRef } from '../navigation/navigationRef';
 import { resetSharedSocket } from './useSocket';
+import { useChatStore } from '../store/chatStore';
 
 /** The agency this session works for (agency mode), else null. */
 export function useAgencyMode(): ActiveAgency | null {
@@ -184,6 +185,8 @@ export function useAccountSwitch() {
         // A fresh start in the new mode, like the website's full page load.
         resetSharedSocket();
         queryClient.clear();
+        // Unread badges belong to the previous inbox (personal vs agency).
+        useChatStore.setState({ unreadCounts: {}, totalUnread: 0 });
         if (navigationRef.isReady()) {
           navigationRef.reset({ index: 0, routes: [{ name: homeFor(target) }] });
         }

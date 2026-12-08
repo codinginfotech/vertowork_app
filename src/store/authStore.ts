@@ -145,6 +145,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({token: null, user: null, isAuthenticated: false, agency: null, businessPage: null});
     // Drop the signed-out account's cached data so the next account never sees it.
     queryClient.clear();
+    // ...and its unread badges. Lazy require: chatStore must not load with this store.
+    require('./chatStore').useChatStore.setState({unreadCounts: {}, totalUnread: 0});
   },
 
   // ─── Restore auth from AsyncStorage on app launch ───

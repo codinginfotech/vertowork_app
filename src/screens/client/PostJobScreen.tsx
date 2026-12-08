@@ -15,7 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import ClientHeader from '../../components/common/ClientHeader';
-import { useCreateJobDraft, useUpdateJobDraft, useFreelancerCategories } from '../../hooks/useProfile';
+import { useCreateJobDraft, useUpdateJobDraft } from '../../hooks/useProfile';
+import { CATEGORIES, CATEGORY_NAMES } from '../../constants/categories';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 import { centeredContent, useResponsiveLayout, MAX_CONTENT_WIDTH } from './responsiveLayout';
@@ -35,6 +36,7 @@ export default function PostJobScreen() {
   // "Post Job" on a complete draft opens straight at review (step 5).
   const draftComplete = !!(
     draftData?.category &&
+    draftData?.subCategory &&
     draftData?.title &&
     draftData?.description &&
     draftData?.skills?.length &&
@@ -48,25 +50,27 @@ export default function PostJobScreen() {
   const [title, setTitle] = useState(draftData?.title || '');
   const [description, setDescription] = useState(draftData?.description || '');
   const [category, setCategory] = useState(draftData?.category || '');
+  const [subCategory, setSubCategory] = useState(draftData?.subCategory || '');
   const [skillsText, setSkillsText] = useState(draftData?.skills?.join(', ') || '');
   const [budget, setBudget] = useState(draftData?.budget ? String(draftData.budget) : '');
   const [duration, setDuration] = useState(draftData?.projectDuration || 'Less than 1 month');
   const [expLevel, setExpLevel] = useState(draftData?.experienceLevel || 'Entry');
   const [paymentOption, setPaymentOption] = useState<'pay_now' | 'pay_later' | 'pay_wallet'>('pay_now');
 
-  const { data: catData, isLoading: catLoading } = useFreelancerCategories();
   const createDraft = useCreateJobDraft();
   // Posting from a client account tags the job with it (website: ?businessId=).
   const activeBusinessId = useActiveBusinessPageId();
   const businessPageId: string | undefined = draftData?.businessPageId || activeBusinessId;
   const updateDraft = useUpdateJobDraft();
 
-  const categories = catData?.categories || [];
+  // Same fixed taxonomy as the website's post-page (constants/categories.ts).
+  const subcategories = category ? CATEGORIES[category] || [] : [];
+  const isOtherCategory = category === 'Other';
 
   // Android back / header back: confirm before throwing away entered data.
-  const initialRef = useRef({ title, description, category, skillsText, budget, duration, expLevel });
+  const initialRef = useRef({ title, description, category, subCategory, skillsText, budget, duration, expLevel });
   const allowLeaveRef = useRef(false);
-  const current = { title, description, category, skillsText, budget, duration, expLevel };
+  const current = { title, description, category, subCategory, skillsText, budget, duration, expLevel };
   const isDirty = (Object.keys(current) as (keyof typeof current)[]).some(
     k => current[k] !== initialRef.current[k],
   );
@@ -87,6 +91,10 @@ export default function PostJobScreen() {
   const handleNext = () => {
     if (step === 1 && !category) {
       Alert.alert('Required Fields', 'Please select a category.');
+      return;
+    }
+    if (step === 1 && !subCategory.trim()) {
+      Alert.alert('Required Fields', isOtherCategory ? 'Please enter a subcategory.' : 'Please select a subcategory.');
       return;
     }
     if (step === 2 && (!title.trim() || !description.trim())) {
@@ -129,6 +137,7 @@ export default function PostJobScreen() {
       title,
       description,
       category,
+      subCategory: subCategory.trim(),
       skills: parsedSkills,
       budget: isNumericBudget(budget) ? Number(budget) : undefined,
       projectDuration: duration,
@@ -229,30 +238,51 @@ export default function PostJobScreen() {
             <Text style={styles.stepTitle}>1. Choose Category</Text>
             <Text style={styles.stepSubtitle}>Select the field that best describes your project.</Text>
 
-            {catLoading ? (
-              <ActivityIndicator size="small" color={Colors.accent} style={{ marginTop: Spacing.xl }} />
-            ) : (
-              <View>
-                <Text style={styles.fieldLabel}>Main Category</Text>
+            <View>
+              <Text style={styles.fieldLabel}>Main Category</Text>
+              <View style={styles.dropdownWrap}>
+                <ScrollView nestedScrollEnabled style={styles.dropdownScroll}>
+                  {CATEGORY_NAMES.map(name => (
+                    <TouchableOpacity
+                      key={name}
+                      style={[styles.dropdownItem, category === name && styles.dropdownItemActive]}
+                      onPress={() => {
+                        if (name !== category) setSubCategory('');
+                        setCategory(name);
+                      }}>
+                      <Text style={[styles.itemText, category === name && styles.itemTextActive]}>{name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+
+              <Text style={[styles.fieldLabel, { marginTop: Spacing.lg }]}>Subcategory</Text>
+              {!category ? (
+                <Text style={styles.stepSubtitle}>Select category first</Text>
+              ) : isOtherCategory ? (
+                <TextInput
+                  style={styles.textInput}
+                  value={subCategory}
+                  onChangeText={setSubCategory}
+                  maxLength={100}
+                  placeholder="Type your subcategory"
+                  placeholderTextColor={Colors.textMuted}
+                />
+              ) : (
                 <View style={styles.dropdownWrap}>
                   <ScrollView nestedScrollEnabled style={styles.dropdownScroll}>
-                    {categories.map((cat: any) => (
+                    {subcategories.map(sub => (
                       <TouchableOpacity
-                        key={cat.id || cat._id}
-                        style={[
-                          styles.dropdownItem,
-                          category === cat.label && styles.dropdownItemActive,
-                        ]}
-                        onPress={() => setCategory(cat.label)}>
-                        <Text style={[styles.itemText, category === cat.label && styles.itemTextActive]}>
-                          {cat.label}
-                        </Text>
+                        key={sub}
+                        style={[styles.dropdownItem, subCategory === sub && styles.dropdownItemActive]}
+                        onPress={() => setSubCategory(sub)}>
+                        <Text style={[styles.itemText, subCategory === sub && styles.itemTextActive]}>{sub}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
                 </View>
-              </View>
-            )}
+              )}
+            </View>
           </View>
         )}
 
@@ -347,7 +377,7 @@ export default function PostJobScreen() {
 
             <View style={styles.reviewSummary}>
               <Text style={styles.summaryTitle}>{title || 'Untitled Job Post'}</Text>
-              <Text style={styles.summarySub}>{category}</Text>
+              <Text style={styles.summarySub}>{category}{subCategory ? ` · ${subCategory}` : ''}</Text>
               <Text style={styles.summaryBudget}>Budget: ₹{Number(budget || 0).toLocaleString('en-IN')}</Text>
             </View>
 
