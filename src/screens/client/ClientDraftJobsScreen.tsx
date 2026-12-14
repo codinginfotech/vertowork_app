@@ -20,6 +20,7 @@ import ClientDrawer from '../../components/common/ClientDrawer';
 import { useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 import { centeredContent } from './responsiveLayout';
+import { apiErrorMessage } from '../../utils/errors';
 
 const formatRelativeDate = (dateString?: string): string => {
   if (!dateString) return 'Recently';
@@ -60,16 +61,18 @@ export default function ClientDraftJobsScreen() {
   const handleDelete = (draftId: string, title: string) => {
     Alert.alert(
       'Delete Draft',
-      `Are you sure you want to delete "${title || 'this draft'}"? This cannot be undone.`,
+      `${title ? `"${title}"\n\n` : ''}This draft will be permanently deleted.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
+            if (deleteDraft.isPending) return;
             deleteDraft.mutate(draftId, {
-              onError: () =>
-                Alert.alert('Error', 'Failed to delete draft. Please try again.'),
+              onSuccess: () => Alert.alert('Draft Deleted', 'Draft deleted.'),
+              onError: (err: any) =>
+                Alert.alert('Error', apiErrorMessage(err, 'Failed to delete draft. Please try again.')),
             });
           },
         },
@@ -176,7 +179,7 @@ export default function ClientDraftJobsScreen() {
                   {draft.budget && (
                     <View style={styles.metaItem}>
                       <Icon name="dollar-sign" size={13} color={Colors.textMuted} />
-                      <Text style={styles.metaText}>Budget: {formatBudget(draft.budget, draft.currency)}</Text>
+                      <Text style={styles.metaText}>Budget: {formatBudget(draft.budget, draft.currency || 'INR')}</Text>
                     </View>
                   )}
                 </View>

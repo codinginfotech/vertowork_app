@@ -58,6 +58,7 @@ const MIN_COVER_LENGTH = 50;
 
 import {useActiveAgency} from '../../hooks/useAccount';
 import {NoProposalPermissionModal} from '../agency/AgencyGates';
+import { apiErrorMessage } from '../../utils/errors';
 
 function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
   const queryClient = useQueryClient();
@@ -165,10 +166,10 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
 
         queryClient.invalidateQueries({ queryKey: ['resume-videos', user?.id || ''] });
       } else {
-        Alert.alert('Error', 'Failed to upload video file.');
+        Alert.alert('Error', uploadRes.data?.message || 'Failed to upload video file.');
       }
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Video upload failed.');
+      Alert.alert('Error', apiErrorMessage(err, 'Video upload failed.'));
     } finally {
       setIsUploading(false);
     }
@@ -280,7 +281,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
       setAttachments(prev => [...prev, ...newUrls]);
     } catch (err: any) {
       if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) return;
-      setAttachmentError(err?.message || 'File upload failed');
+      setAttachmentError(apiErrorMessage(err, 'File upload failed'));
     } finally {
       setUploadingAttachment(false);
     }
@@ -351,7 +352,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
     } catch (err: any) {
       const status = err?.status;
       const code = err?.data?.code;
-      const message = err?.message || 'Failed to submit proposal. Please try again.';
+      const message = apiErrorMessage(err, 'Failed to submit proposal. Please try again.');
 
       if (code === 'NO_BITS_REMAINING') {
         queryClient.invalidateQueries({queryKey: ['freelancer-membership-status']});
@@ -389,6 +390,14 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
     bidNum >= 1 &&
     charCount >= MIN_COVER_LENGTH &&
     !!estimatedDuration;
+  // Say why Submit is disabled instead of leaving a dead button.
+  const missingHint = !(bidAmount.trim().length > 0 && !isNaN(bidNum) && bidNum >= 1)
+    ? 'Enter your bid amount'
+    : !estimatedDuration
+    ? 'Choose a duration'
+    : charCount < MIN_COVER_LENGTH
+    ? `Cover letter needs ${MIN_COVER_LENGTH - charCount} more character${MIN_COVER_LENGTH - charCount === 1 ? '' : 's'}`
+    : '';
 
   return (
     <>
@@ -779,6 +788,9 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
                 </Animated.View>
               </TouchableOpacity>
             </View>
+            {!isValid && !loading && !!missingHint && (
+              <Text style={styles.submitHint}>{missingHint}</Text>
+            )}
 
             {/* Cancel */}
             <TouchableOpacity
@@ -1015,6 +1027,13 @@ const styles = StyleSheet.create({
   },
   charCountOk: {
     color: Colors.success,
+  },
+  submitHint: {
+    marginTop: Spacing.sm,
+    textAlign: 'center',
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.textSecondary,
   },
 
   /* Bid Input Row */

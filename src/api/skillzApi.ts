@@ -6,6 +6,7 @@
 import axiosInstance, { isTokenExpired } from './axiosInstance';
 import { useAuthStore } from '../store/authStore';
 import { API_BASE_URL } from '../config/env';
+import { apiErrorMessage } from '../utils/errors';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -133,7 +134,7 @@ export const resolveMediaUrl = (url?: string | null): string | undefined => {
 
 /** axiosInstance rejects with {status, message, data}; pull the API's message out. */
 export const skillzErrorMessage = (error: any, fallback = 'Something went wrong') =>
-  error?.data?.message || error?.message || fallback;
+  apiErrorMessage(error, fallback);
 
 // ─── Browse / detail / mine ───────────────────────────────────────────────────
 

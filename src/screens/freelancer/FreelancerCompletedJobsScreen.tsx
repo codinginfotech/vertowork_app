@@ -15,7 +15,7 @@ import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useFreelancerCompletedJobs} from '../../hooks/useProfile';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
-import {formatBudget} from '../../utils/currency';
+import {formatBudget, getCurrencySymbol} from '../../utils/currency';
 import {getPrivacyAwareName} from '../../utils/chatUtils';
 import ScreenHeader from '../../components/common/ScreenHeader';
 
@@ -50,6 +50,8 @@ export default function FreelancerCompletedJobsScreen() {
 
   const jobs = data?.jobs || [];
   const stats = data?.stats || {totalCompleted: 0, totalEarned: 0, averageRating: 0};
+  // Totals are in the jobs' currency (INR when the jobs don't say).
+  const totalsSymbol = getCurrencySymbol(jobs.find((j: any) => j.currency)?.currency || 'INR');
   const pagination = data?.pagination || {totalPages: 1};
 
   // Tab screen: the back arrow returns to the Overview tab (the home).
@@ -112,7 +114,7 @@ export default function FreelancerCompletedJobsScreen() {
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statEmoji}>💰</Text>
-            <Text style={[styles.statValue, {color: Colors.success}]}>${stats.totalEarned?.toLocaleString() || '0'}</Text>
+            <Text style={[styles.statValue, {color: Colors.success}]}>{totalsSymbol}{Number(stats.totalEarned || 0).toLocaleString('en-IN')}</Text>
             <Text style={styles.statLabel}>Total Earned</Text>
           </View>
           <View style={styles.statCard}>
@@ -225,7 +227,7 @@ export default function FreelancerCompletedJobsScreen() {
                     <Icon name="dollar-sign" size={14} color={Colors.textMuted} />
                     <View style={styles.metaTextCol}>
                       <Text style={styles.metaLabel}>Earned</Text>
-                      <Text style={[styles.metaValue, {color: Colors.success}]}>{formatBudget(earned, job.currency)}</Text>
+                      <Text style={[styles.metaValue, {color: Colors.success}]}>{formatBudget(earned, job.currency || 'INR')}</Text>
                     </View>
                   </View>
                   <View style={styles.metaItem}>
@@ -239,7 +241,7 @@ export default function FreelancerCompletedJobsScreen() {
                     <Icon name="briefcase" size={14} color={Colors.textMuted} />
                     <View style={styles.metaTextCol}>
                       <Text style={styles.metaLabel}>Budget</Text>
-                      <Text style={styles.metaValue}>{formatBudget(job.budget, job.currency)}</Text>
+                      <Text style={styles.metaValue}>{formatBudget(job.budget, job.currency || 'INR')}</Text>
                     </View>
                   </View>
                 </View>

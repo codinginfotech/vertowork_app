@@ -64,8 +64,20 @@ export default function HireForJobModal({
         data: { freelancerId },
       });
 
-      // Step 2: Find or create the conversation (POST /api/chat/with-user)
-      const chatRes = await findOrCreateChat(freelancerId, selectedJobId);
+      // Step 2: Find or create the conversation (POST /api/chat/with-user).
+      // The invite has already gone out, so a failure here is not an invite failure.
+      let chatRes: any;
+      try {
+        chatRes = await findOrCreateChat(freelancerId, selectedJobId);
+      } catch (chatErr: any) {
+        console.log('Invite sent, chat could not be opened:', chatErr);
+        onClose();
+        Alert.alert(
+          'Invitation Sent',
+          "Invitation sent, but we couldn't open the chat. You can find it in Messages.",
+        );
+        return;
+      }
 
       onClose();
 

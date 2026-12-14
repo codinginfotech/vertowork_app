@@ -15,6 +15,7 @@ import {useBidInsights} from '../../hooks/useProfile';
 import {SkeletonBidInsights} from '../../components/common/SkeletonLoader';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import {getPrivacyAwareName} from '../../utils/chatUtils';
+import {getCurrencySymbol} from '../../utils/currency';
 
 type BidStatus = 'pending' | 'accepted' | 'rejected' | string;
 
@@ -25,11 +26,12 @@ const STATUS_COLORS: Record<string, {dot: string; bg: string; text: string}> = {
   rejected:  {dot: '#ef4444', bg: '#fee2e2', text: '#b91c1c'},
 };
 
+// Jobs posted on VertoWork are INR unless they say otherwise.
 function formatMoney(amount?: number, currency?: string): string {
   const n = Number(amount);
   if (Number.isNaN(n)) return '—';
-  const sym = currency === 'INR' ? '₹' : '$';
-  return `${sym}${n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${currency || 'USD'}`;
+  const code = (currency || 'INR').toUpperCase();
+  return `${getCurrencySymbol(code)}${n.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${code}`;
 }
 
 const COUNTRY_FLAGS: Record<string, string> = {
@@ -58,6 +60,10 @@ export default function FreelancerBidInsightsScreen() {
   const {data, isLoading, refetch} = useBidInsights(page, 10);
 
   const bids = data?.bidInsights || [];
+  // The totals are in the bids' currency (INR when the bids don't say).
+  const summarySymbol = getCurrencySymbol(
+    bids.find((b: any) => b.yourBid?.currency)?.yourBid?.currency || 'INR',
+  );
   const pagination = data?.pagination;
   const summary = data?.summary;
 
@@ -127,12 +133,18 @@ export default function FreelancerBidInsightsScreen() {
           <View style={styles.avgBidCard}>
             <View style={styles.avgBidCol}>
               <Text style={styles.avgBidLabel}>Total Bid Value</Text>
-              <Text style={styles.avgBidValue}>${summary.totalBidValue?.toLocaleString() || '0'}</Text>
+              <Text style={styles.avgBidValue}>
+                {summarySymbol}
+                {Number(summary.totalBidValue || 0).toLocaleString('en-IN')}
+              </Text>
             </View>
             <View style={styles.avgBidDivider} />
             <View style={styles.avgBidCol}>
               <Text style={styles.avgBidLabel}>Average Bid</Text>
-              <Text style={styles.avgBidValue}>${summary.averageBid?.toFixed(2) || '0.00'}</Text>
+              <Text style={styles.avgBidValue}>
+                {summarySymbol}
+                {Number(summary.averageBid || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+              </Text>
             </View>
           </View>
         )}

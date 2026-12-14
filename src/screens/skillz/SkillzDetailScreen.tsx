@@ -35,6 +35,7 @@ import {
 } from '../../components/skillz/SkillzCard';
 import {SkeletonBox, SkeletonText} from '../../components/common/SkeletonLoader';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import { apiErrorMessage } from '../../utils/errors';
 
 export default function SkillzDetailScreen() {
   const navigation = useNavigation<any>();
@@ -73,7 +74,7 @@ export default function SkillzDetailScreen() {
         otherUserName: sellerName,
       });
     } catch (err: any) {
-      Alert.alert('Could not open chat', err?.message || 'Please try again.');
+      Alert.alert('Could not open chat', apiErrorMessage(err, 'Please try again.'));
     } finally {
       setContacting(false);
     }

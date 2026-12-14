@@ -23,6 +23,7 @@ import { SkeletonProfile } from '../../components/common/SkeletonLoader';
 import { centeredContent, useResponsiveLayout } from './responsiveLayout';
 
 import { API_BASE_URL, WEB_BASE_URL } from '../../config/env';
+import { apiErrorMessage } from '../../utils/errors';
 
 export default function ClientFreelancerProfileScreen() {
   const route = useRoute<any>();
@@ -55,7 +56,8 @@ export default function ClientFreelancerProfileScreen() {
     if (toggleMut.isPending) return;
     toggleMut.mutate(userId, {
       onSuccess: () => refetchSaved(),
-      onError: () => Alert.alert('Error', 'Failed to update saved freelancers. Please try again.'),
+      onError: (err: any) =>
+        Alert.alert('Error', apiErrorMessage(err, 'Failed to update saved freelancers. Please try again.')),
     });
   };
 

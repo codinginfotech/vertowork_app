@@ -28,6 +28,7 @@ import { useAuthStore } from '../../store/authStore';
 import { resolveFileUrl } from '../../utils/chatMessages';
 import { formatCurrency } from '../../utils/chatUtils';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import { apiErrorMessage } from '../../utils/errors';
 
 export const DISPUTE_WORKFLOW_STEPS = [
   { key: 'raised', label: 'Dispute Raised' },
@@ -145,17 +146,21 @@ export default function DisputeDetailScreen() {
         files.map(async file => {
           try {
             const uploaded = await uploadDisputeFile(file, dispute.chatId);
-            return { fileName: file.name, fileUrl: uploaded.fileUrl };
-          } catch {
-            return null;
+            return { ok: true as const, media: { fileName: file.name, fileUrl: uploaded.fileUrl } };
+          } catch (uploadErr: any) {
+            return { ok: false as const, reason: `${file.name}: ${apiErrorMessage(uploadErr, 'Upload failed.')}` };
           }
         }),
       );
-      const mediaFiles = results.filter(Boolean);
-      if (mediaFiles.length < files.length) {
-        Alert.alert('Upload failed', 'Some files could not be uploaded. Please remove them or try again.');
+      const failures = results.flatMap(r => (r.ok ? [] : [r.reason]));
+      if (failures.length > 0) {
+        Alert.alert(
+          'Upload failed',
+          `These files could not be uploaded. Please remove them or try again.\n\n${failures.join('\n')}`,
+        );
         return;
       }
+      const mediaFiles = results.flatMap(r => (r.ok ? [r.media] : []));
       await respondToDispute(dispute.id, {
         description: text,
         additionalNotes: additionalNotes.trim(),
@@ -165,7 +170,7 @@ export default function DisputeDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ['dispute', disputeId] });
       queryClient.invalidateQueries({ queryKey: ['my-disputes'] });
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to submit response.');
+      Alert.alert('Error', apiErrorMessage(err, 'Failed to submit response.'));
     } finally {
       setSubmitting(false);
     }

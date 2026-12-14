@@ -9,6 +9,7 @@ import ClientDrawer from '../../components/common/ClientDrawer';
 import HireForJobModal from '../../components/common/HireForJobModal';
 import { useNavigation } from '@react-navigation/native';
 import { centeredContent } from './responsiveLayout';
+import { apiErrorMessage } from '../../utils/errors';
 
 const getInitials = (name: string = '') => {
   const p = name.trim().split(/\s+/);
@@ -49,7 +50,8 @@ export default function ClientSavedFreelancersScreen() {
           if (toggleMut.isPending) return;
           toggleMut.mutate(freelancerId, {
             onSuccess: () => refetch(),
-            onError: () => Alert.alert('Error', 'Failed to remove bookmark. Please try again.'),
+            onError: (err: any) =>
+              Alert.alert('Error', apiErrorMessage(err, 'Failed to remove bookmark. Please try again.')),
           });
         },
       },

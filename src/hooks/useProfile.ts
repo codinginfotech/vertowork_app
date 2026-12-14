@@ -447,7 +447,11 @@ export const usePayJobFromWallet = () => {
     mutationFn: payJobFromWallet,
     onSuccess: () => {
       queryClient.invalidateQueries({queryKey: ['current-jobs-clients']});
-      queryClient.invalidateQueries({queryKey: ['wallet-status']});
+      queryClient.invalidateQueries({queryKey: ['open-client-jobs']});
+      // The wallet balance/transactions queries (usePayment) read getWalletStatus.
+      queryClient.invalidateQueries({queryKey: ['walletBalance']});
+      queryClient.invalidateQueries({queryKey: ['walletTransactions']});
+      queryClient.invalidateQueries({queryKey: ['walletStats']});
     },
   });
 };

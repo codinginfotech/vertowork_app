@@ -29,6 +29,8 @@ import {MainStackParamList} from '../../navigation/AppNavigator';
 import {WEB_BASE_URL} from '../../config/env';
 import {useAgencyMode} from '../../hooks/useAccount';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import { apiErrorMessage } from '../../utils/errors';
+import { INVALID_PHONE_MESSAGE, isValidPhone } from '../../utils/validation';
 
 // Matches the PUT /api/contacts/[id] contract on the website.
 interface ContactForm {
@@ -118,15 +120,21 @@ export default function FreelancerSettingsScreen() {
   };
 
   const handleSaveContact = async () => {
-    if (!user?.id) return;
+    if (!user?.id || contactEdit.isPending) return;
+    // Optional, but if given it must look like a phone number (same rule as the server).
+    if (contactForm.phone.trim() && !isValidPhone(contactForm.phone)) {
+      Alert.alert('Invalid Phone Number', INVALID_PHONE_MESSAGE);
+      return;
+    }
     try {
       await contactEdit.mutateAsync({
         userId: user.id,
         data: {...contactForm, role: 'freelancer'},
       });
       setContactModalOpen(false);
+      Alert.alert('Saved', 'Contact info saved.');
     } catch (err: any) {
-      Alert.alert('Could not save', err?.message || 'Please try again.');
+      Alert.alert('Could not save', apiErrorMessage(err, 'Please try again.'));
     }
   };
 

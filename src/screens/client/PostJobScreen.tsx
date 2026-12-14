@@ -149,9 +149,16 @@ export default function PostJobScreen() {
   };
 
   const handleSaveDraft = async () => {
+    if (loading) return;
+    // The server refuses a draft without one ("Title is required to save draft").
+    if (!title.trim()) {
+      Alert.alert('Title Required', 'Please enter a job title before saving a draft.');
+      return;
+    }
     setLoading(true);
     try {
-      const payload = getPayload();
+      // Jobs posted from the app are INR (see handlePostJob); say so on drafts too.
+      const payload = { ...getPayload(), currency: 'INR' };
       if (draftData?._id) {
         await updateDraft.mutateAsync({
           draftId: draftData._id,

@@ -19,7 +19,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Shadows, Typography } from '../../theme';
 import { closeJobEarly, createExtraMilestone, verifyExtraMilestone } from '../../api/milestoneApi';
-import { razorpayErrorMessage } from '../../utils/errors';
+import { apiErrorMessage, razorpayErrorMessage } from '../../utils/errors';
 
 /** A captured payment changes money state even if verification is refused. */
 function useRefreshJobMoney(jobId: string) {
@@ -99,17 +99,24 @@ export function AddMilestoneModal({
         throw new Error(`${razorpayErrorMessage(err)} The milestone was not added.`);
       }
 
-      // 3. Confirm it; the freelancer is then asked to accept.
-      await verifyExtraMilestone({
-        razorpay_order_id: payment.razorpay_order_id,
-        razorpay_payment_id: payment.razorpay_payment_id,
-        razorpay_signature: payment.razorpay_signature,
-        milestoneId: order.milestoneId,
-        chatId,
-      });
+      // 3. Confirm it; the freelancer is then asked to accept. The card is
+      //    already charged here, so a failure must carry the payment ID.
+      try {
+        await verifyExtraMilestone({
+          razorpay_order_id: payment.razorpay_order_id,
+          razorpay_payment_id: payment.razorpay_payment_id,
+          razorpay_signature: payment.razorpay_signature,
+          milestoneId: order.milestoneId,
+          chatId,
+        });
+      } catch (verifyErr: any) {
+        throw new Error(
+          `${apiErrorMessage(verifyErr, 'Payment verification failed.')} Contact support with payment ID: ${payment.razorpay_payment_id}`,
+        );
+      }
       onClose();
     } catch (err: any) {
-      setError(err?.message || 'Something went wrong.');
+      setError(apiErrorMessage(err, 'Something went wrong.'));
     } finally {
       setLoading(false);
       refresh();
@@ -249,7 +256,7 @@ export function CloseEarlyModal({
       refresh();
       onClose();
     } catch (err: any) {
-      setError(err?.message || 'Could not close the project.');
+      setError(apiErrorMessage(err, 'Could not close the project.'));
     } finally {
       setLoading(false);
     }

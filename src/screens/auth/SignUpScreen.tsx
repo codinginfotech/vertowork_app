@@ -29,6 +29,7 @@ import {
 import BrandLogo from '../../components/common/BrandLogo';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import {WEB_BASE_URL} from '../../config/env';
+import {isStrongPassword, WEAK_PASSWORD_MESSAGE} from '../../utils/validation';
 
 type SignUpNavProp = NativeStackNavigationProp<AuthStackParamList, 'SignUp'>;
 
@@ -112,8 +113,9 @@ export default function SignUpScreen() {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       newErrors.email = 'Enter a valid email address';
     }
-    if (!password || password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    // Website rule. Sign-in does not check this, so older shorter passwords still work.
+    if (!password || !isStrongPassword(password)) {
+      newErrors.password = WEAK_PASSWORD_MESSAGE;
     }
     if (password !== confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
@@ -321,7 +323,7 @@ export default function SignUpScreen() {
                     setPassword(val);
                     if (errors.password) setErrors(p => ({...p, password: ''}));
                   }}
-                  placeholder="Min 6 characters"
+                  placeholder="At least 8 characters"
                   placeholderTextColor={Colors.textMuted}
                   secureTextEntry={!showPassword}
                   onFocus={() => setFocusedField('password')}

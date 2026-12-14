@@ -19,6 +19,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
 import { createReport, type ReportTarget } from '../../api/safetyApi';
 import { REPORT_REASONS, REPORT_REASON_LABELS, type ReportReason } from '../../constants/reports';
+import { apiErrorMessage } from '../../utils/errors';
 
 interface Props {
   visible: boolean;
@@ -64,7 +65,7 @@ export default function ReportDialog({ visible, target, subjectName, onClose, on
       setDone({ blocked: !!data?.blocked });
       if (data?.blocked) onBlocked?.();
     } catch (err: any) {
-      setError(err?.message || "Couldn't send the report. Please try again.");
+      setError(apiErrorMessage(err, "Couldn't send the report. Please try again."));
     } finally {
       setSubmitting(false);
     }

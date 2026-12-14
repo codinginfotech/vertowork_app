@@ -26,6 +26,7 @@ import {SkeletonInlineJobs} from '../../components/common/SkeletonLoader';
 import axiosInstance from '../../api/axiosInstance';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import {getPrivacyAwareName} from '../../utils/chatUtils';
+import { apiErrorMessage } from '../../utils/errors';
 
 // ── Categories & Filter Options (aligns with web project) ──────────────────
 const CATEGORIES = [
@@ -137,7 +138,7 @@ export default function FreelancerSearchScreen() {
       queryClient.invalidateQueries({queryKey: ['savedJobsWeb']});
     },
     onError: (err: any) => {
-      Alert.alert('Could not save job', err?.message || 'Please check your connection and try again.');
+      Alert.alert('Could not save job', apiErrorMessage(err, 'Please check your connection and try again.'));
     },
   });
 
@@ -156,6 +157,8 @@ export default function FreelancerSearchScreen() {
   };
 
   const handleToggleSave = (jobId: string) => {
+    // A second tap while the first is in flight would toggle it straight back.
+    if (toggleSaveMutation.isPending) return;
     toggleSaveMutation.mutate(jobId);
   };
 
@@ -199,11 +202,15 @@ export default function FreelancerSearchScreen() {
       .get(`/api/jobs/${encodeURIComponent(deepLinkJobId)}`)
       .then(res => {
         const job = res.data?.job;
-        if (!job) throw new Error('Job not found');
+        if (!job) throw {status: 404};
         handleCardPress({...job, _id: job._id ?? job.id ?? deepLinkJobId});
       })
-      .catch(() => {
-        Alert.alert('Job unavailable', 'This job could not be loaded. It may have been closed or removed.');
+      .catch((err: any) => {
+        if (err?.status === 404) {
+          Alert.alert('Job unavailable', 'This job is no longer available. It may have been closed or removed.');
+        } else {
+          Alert.alert("Couldn't open the job", apiErrorMessage(err, 'This job could not be loaded. Please try again.'));
+        }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deepLinkJobId]);

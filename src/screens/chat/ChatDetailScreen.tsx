@@ -73,6 +73,7 @@ import {
   resolveFileUrl,
 } from '../../utils/chatMessages';
 import { apiErrorMessage } from '../../utils/errors';
+import { getCurrencySymbol } from '../../utils/currency';
 
 const TYPING_TIMEOUT = 2000;
 // Re-sent while typing, so the peer's "typing..." (which expires on its own) stays up.
@@ -367,6 +368,7 @@ export default function ChatDetailScreen() {
         // Give the words back unless something new has been typed.
         if (!draftRef.current) setDraft(text);
       },
+      reason => showBanner(reason, ACTION_FAILED_TITLE),
     );
   }, [chatLocked, chatId, participant._id, refreshBlock, sendMessage, setDraft, showBanner, stopTyping]);
 
@@ -399,7 +401,7 @@ export default function ChatDetailScreen() {
     try {
       await editMessage(msg, text);
     } catch (err: any) {
-      showBanner(err?.message || "Couldn't edit the message.", ACTION_FAILED_TITLE);
+      showBanner(apiErrorMessage(err, "Couldn't edit the message."), ACTION_FAILED_TITLE);
     }
   };
 
@@ -419,7 +421,7 @@ export default function ChatDetailScreen() {
               await deleteMessage(msg);
               if (editingMessage?._id === msg._id) cancelEditing();
             } catch (err: any) {
-              showBanner(err?.message || "Couldn't delete the message.", ACTION_FAILED_TITLE);
+              showBanner(apiErrorMessage(err, "Couldn't delete the message."), ACTION_FAILED_TITLE);
             }
           },
         },
@@ -431,17 +433,22 @@ export default function ChatDetailScreen() {
     try {
       await togglePin(msg);
     } catch (err: any) {
-      showBanner(err?.message || "Couldn't update the pinned message.", ACTION_FAILED_TITLE);
+      showBanner(apiErrorMessage(err, "Couldn't update the pinned message."), ACTION_FAILED_TITLE);
     }
   };
 
   // A send that never reached the server: try again (same clientMsgId) or drop it.
   const retrySend = (msg: any) => {
     const { deliveryStatus: _status, timestamp: _sentAt, ...fields } = msg;
-    sendMessage(chatId, fields, refusal => {
-      showBanner(refusal.error);
-      if (refusal.blocked) refreshBlock();
-    });
+    sendMessage(
+      chatId,
+      fields,
+      refusal => {
+        showBanner(refusal.error);
+        if (refusal.blocked) refreshBlock();
+      },
+      reason => showBanner(reason, ACTION_FAILED_TITLE),
+    );
   };
 
   const messageActions: MessageAction[] = useMemo(() => {
@@ -521,6 +528,7 @@ export default function ChatDetailScreen() {
           messageType: 'file',
         },
         refusal => showBanner(refusal.error),
+        reason => showBanner(reason, ACTION_FAILED_TITLE),
       );
     } catch (err: any) {
       showBanner(apiErrorMessage(err, 'Network error while uploading file.'), ACTION_FAILED_TITLE);
@@ -553,7 +561,7 @@ export default function ChatDetailScreen() {
       if (err?.status === 402 && err?.data?.code === 'ESCROW_NOT_FUNDED') {
         setPaymentOverride(err.data.paymentStatus || 'pending_assignment');
       }
-      Alert.alert('Assignment Failed', err?.message || 'Could not assign job. Please try again.');
+      Alert.alert('Assignment Failed', apiErrorMessage(err, 'Could not assign job. Please try again.'));
     } finally {
       assigningRef.current = false;
       setAssignLoading(false);
@@ -564,9 +572,19 @@ export default function ChatDetailScreen() {
   const handleAssignPress = () => {
     // One assign (and one escrow order on Pay Later jobs) at a time.
     if (!pinnedJob || isAssigned || assigningRef.current) return;
+    // Pay Later job: say what will be charged. Same pricing as the server's
+    // escrow order (budget + 2% platform commission, rounded to paise).
+    let depositNote = '';
+    const budget = Number(pinnedJob.jobBudget);
+    if (depositRequired && budget > 0) {
+      const fee = Math.round(budget * 0.02 * 100) / 100;
+      const symbol = getCurrencySymbol(pinnedJob.jobCurrency || 'INR');
+      const fmt = (n: number) => `${symbol}${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      depositNote = `\n\n${fmt(budget + fee)} (${fmt(budget)} budget + ${fmt(fee)} platform fee) will be held in escrow and released as milestones are approved.`;
+    }
     Alert.alert(
-      'Assign Job',
-      `Are you sure you want to assign "${pinnedJob.jobTitle}" to ${displayName}?\n\nThis will move the job to "In Progress" and the freelancer will be notified. This action cannot be undone.`,
+      depositRequired ? 'Deposit & Assign' : 'Assign Job',
+      `Are you sure you want to assign "${pinnedJob.jobTitle}" to ${displayName}?${depositNote}\n\nThis will move the job to "In Progress" and the freelancer will be notified. This action cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: depositRequired ? 'Deposit & Assign' : 'Yes, Assign Job', onPress: runAssign },

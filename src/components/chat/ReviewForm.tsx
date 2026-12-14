@@ -16,6 +16,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useSubmitReview, useJobReview } from '../../hooks/useChat';
 import { useAuthStore } from '../../store/authStore';
+import { apiErrorMessage } from '../../utils/errors';
 
 // The job's own currency; jobs without one are INR (as on the website).
 const currencySymbols: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', INR: '₹' };
@@ -49,7 +50,7 @@ export default function ReviewForm({ jobId, reviewedUserId, reviewedUserName, pi
         onSuccess: () => {
           Alert.alert('✅ Review submitted! Thank you.');
         },
-        onError: (e: any) => Alert.alert('Error', e.message || 'Failed to submit review'),
+        onError: (e: any) => Alert.alert('Error', apiErrorMessage(e, 'Failed to submit review')),
       },
     );
   };

@@ -26,6 +26,7 @@ import {
 import { navigationRef } from '../navigation/navigationRef';
 import { resetSharedSocket } from './useSocket';
 import { useChatStore } from '../store/chatStore';
+import { apiErrorMessage } from '../utils/errors';
 
 /** The agency this session works for (agency mode), else null. */
 export function useAgencyMode(): ActiveAgency | null {
@@ -129,6 +130,11 @@ export function useActiveAgency() {
           'Agency not available',
           `You're no longer a member of ${name || 'this agency'}. You're back in your freelancer account.`,
         );
+      } else {
+        Alert.alert(
+          'Agency not available',
+          `You're no longer a member of ${name || 'this agency'}, and we couldn't switch you back to your freelancer account. Please check your connection and use "Switch to Freelancer".`,
+        );
       }
     });
   }, [gone, active, switchAccount]);
@@ -192,7 +198,7 @@ export function useAccountSwitch() {
         }
         return true;
       } catch (err: any) {
-        setError(err?.data?.message || err?.data?.error || err?.message || "Couldn't switch account.");
+        setError(apiErrorMessage(err, "Couldn't switch account."));
         return false;
       } finally {
         setSwitching(null);

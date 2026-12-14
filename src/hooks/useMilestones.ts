@@ -67,8 +67,13 @@ export function useApproveMilestoneRelease(jobId: string) {
   return useMutation({
     mutationFn: (params: { milestoneId: string; chatId: string }) =>
       approveMilestoneRelease(params.milestoneId, params.chatId),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // A release moves money out of escrow, may complete the job and posts a
+      // system message in the chat.
       queryClient.invalidateQueries({ queryKey: ['milestones', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['escrow-status', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-job', variables.chatId] });
+      queryClient.invalidateQueries({ queryKey: ['chat-messages', variables.chatId] });
     },
   });
 }

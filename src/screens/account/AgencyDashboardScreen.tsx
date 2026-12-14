@@ -48,7 +48,7 @@ export default function AgencyDashboardScreen() {
   const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const { agency, memberCount, isLoading, gone, refetch, isRefetching, active } = useActiveAgency();
-  const { switchAccount, switching } = useAccountSwitch();
+  const { switchAccount, switching, error: switchError } = useAccountSwitch();
   const [section, setSection] = useState('overview');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,6 +104,9 @@ export default function AgencyDashboardScreen() {
             loading={!!switching}
             onPress={() => switchAccount({ kind: 'freelancer' })}
           />
+          {!!switchError && (
+            <Text style={[s.body, styles.switchError]}>{switchError}</Text>
+          )}
         </ScrollView>
         <FreelancerDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} />
       </View>
@@ -285,6 +288,7 @@ function AgencyOverview({ agency, memberCount, onOpen }: { agency: MyAgency; mem
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.primaryLight },
+  switchError: { textAlign: 'center', color: Colors.error },
   menuBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   // Centred and capped on tablets so cards stay readable.
   content: { width: '100%', maxWidth: 640, alignSelf: 'center' },

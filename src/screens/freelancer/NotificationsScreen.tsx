@@ -23,6 +23,7 @@ import {
   useDeleteNotification,
   type Notification,
 } from '../../hooks/useNotifications';
+import { apiErrorMessage } from '../../utils/errors';
 
 // Helper to format time ago
 const formatTimeAgo = (dateStr: string) => {
@@ -309,7 +310,8 @@ export default function NotificationsScreen() {
 
   const handleDelete = (id: string) => {
     deleteNotif.mutate(id, {
-      onError: () => Alert.alert('Error', 'Could not delete the notification. Please try again.'),
+      onError: (err: any) =>
+        Alert.alert('Error', apiErrorMessage(err, 'Could not delete the notification. Please try again.')),
     });
   };
 

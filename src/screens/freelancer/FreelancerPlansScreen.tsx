@@ -20,7 +20,6 @@ import {
   ActivityIndicator,
   RefreshControl,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -43,10 +42,6 @@ const formatDate = (d: string) =>
 
 const formatShortDate = (d: string) =>
   new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
-
-// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
-// iOS cancel = 2 (on Android 2 is a network error).
-const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 
 // Generate invoice text for sharing
 const generateInvoiceText = (inv: Invoice, userName: string, userEmail: string): string => {
@@ -85,7 +80,7 @@ support@vertowork.com
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
 import ScreenHeader from '../../components/common/ScreenHeader';
-import { razorpayErrorMessage } from '../../utils/errors';
+import { apiErrorMessage, razorpayErrorMessage } from '../../utils/errors';
 
 function FreelancerPlansScreenInner() {
   const {width} = useWindowDimensions();
@@ -171,25 +166,33 @@ function FreelancerPlansScreenInner() {
 
       const response = await RazorpayCheckout.open(options);
 
-      // 3. Verify payment on backend
-      const verifyData = await verifyPayment.mutateAsync({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        planKey: 'plus',
-        billingCycle,
-      });
+      // 3. Verify payment on backend. The card is already charged here, so a
+      //    failure must carry the payment ID for support.
+      let verifyData: any;
+      try {
+        verifyData = await verifyPayment.mutateAsync({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+          planKey: 'plus',
+          billingCycle,
+        });
+      } catch (verifyErr: any) {
+        verifyData = {success: false, message: apiErrorMessage(verifyErr, '')};
+      }
 
-      if (!verifyData.success) throw new Error(verifyData.message);
+      if (!verifyData?.success) {
+        setErrorMsg(
+          `${verifyData?.message || 'Payment verification failed.'} Contact support with payment ID: ${response.razorpay_payment_id}`,
+        );
+        return;
+      }
 
       const bidsTotal = verifyData.subscription?.bidsTotal ?? pricing?.bids ?? '';
       setSuccessMsg(`🎉 Plus Plan activated! You now have ${bidsTotal} bids.`);
       await refetch();
     } catch (e: any) {
-      if (isRazorpayCancel(e)) {
-        // User dismissed — not an error
-        return;
-      }
+      // Includes a dismissed checkout ("Payment was cancelled. No money was taken.").
       setErrorMsg(razorpayErrorMessage(e, 'Payment failed. Please try again.'));
     } finally {
       setPaying(false);

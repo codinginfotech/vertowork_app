@@ -23,6 +23,7 @@ import { useGetAllFreelancerProfiles, useGetSavedFreelancers, useSaveFreelancer 
 import { useNavigation } from '@react-navigation/native';
 import { SkeletonTalentList } from '../../components/common/SkeletonLoader';
 import { centeredContent, useResponsiveLayout } from './responsiveLayout';
+import { apiErrorMessage } from '../../utils/errors';
 
 export default function ClientFindTalentScreen() {
   const navigation = useNavigation<any>();
@@ -120,7 +121,8 @@ export default function ClientFindTalentScreen() {
     if (toggleMut.isPending) return;
     toggleMut.mutate(freelancerId, {
       onSuccess: () => refetchSaved(),
-      onError: () => Alert.alert('Error', 'Failed to update saved freelancers. Please try again.'),
+      onError: (err: any) =>
+        Alert.alert('Error', apiErrorMessage(err, 'Failed to update saved freelancers. Please try again.')),
     });
   };
 

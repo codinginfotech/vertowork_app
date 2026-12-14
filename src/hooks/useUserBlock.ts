@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Alert } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { blockUser, getBlockState, unblockUser } from '../api/safetyApi';
+import { apiErrorMessage } from '../utils/errors';
 
 /** Block state with one other user, and the actions on it. */
 export function useUserBlock(userId: string | null | undefined) {
@@ -18,12 +19,12 @@ export function useUserBlock(userId: string | null | undefined) {
   const block = useMutation({
     mutationFn: () => blockUser(userId!),
     onSuccess: refresh,
-    onError: (err: any) => Alert.alert('Error', err?.message || "Couldn't block this user."),
+    onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, "Couldn't block this user.")),
   });
   const unblock = useMutation({
     mutationFn: () => unblockUser(userId!),
     onSuccess: refresh,
-    onError: (err: any) => Alert.alert('Error', err?.message || "Couldn't unblock this user."),
+    onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, "Couldn't unblock this user.")),
   });
   const { mutate: runBlock } = block;
 

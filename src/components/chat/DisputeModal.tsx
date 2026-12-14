@@ -20,6 +20,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useCreateDispute } from '../../hooks/useChat';
 import { useAuthStore } from '../../store/authStore';
+import { apiErrorMessage } from '../../utils/errors';
 
 const DISPUTE_TYPES = [
   { value: 'quality_issue', label: 'Quality Issue' },
@@ -65,12 +66,38 @@ export default function DisputeModal({
   const [description, setDescription] = useState('');
   const [resolution, setResolution] = useState('');
   const [additionalNotes, setAdditionalNotes] = useState('');
+  const [partialAmount, setPartialAmount] = useState('');
+  const [agreeTerms, setAgreeTerms] = useState(false);
 
   const raisedBy = user?.role === 'client' ? 'client' : 'freelancer';
 
   const handleSubmit = () => {
     if (!disputeType || !title.trim() || !description.trim() || !resolution) {
       Alert.alert('Missing Fields', 'Please fill in all required fields.');
+      return;
+    }
+    // Same rules as the website's dispute form.
+    if (title.trim().length < 5) {
+      Alert.alert('Title Too Short', 'The issue title must be at least 5 characters.');
+      return;
+    }
+    let refundAmount: number | undefined;
+    if (resolution === 'partial_refund') {
+      refundAmount = Number(partialAmount);
+      if (!partialAmount.trim() || !Number.isFinite(refundAmount) || refundAmount <= 0) {
+        Alert.alert('Refund Amount Required', 'Enter the refund amount you are requesting.');
+        return;
+      }
+      if (escrowAmount && escrowAmount > 0 && refundAmount > escrowAmount) {
+        Alert.alert(
+          'Amount Too High',
+          `The refund amount must be at most your escrow balance (₹${escrowAmount.toLocaleString('en-IN')}).`,
+        );
+        return;
+      }
+    }
+    if (!agreeTerms) {
+      Alert.alert('Confirmation Required', 'Please confirm the information is accurate and agree to the Dispute Resolution Policy.');
       return;
     }
     createDispute.mutate(
@@ -84,6 +111,7 @@ export default function DisputeModal({
         title: title.trim(),
         description: description.trim(),
         resolution,
+        partialAmount: refundAmount,
         additionalNotes: additionalNotes.trim(),
         escrowAmount,
       },
@@ -97,7 +125,7 @@ export default function DisputeModal({
             'Your dispute has been submitted. The conversation is now temporarily frozen while our team reviews the case.',
           );
         },
-        onError: (e: any) => Alert.alert('Error', e.message || 'Failed to file dispute'),
+        onError: (e: any) => Alert.alert('Error', apiErrorMessage(e, 'Failed to submit dispute')),
       },
     );
   };
@@ -108,6 +136,8 @@ export default function DisputeModal({
     setDescription('');
     setResolution('');
     setAdditionalNotes('');
+    setPartialAmount('');
+    setAgreeTerms(false);
   };
 
   const handleClose = () => {
@@ -194,6 +224,26 @@ export default function DisputeModal({
             ))}
           </View>
 
+          {/* Partial refund amount (website: "Requested Refund Amount (₹)") */}
+          {resolution === 'partial_refund' && (
+            <>
+              <Text style={styles.label}>Requested Refund Amount (₹) *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. 3000"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="decimal-pad"
+                value={partialAmount}
+                onChangeText={t => setPartialAmount(t.replace(/[^0-9.]/g, ''))}
+              />
+              <Text style={styles.hint}>
+                {escrowAmount && escrowAmount > 0
+                  ? `Must be ≤ your escrow balance (₹${escrowAmount.toLocaleString('en-IN')})`
+                  : 'Must be ≤ your escrow balance'}
+              </Text>
+            </>
+          )}
+
           {/* Additional Notes */}
           <Text style={styles.label}>Additional Notes (optional)</Text>
           <TextInput
@@ -206,6 +256,20 @@ export default function DisputeModal({
             onChangeText={setAdditionalNotes}
             textAlignVertical="top"
           />
+
+          {/* Terms (website: same confirmation before submitting) */}
+          <TouchableOpacity
+            style={styles.termsRow}
+            onPress={() => setAgreeTerms(v => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: agreeTerms }}
+            activeOpacity={0.7}
+          >
+            <Icon name={agreeTerms ? 'check-square' : 'square'} size={18} color={agreeTerms ? Colors.accentNavy : Colors.textMuted} />
+            <Text style={styles.termsText}>
+              I confirm that the information provided is accurate and true to the best of my knowledge. I understand that false disputes may result in account penalties. I agree to the Dispute Resolution Policy.
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.submitBtn}
@@ -305,6 +369,25 @@ const styles = StyleSheet.create({
   },
   textArea: {
     minHeight: 100,
+  },
+  hint: {
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.textMuted,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 8,
+    paddingVertical: 4,
+  },
+  termsText: {
+    flex: 1,
+    fontFamily: Fonts.family,
+    fontSize: Typography.xs,
+    color: Colors.textSecondary,
+    lineHeight: 17,
   },
   optionGrid: {
     flexDirection: 'row',

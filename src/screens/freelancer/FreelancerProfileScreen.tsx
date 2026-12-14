@@ -37,6 +37,8 @@ import {launchImageLibrary} from 'react-native-image-picker';
 import Video from 'react-native-video';
 import axiosInstance from '../../api/axiosInstance';
 import {API_BASE_URL} from '../../config/env';
+import { apiErrorMessage } from '../../utils/errors';
+import { isValidHttpUrl } from '../../utils/validation';
 
 type ProfileScreenNavProp = NativeStackNavigationProp<MainStackParamList, 'FreelancerProfile'>;
 
@@ -210,6 +212,13 @@ export default function FreelancerProfileScreen() {
       Alert.alert('Validation Error', 'Please enter a valid hourly rate greater than 0.');
       return;
     }
+    // Image fields must be empty or an http(s) URL. A value that was already
+    // saved (e.g. an uploaded image path) is left alone.
+    const badImage = (v: string, saved?: string) => !!v.trim() && v.trim() !== (saved || '') && !isValidHttpUrl(v);
+    if (badImage(profileImage, freelancer.profileImage) || badImage(coverPhoto, freelancer.coverPhoto)) {
+      Alert.alert('Validation Error', 'Please enter a valid image URL (starting with https://).');
+      return;
+    }
 
     const skillsArray = skillsText
       .split(',')
@@ -240,8 +249,8 @@ export default function FreelancerProfileScreen() {
       hourlyRate: parsedRate,
       location,
       skills: skillsArray,
-      profileImage,
-      coverPhoto,
+      profileImage: profileImage.trim(),
+      coverPhoto: coverPhoto.trim(),
       visibility,
       customUrl,
       projectPreference,
@@ -269,7 +278,7 @@ export default function FreelancerProfileScreen() {
       },
       onError: (err: any) => {
         console.error('Update profile error:', err);
-        Alert.alert('Error', err?.message || 'Failed to update profile. Please try again.');
+        Alert.alert('Error', apiErrorMessage(err, 'Failed to update profile. Please try again.'));
       },
     });
   };
@@ -351,16 +360,16 @@ export default function FreelancerProfileScreen() {
               refetchVideos();
             },
             onError: (err: any) => {
-              Alert.alert('Error', err?.message || 'Failed to save video metadata.');
+              Alert.alert('Error', apiErrorMessage(err, 'Failed to save video metadata.'));
             },
           });
         } else {
-          Alert.alert('Error', 'Failed to upload video to server.');
+          Alert.alert('Error', uploadRes.data?.message || 'Failed to upload video to server.');
         }
       })
       .catch((err: any) => {
         console.error('Video upload error:', err);
-        Alert.alert('Error', err?.message || 'Video upload failed.');
+        Alert.alert('Error', apiErrorMessage(err, 'Video upload failed.'));
       })
       .finally(() => {
         setIsUploading(false);
@@ -374,13 +383,14 @@ export default function FreelancerProfileScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
+          if (deleteVideoMutation.isPending) return;
           deleteVideoMutation.mutate(videoId, {
             onSuccess: () => {
               Alert.alert('Success', 'Video deleted.');
               refetchVideos();
             },
-            onError: () => {
-              Alert.alert('Error', 'Failed to delete video.');
+            onError: (err: any) => {
+              Alert.alert('Error', apiErrorMessage(err, 'Failed to delete video.'));
             },
           });
         },
@@ -475,7 +485,7 @@ export default function FreelancerProfileScreen() {
   if (profileLoading || videosLoading || membershipLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ScreenHeader title={isEditing ? 'Edit Profile' : 'Profile Overhaul'} applyTopInset={false} />
+        <ScreenHeader title={isEditing ? 'Edit Profile' : 'My Profile'} applyTopInset={false} />
         <ScrollView
           style={styles.container}
           contentContainerStyle={isWide && styles.wideContent}
@@ -521,7 +531,7 @@ export default function FreelancerProfileScreen() {
         </View>
       </Modal>
       <ScreenHeader
-        title={isEditing ? 'Edit Profile' : 'Profile Overhaul'}
+        title={isEditing ? 'Edit Profile' : 'My Profile'}
         applyTopInset={false}
         right={
           isEditing ? (
@@ -1103,6 +1113,7 @@ export default function FreelancerProfileScreen() {
                           </View>
                           <TouchableOpacity
                             style={styles.deleteVideoBtn}
+                            disabled={deleteVideoMutation.isPending}
                             onPress={() => handleDeleteVideo(vid.id || vid._id)}>
                             <Icon name="trash-2" size={16} color={Colors.error} />
                           </TouchableOpacity>

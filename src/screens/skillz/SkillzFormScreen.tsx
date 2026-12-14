@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -136,6 +137,24 @@ export default function SkillzFormScreen() {
     }
   }, [existing, loadedId]);
 
+  // Back / header back: confirm before throwing away entered data (as PostJobScreen does).
+  const allowLeaveRef = useRef(false);
+  const baseline = isEdit ? (existing && loadedId ? fromService(existing) : null) : emptyForm();
+  const isDirty =
+    !!baseline && (JSON.stringify(form) !== JSON.stringify(baseline) || !!skillInput.trim());
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e: any) => {
+        if (allowLeaveRef.current || !isDirty || !navigation.isFocused()) return;
+        e.preventDefault();
+        Alert.alert('Discard changes?', 'You have unsaved changes. Leave without saving them?', [
+          {text: 'Keep Editing', style: 'cancel'},
+          {text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(e.data.action)},
+        ]);
+      }),
+    [navigation, isDirty],
+  );
+
   const set = <K extends keyof ServiceInput>(key: K, value: ServiceInput[K]) =>
     setForm(f => ({...f, [key]: value}));
 
@@ -235,10 +254,22 @@ export default function SkillzFormScreen() {
 
     if (isEdit && editId) {
       // Back to the detail/My Skillz screen we came from; the mutation invalidates its query.
-      updateMutation.mutate({id: editId, input}, {onSuccess: () => navigation.goBack(), onError});
+      updateMutation.mutate(
+        {id: editId, input},
+        {
+          onSuccess: () => {
+            allowLeaveRef.current = true;
+            navigation.goBack();
+          },
+          onError,
+        },
+      );
     } else {
       createMutation.mutate(input, {
-        onSuccess: service => navigation.replace('SkillzDetail', {id: service._id}),
+        onSuccess: service => {
+          allowLeaveRef.current = true;
+          navigation.replace('SkillzDetail', {id: service._id});
+        },
         onError,
       });
     }

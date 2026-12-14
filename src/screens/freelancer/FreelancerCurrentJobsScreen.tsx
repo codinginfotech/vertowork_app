@@ -16,7 +16,7 @@ import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../t
 import {useFreelancerCurrentJobs} from '../../hooks/useProfile';
 import {SkeletonJobList} from '../../components/common/SkeletonLoader';
 import JobDetailsDrawer, {OverviewJob} from '../../components/common/JobDetailsDrawer';
-import {formatBudget} from '../../utils/currency';
+import {formatBudget, getCurrencySymbol} from '../../utils/currency';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import {getPrivacyAwareName} from '../../utils/chatUtils';
 
@@ -39,7 +39,7 @@ export default function FreelancerCurrentJobsScreen() {
     setDetailsJob({
       id: job._id,
       title: job.title,
-      budget: job.budget ? formatBudget(job.budget, job.currency) : 'Not specified',
+      budget: job.budget ? formatBudget(job.budget, job.currency || 'INR') : 'Not specified',
       currency: job.currency,
       category: job.subCategory || job.category || 'General',
       description: job.description || 'No description provided.',
@@ -55,6 +55,8 @@ export default function FreelancerCurrentJobsScreen() {
 
   const jobs = data?.jobs || [];
   const stats = data?.stats || {totalCurrent: 0, totalEarning: 0, avgCompletion: 0};
+  // Totals are in the jobs' currency (INR when the jobs don't say).
+  const totalsSymbol = getCurrencySymbol(jobs.find((j: any) => j.currency)?.currency || 'INR');
   const pagination = data?.pagination || {totalPages: 1};
 
   // Tab screen: the back arrow returns to the Overview tab (the home).
@@ -123,7 +125,8 @@ export default function FreelancerCurrentJobsScreen() {
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Total Potential</Text>
             <Text style={[styles.statValue, {color: Colors.success}]}>
-              ${stats.totalEarning ? stats.totalEarning.toLocaleString() : '0'}
+              {totalsSymbol}
+              {stats.totalEarning ? Number(stats.totalEarning).toLocaleString('en-IN') : '0'}
             </Text>
           </View>
           <View style={styles.statCard}>
@@ -203,11 +206,11 @@ export default function FreelancerCurrentJobsScreen() {
                 <View style={styles.infoRow}>
                   <View style={styles.infoCol}>
                     <Text style={styles.infoLabel}>Budget</Text>
-                    <Text style={styles.infoValue}>{formatBudget(job.budget, job.currency)}</Text>
+                    <Text style={styles.infoValue}>{formatBudget(job.budget, job.currency || 'INR')}</Text>
                   </View>
                   <View style={styles.infoCol}>
                     <Text style={styles.infoLabel}>Earned</Text>
-                    <Text style={[styles.infoValue, {color: Colors.success}]}>{formatBudget(earned, job.currency)}</Text>
+                    <Text style={[styles.infoValue, {color: Colors.success}]}>{formatBudget(earned, job.currency || 'INR')}</Text>
                   </View>
                   <View style={styles.infoCol}>
                     <Text style={styles.infoLabel}>Duration</Text>

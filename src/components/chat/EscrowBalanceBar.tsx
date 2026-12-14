@@ -4,13 +4,14 @@
  * milestone releases are refused until the budget is paid in.
  */
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/Feather';
 import { Fonts, Colors, Typography, Spacing } from '../../theme';
 import { formatCurrency } from '../../utils/chatUtils';
 import { fundJobEscrow } from '../../utils/escrowPayment';
 import { useEscrowStatus } from '../../hooks/useChat';
+import { apiErrorMessage } from '../../utils/errors';
 
 interface Props {
   jobId: string;
@@ -29,8 +30,9 @@ export default function EscrowBalanceBar({ jobId, currency = 'INR' }: Props) {
     setError('');
     try {
       await fundJobEscrow(jobId);
+      Alert.alert('Deposit Received', 'The escrow is funded. Milestone payments can now be released.');
     } catch (err: any) {
-      setError(err?.message || 'Something went wrong.');
+      setError(apiErrorMessage(err, 'Something went wrong.'));
     } finally {
       setDepositing(false);
       queryClient.invalidateQueries({ queryKey: ['escrow-status', jobId] });

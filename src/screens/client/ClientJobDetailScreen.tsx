@@ -36,6 +36,7 @@ import {API_BASE_URL} from '../../config/env';
 import {MainStackParamList} from '../../navigation/AppNavigator';
 import ScreenHeader from '../../components/common/ScreenHeader';
 import {centeredContent} from './responsiveLayout';
+import { apiErrorMessage } from '../../utils/errors';
 
 type Tab = 'all' | 'shortlisted';
 
@@ -86,7 +87,7 @@ export default function ClientJobDetailScreen() {
       },
       {
         onError: (err: any) =>
-          Alert.alert('Could not update', err?.message || 'Please try again.'),
+          Alert.alert('Could not update', apiErrorMessage(err, 'Please try again.')),
       },
     );
   };
@@ -109,7 +110,7 @@ export default function ClientJobDetailScreen() {
         jobId,
       });
     } catch (err: any) {
-      Alert.alert('Could not open chat', err?.message || 'Please try again.');
+      Alert.alert('Could not open chat', apiErrorMessage(err, 'Please try again.'));
     } finally {
       setMessagingId(null);
     }

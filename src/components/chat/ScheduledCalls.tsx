@@ -28,6 +28,7 @@ import {
   scheduleCall,
   type ScheduledCall,
 } from '../../api/scheduledCallsApi';
+import { apiErrorMessage } from '../../utils/errors';
 
 const NOTE_MAX = 200;
 const MAX_AHEAD_DAYS = 60;
@@ -185,7 +186,7 @@ export function ScheduleCallDialog({
       if (saved?._id) upsertScheduledCall(queryClient, saved);
       onClose();
     },
-    onError: (err: any) => setError(err?.message || "Couldn't save the call. Please try again."),
+    onError: (err: any) => setError(apiErrorMessage(err, "Couldn't save the call. Please try again.")),
   });
 
   const stepHour = (delta: number) => setHour12(h => ((h + delta + 11) % 12) + 1);
@@ -329,7 +330,7 @@ function CallSummary({ call, now, onJoin }: { call: ScheduledCall; now: number; 
     onSuccess: saved => {
       if (saved?._id) upsertScheduledCall(queryClient, saved);
     },
-    onError: (err: any) => Alert.alert('Error', err?.message || "Couldn't cancel the call."),
+    onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, "Couldn't cancel the call.")),
   });
 
   const badge = statusBadge(call, now);

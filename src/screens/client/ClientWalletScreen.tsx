@@ -26,7 +26,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
 import { SkeletonCard, SkeletonText, SkeletonBox } from '../../components/common/SkeletonLoader';
 import { centeredContent } from './responsiveLayout';
-import { razorpayErrorMessage } from '../../utils/errors';
+import { apiErrorMessage, razorpayErrorMessage } from '../../utils/errors';
 
 export default function ClientWalletScreen() {
   const { user } = useAuthStore();
@@ -64,8 +64,9 @@ export default function ClientWalletScreen() {
 
   const handleTopUp = async () => {
     const numAmt = parseFloat(amount);
-    if (isNaN(numAmt) || numAmt <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid amount to top up.');
+    if (isNaN(numAmt) || numAmt < 1) {
+      // Same floor as the website ("Minimum top-up: ₹1") and the server.
+      Alert.alert('Invalid Amount', 'Amount must be at least ₹1');
       return;
     }
 
@@ -92,14 +93,24 @@ export default function ClientWalletScreen() {
       // 3. Launch Razorpay native checkout
       const checkoutRes = await RazorpayCheckout.open(options);
 
-      // 4. Verify transaction
-      await verifyWalletPayment({
-        razorpay_order_id: checkoutRes.razorpay_order_id,
-        razorpay_payment_id: checkoutRes.razorpay_payment_id,
-        razorpay_signature: checkoutRes.razorpay_signature,
-        amount: numAmt,
-        paymentMethod: 'razorpay',
-      });
+      // 4. Verify transaction. The card has already been charged here, so a
+      //    failure must give the user the payment ID to quote to support.
+      try {
+        await verifyWalletPayment({
+          razorpay_order_id: checkoutRes.razorpay_order_id,
+          razorpay_payment_id: checkoutRes.razorpay_payment_id,
+          razorpay_signature: checkoutRes.razorpay_signature,
+          amount: numAmt,
+          paymentMethod: 'razorpay',
+        });
+      } catch (verifyErr: any) {
+        Alert.alert(
+          'Payment Verification Failed',
+          `${apiErrorMessage(verifyErr, 'Payment verification failed.')} Contact support with payment ID: ${checkoutRes.razorpay_payment_id}`,
+        );
+        fetchData();
+        return;
+      }
 
       Alert.alert('Top Up Successful! 🎉', `₹${numAmt.toLocaleString()} has been added to your wallet.`);
       setAmount('');

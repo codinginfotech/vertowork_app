@@ -30,6 +30,7 @@ import type { MilestoneAttachment } from '../../api/milestoneApi';
 import { resolveFileUrl } from '../../utils/chatMessages';
 import AttachmentPicker from './AttachmentPicker';
 import { AddMilestoneModal, CloseEarlyModal } from './MilestoneExtraModals';
+import { apiErrorMessage } from '../../utils/errors';
 
 interface MilestoneSheetProps {
   visible: boolean;
@@ -118,15 +119,19 @@ export default function MilestoneSheet({
       const url = uploaded.url || (uploaded as any).fileUrl;
       if (!url) throw new Error('No file URL');
       setAttachments(prev => [...prev, { url, name: file.name, type: file.type }]);
-    } catch {
-      Alert.alert('Upload Failed', `Failed to upload ${file.name}`);
+    } catch (err: any) {
+      Alert.alert('Upload Failed', apiErrorMessage(err, `Failed to upload ${file.name}`));
     }
   };
 
   const respondExtra = (milestoneId: string, accept: boolean) =>
     respondExtraMut.mutate(
       { milestoneId, accept, chatId },
-      { onError: (err: any) => Alert.alert('Error', err?.message || 'Could not update the milestone.') },
+      {
+        onSuccess: () =>
+          Alert.alert(accept ? 'Milestone Accepted' : 'Milestone Declined', accept ? 'The new milestone was added to the plan.' : 'The milestone was declined.'),
+        onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not update the milestone.')),
+      },
     );
 
   const handleAddProposal = () => setProposals([...proposals, { title: '', amount: '' }]);
@@ -156,8 +161,9 @@ export default function MilestoneSheet({
         onSuccess: () => {
           setShowProposeForm(false);
           setProposals([{ title: '', amount: '' }]);
+          Alert.alert('Milestones Proposed', `Your milestone plan was sent to ${otherUserName || 'the other party'} for approval.`);
         },
-        onError: (err: any) => Alert.alert('Error', err.message),
+        onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not propose milestones.')),
       }
     );
   };
@@ -169,7 +175,8 @@ export default function MilestoneSheet({
       {
         text: 'Approve',
         onPress: () => approveMut.mutate({ milestoneId: milestones[0]._id, chatId }, {
-          onError: (err: any) => Alert.alert('Error', err.message)
+          onSuccess: () => Alert.alert('Milestones Approved', 'The milestone plan is approved and funded.'),
+          onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not approve the milestones.')),
         }),
       },
     ]);
@@ -192,18 +199,31 @@ export default function MilestoneSheet({
     if (actionModal === 'reject') {
       const firstId = milestones[0]._id;
       rejectMut.mutate({ milestoneId: firstId, reason: inputText, chatId }, {
-        onSuccess: () => { setActionModal(null); setInputText(''); },
-        onError: (err: any) => Alert.alert('Error', err.message),
+        onSuccess: () => {
+          setActionModal(null);
+          setInputText('');
+          Alert.alert('Proposal Rejected', 'The milestone proposal was rejected.');
+        },
+        onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not reject the proposal.')),
       });
     } else if (actionModal === 'release') {
       requestReleaseMut.mutate({ milestoneId: activeMilestoneId!, description: inputText, attachments, chatId }, {
-        onSuccess: () => { setActionModal(null); setInputText(''); setAttachments([]); },
-        onError: (err: any) => Alert.alert('Error', err.message),
+        onSuccess: () => {
+          setActionModal(null);
+          setInputText('');
+          setAttachments([]);
+          Alert.alert('Work Submitted', 'Your work was submitted. The client will review it and release payment.');
+        },
+        onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not submit your work.')),
       });
     } else if (actionModal === 'revision') {
       requestRevisionMut.mutate({ milestoneId: activeMilestoneId!, reason: inputText, chatId }, {
-        onSuccess: () => { setActionModal(null); setInputText(''); },
-        onError: (err: any) => Alert.alert('Error', err.message),
+        onSuccess: () => {
+          setActionModal(null);
+          setInputText('');
+          Alert.alert('Revision Requested', 'The freelancer has been asked to revise this milestone.');
+        },
+        onError: (err: any) => Alert.alert('Error', apiErrorMessage(err, 'Could not request a revision.')),
       });
     }
   };
@@ -467,9 +487,15 @@ export default function MilestoneSheet({
                                 { text: 'Cancel', style: 'cancel' },
                                 {
                                   text: 'Release',
-                                  onPress: () => approveReleaseMut.mutate({ milestoneId: m._id, chatId }, {
-                                    onError: (err: any) => Alert.alert('Error', err.message)
-                                  })
+                                  onPress: () => {
+                                    if (approveReleaseMut.isPending) return;
+                                    approveReleaseMut.mutate({ milestoneId: m._id, chatId }, {
+                                      onSuccess: () =>
+                                        Alert.alert('Payment Released', `${symbol}${Number(m.amount).toLocaleString('en-IN')} released to the freelancer.`),
+                                      onError: (err: any) =>
+                                        Alert.alert('Error', apiErrorMessage(err, 'Could not release the payment.')),
+                                    });
+                                  },
                                 }
                               ]);
                             }}

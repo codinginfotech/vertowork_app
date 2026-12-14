@@ -56,6 +56,7 @@ import {useActiveAgency, useBusinessPages} from '../../hooks/useAccount';
 import ClientSpendingSummary from '../../components/account/ClientSpendingSummary';
 import type {MainStackParamList} from '../../navigation/AppNavigator';
 import {SkeletonJobList, SkeletonCard} from '../../components/common/SkeletonLoader';
+import {apiErrorMessage, razorpayErrorMessage, PAYMENT_CANCELLED_MESSAGE} from '../../utils/errors';
 
 // ── Constants (matching web exactly) ──────────────────────────
 const QUICK_AMOUNTS = [500, 1000, 2000, 5000];
@@ -98,10 +99,6 @@ const getCategoryLabel = (category?: string): string => {
     default: return '';
   }
 };
-
-// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
-// iOS cancel = 2 (on Android 2 is a network error).
-const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 
 const formatDate = (d?: string) =>
   d ? new Date(d).toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
@@ -215,7 +212,7 @@ export default function PaymentCenterScreen() {
           paymentMethod: selectedMethod,
         });
       } catch (verifyErr: any) {
-        verifyData = verifyErr?.data || {success: false, message: verifyErr?.message};
+        verifyData = verifyErr?.data || {success: false, message: apiErrorMessage(verifyErr, '')};
       }
       if (!verifyData?.success) {
         setErrorMsg(
@@ -231,9 +228,10 @@ export default function PaymentCenterScreen() {
       await refetchBalance();
       await refetchTx();
     } catch (e: any) {
-      if (!isRazorpayCancel(e)) {
-        Alert.alert('Payment Failed', e?.description || e?.message || 'Please try again.');
-      }
+      // Never show Razorpay's raw description (often JSON); a dismissed
+      // checkout gets the same "cancelled" message as the client flows.
+      const msg = razorpayErrorMessage(e, 'Payment could not be completed. Please try again.');
+      Alert.alert(msg === PAYMENT_CANCELLED_MESSAGE ? 'Payment Cancelled' : 'Payment Failed', msg);
     } finally {
       setIsProcessing(false);
     }
@@ -998,7 +996,7 @@ function WithdrawSection() {
         text: `Withdrawal of ${inr(amount)} requested. It's usually paid within 2–3 business days.`,
       });
     } catch (err: any) {
-      setMessage({kind: 'error', text: err?.message || 'Could not request the withdrawal.'});
+      setMessage({kind: 'error', text: apiErrorMessage(err, 'Could not request the withdrawal.')});
     }
   };
 
@@ -1013,8 +1011,9 @@ function WithdrawSection() {
           style: 'destructive',
           onPress: () =>
             deleteMethod.mutate(m._id, {
+              onSuccess: () => setMessage({kind: 'success', text: 'Payout account removed.'}),
               onError: (err: any) =>
-                setMessage({kind: 'error', text: err?.message || 'Could not remove the account.'}),
+                setMessage({kind: 'error', text: apiErrorMessage(err, 'Could not remove the account.')}),
             }),
         },
       ],
@@ -1083,7 +1082,17 @@ function WithdrawSection() {
                     <Text style={styles.methodBtnDesc} numberOfLines={1}>{payoutDetails(m)}</Text>
                     <View style={{flexDirection: 'row', gap: 14, marginTop: 4}}>
                       {!m.isPrimary && (
-                        <TouchableOpacity style={styles.linkBtn} onPress={() => setPrimary.mutate(m._id)}>
+                        <TouchableOpacity
+                          style={styles.linkBtn}
+                          disabled={setPrimary.isPending}
+                          onPress={() => {
+                            if (setPrimary.isPending) return;
+                            setPrimary.mutate(m._id, {
+                              onSuccess: () => setMessage({kind: 'success', text: 'Primary payout account updated.'}),
+                              onError: (err: any) =>
+                                setMessage({kind: 'error', text: apiErrorMessage(err, 'Could not set the primary account.')}),
+                            });
+                          }}>
                           <Text style={styles.viewAllLink}>Make primary</Text>
                         </TouchableOpacity>
                       )}
@@ -1263,7 +1272,7 @@ function AddPayoutMethodForm({onDone}: {onDone: () => void}) {
       );
       onDone();
     } catch (err: any) {
-      setError(err?.message || 'Could not save the account.');
+      setError(apiErrorMessage(err, 'Could not save the account.'));
     }
   };
 

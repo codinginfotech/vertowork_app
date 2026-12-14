@@ -23,6 +23,8 @@ import { acceptChatRequest, getChatRequests, sendChatRequest, type PendingReques
 import { useActingUserId } from '../../hooks/useAccount';
 import { useAuthStore } from '../../store/authStore';
 import { useChatStore } from '../../store/chatStore';
+import { apiErrorMessage } from '../../utils/errors';
+import { INVALID_EMAIL_MESSAGE, isValidEmail } from '../../utils/validation';
 
 export function useChatRequests() {
   const me = useActingUserId();
@@ -63,15 +65,29 @@ export default function NewConversationSheet({ visible, onClose, onConversationC
     mutationFn: async () => {
       const to = email.trim();
       if (!to) throw new Error('Please enter an email address');
+      if (!isValidEmail(to)) throw new Error(INVALID_EMAIL_MESSAGE);
       const data = await sendChatRequest(to);
-      if (!data.requestId) throw new Error(data.message || 'Request already sent or failed');
+      // 200 "Request already sent": a pending request exists. Not an error.
+      if (!data.requestId) {
+        if (/already sent/i.test(data.message || '')) return { alreadySent: true };
+        throw new Error(data.message || 'Request already sent or failed');
+      }
       socket?.emit('chat:request', { fromUserId: me, toUserId: to, requestId: data.requestId });
+      return { alreadySent: false };
     },
-    onSuccess: () => {
+    onSuccess: ({ alreadySent }) => {
+      setError('');
       setEmail('');
-      setSuccess('✓ Request sent successfully');
+      setSuccess(
+        alreadySent
+          ? 'You already sent a request to this person. They will see it when they open their messages.'
+          : '✓ Request sent successfully',
+      );
     },
-    onError: (err: any) => setError(err?.message || 'Failed to send request. Please try again.'),
+    onError: (err: any) => {
+      setSuccess('');
+      setError(apiErrorMessage(err, 'Failed to send request. Please try again.'));
+    },
   });
 
   const accept = useMutation({
@@ -84,7 +100,7 @@ export default function NewConversationSheet({ visible, onClose, onConversationC
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
       if (data?.chatId) onConversationCreated(String(data.chatId), request, data.fromUserId);
     },
-    onError: (err: any) => setError(err?.message || "Couldn't accept the request."),
+    onError: (err: any) => setError(apiErrorMessage(err, "Couldn't accept the request.")),
   });
 
   return (

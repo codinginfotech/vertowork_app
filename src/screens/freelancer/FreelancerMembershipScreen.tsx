@@ -23,9 +23,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-// react-native-razorpay cancel code: Android PAYMENT_CANCELED = 0,
-// iOS cancel = 2 (on Android 2 is a network error).
-const isRazorpayCancel = (e: any) => e?.code === (Platform.OS === 'ios' ? 2 : 0);
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 import {useQueryClient} from '@tanstack/react-query';
@@ -44,7 +41,7 @@ import {SkeletonCard, SkeletonText, SkeletonBox} from '../../components/common/S
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
 import ScreenHeader from '../../components/common/ScreenHeader';
-import { razorpayErrorMessage } from '../../utils/errors';
+import { apiErrorMessage, razorpayErrorMessage } from '../../utils/errors';
 
 function FreelancerMembershipScreenInner() {
   const {width} = useWindowDimensions();
@@ -151,15 +148,26 @@ function FreelancerMembershipScreenInner() {
 
       const response = await RazorpayCheckout.open(options);
 
-      // 3. Verify payment on backend
-      const verifyData = await verifyPayment.mutateAsync({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        bidsCount: customBidsCount,
-      });
+      // 3. Verify payment on backend. The card is already charged here, so a
+      //    failure must carry the payment ID for support.
+      let verifyData: any;
+      try {
+        verifyData = await verifyPayment.mutateAsync({
+          razorpay_order_id: response.razorpay_order_id,
+          razorpay_payment_id: response.razorpay_payment_id,
+          razorpay_signature: response.razorpay_signature,
+          bidsCount: customBidsCount,
+        });
+      } catch (verifyErr: any) {
+        verifyData = {success: false, message: apiErrorMessage(verifyErr, '')};
+      }
 
-      if (!verifyData.success) throw new Error(verifyData.message);
+      if (!verifyData?.success) {
+        setErrorMsg(
+          `${verifyData?.message || 'Payment verification failed.'} Contact support with payment ID: ${response.razorpay_payment_id}`,
+        );
+        return;
+      }
 
       setSuccessMsg(
         `🎉 ${customBidsCount} Bids added successfully! Your new balance: ${
@@ -173,10 +181,7 @@ function FreelancerMembershipScreenInner() {
         queryClient.invalidateQueries({queryKey: ['freelancerPlans']}),
       ]);
     } catch (e: any) {
-      if (isRazorpayCancel(e)) {
-        // User dismissed payment screen
-        return;
-      }
+      // Includes a dismissed checkout ("Payment was cancelled. No money was taken.").
       setErrorMsg(razorpayErrorMessage(e, 'Payment failed. Please try again.'));
     } finally {
       setBuying(false);

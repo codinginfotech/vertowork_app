@@ -129,6 +129,8 @@ export function useSendMessage() {
       chatId: string,
       fields: Partial<ChatMessage>,
       onRefused?: (refusal: SendRefusal) => void,
+      /** The server answered but did not store the message: its reason, if it gave one. */
+      onFailed?: (reason: string) => void,
     ): Promise<void> => {
       // A retry passes the failed bubble back in: it keeps its clientMsgId, so
       // the server stores it once even if the first attempt did land.
@@ -170,7 +172,14 @@ export function useSendMessage() {
           onRefused?.({ error: data.error || 'This message could not be sent.', blocked: data.blocked, frozen: data.frozen });
           return;
         }
-        if (!data.success) return markFailed();
+        if (!data.success) {
+          markFailed();
+          // A 4xx without restricted/blocked flags (validation, too long, ...):
+          // the bubble alone doesn't say why, so pass the server's reason on.
+          const reason = data.message || data.error;
+          if (typeof reason === 'string' && reason.trim()) onFailed?.(reason);
+          return;
+        }
         const stored = {
           ...message,
           ...(data.message || {}),
