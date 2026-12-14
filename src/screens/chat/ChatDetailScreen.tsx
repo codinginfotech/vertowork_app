@@ -72,6 +72,7 @@ import {
   getMessageText,
   resolveFileUrl,
 } from '../../utils/chatMessages';
+import { apiErrorMessage } from '../../utils/errors';
 
 const TYPING_TIMEOUT = 2000;
 // Re-sent while typing, so the peer's "typing..." (which expires on its own) stays up.
@@ -522,7 +523,7 @@ export default function ChatDetailScreen() {
         refusal => showBanner(refusal.error),
       );
     } catch (err: any) {
-      showBanner(err?.response?.data?.error || 'Network error while uploading file.', ACTION_FAILED_TITLE);
+      showBanner(apiErrorMessage(err, 'Network error while uploading file.'), ACTION_FAILED_TITLE);
     } finally {
       setUploadingFile(false);
     }

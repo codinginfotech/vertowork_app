@@ -19,6 +19,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import Icon from 'react-native-vector-icons/Feather';
 import { Colors, Fonts, Shadows, Typography } from '../../theme';
 import { closeJobEarly, createExtraMilestone, verifyExtraMilestone } from '../../api/milestoneApi';
+import { razorpayErrorMessage } from '../../utils/errors';
 
 /** A captured payment changes money state even if verification is refused. */
 function useRefreshJobMoney(jobId: string) {
@@ -95,7 +96,7 @@ export function AddMilestoneModal({
           theme: { color: '#1B365D' },
         } as any);
       } catch (err: any) {
-        throw new Error(`${err?.description || 'Payment cancelled.'} The milestone was not added.`);
+        throw new Error(`${razorpayErrorMessage(err)} The milestone was not added.`);
       }
 
       // 3. Confirm it; the freelancer is then asked to accept.

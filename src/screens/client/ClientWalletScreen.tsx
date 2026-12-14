@@ -26,6 +26,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
 import { SkeletonCard, SkeletonText, SkeletonBox } from '../../components/common/SkeletonLoader';
 import { centeredContent } from './responsiveLayout';
+import { razorpayErrorMessage } from '../../utils/errors';
 
 export default function ClientWalletScreen() {
   const { user } = useAuthStore();
@@ -107,7 +108,7 @@ export default function ClientWalletScreen() {
 
     } catch (err: any) {
       console.log('Wallet top up error:', err);
-      Alert.alert('Transaction Failed', err?.description || err?.response?.data?.message || 'Top up was aborted.');
+      Alert.alert('Transaction Failed', razorpayErrorMessage(err, 'Top up could not be completed.'));
     } finally {
       setSubmitting(false);
     }

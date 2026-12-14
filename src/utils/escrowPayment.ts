@@ -5,6 +5,7 @@
  */
 import RazorpayCheckout from 'react-native-razorpay';
 import { createEscrowOrder, verifyEscrowPayment } from '../api/chatApi';
+import { razorpayErrorMessage } from './errors';
 
 export async function fundJobEscrow(jobId: string): Promise<void> {
   const order = await createEscrowOrder(jobId);
@@ -21,7 +22,7 @@ export async function fundJobEscrow(jobId: string): Promise<void> {
       theme: { color: '#1B365D' },
     } as any);
   } catch (err: any) {
-    throw new Error(err?.description || 'Payment cancelled.');
+    throw new Error(razorpayErrorMessage(err));
   }
 
   // Refusals carry a body worth reading (REFUNDED_TO_WALLET still means funded).

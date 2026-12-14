@@ -20,6 +20,7 @@ import { CATEGORIES, CATEGORY_NAMES } from '../../constants/categories';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
 import { centeredContent, useResponsiveLayout, MAX_CONTENT_WIDTH } from './responsiveLayout';
+import { apiErrorMessage } from '../../utils/errors';
 
 // A plain number (optionally with paise) — "1,000", "5..0" or pasted text would
 // otherwise reach the server as NaN/null.
@@ -101,7 +102,7 @@ export default function PostJobScreen() {
       Alert.alert('Required Fields', 'Please fill in the title and description.');
       return;
     }
-    if (step === 3 && !skillsText.trim()) {
+    if (step === 3 && !skillsText.split(',').some((s: string) => s.trim())) {
       Alert.alert('Required Fields', 'Please add at least one skill.');
       return;
     }
@@ -163,7 +164,7 @@ export default function PostJobScreen() {
       allowLeaveRef.current = true;
       navigation.goBack();
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to save draft.');
+      Alert.alert('Error', apiErrorMessage(err, 'Failed to save draft.'));
     } finally {
       setLoading(false);
     }
@@ -195,7 +196,7 @@ export default function PostJobScreen() {
 
     } catch (err: any) {
       console.log('Error starting job post:', err);
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to start job posting. Please try again.');
+      Alert.alert('Error', apiErrorMessage(err, 'Failed to start job posting. Please try again.'));
     } finally {
       setLoading(false);
     }

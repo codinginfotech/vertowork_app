@@ -24,6 +24,7 @@ import axiosInstance from '../../api/axiosInstance';
 import RazorpayCheckout from 'react-native-razorpay';
 import { useAuthStore } from '../../store/authStore';
 import { centeredContent } from './responsiveLayout';
+import { apiErrorMessage, razorpayErrorMessage } from '../../utils/errors';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const inr = (n: number) =>
@@ -147,8 +148,8 @@ export default function ClientPaymentScreen() {
           jobId: orderRef.current.jobId,
         });
       } catch (verifyErr: any) {
-        const status = verifyErr?.response?.status;
-        const message = verifyErr?.response?.data?.message;
+        const status = verifyErr?.status;
+        const message = apiErrorMessage(verifyErr, '');
         // 409 "Payment already processed": an earlier verify went through.
         if (!(status === 409 && /already processed/i.test(message || ''))) {
           setAwaitingVerify(true);
@@ -171,7 +172,7 @@ export default function ClientPaymentScreen() {
 
     } catch (err: any) {
       console.log('Payment checkout failure:', err);
-      Alert.alert('Payment Failed', err?.description || err?.response?.data?.message || err?.message || 'Transaction could not be completed.');
+      Alert.alert('Payment Failed', razorpayErrorMessage(err, 'Transaction could not be completed.'));
     } finally {
       setLoading(false);
     }
@@ -194,7 +195,7 @@ export default function ClientPaymentScreen() {
         { text: 'View Jobs', onPress: goToCurrentJobs }
       ]);
     } catch (err: any) {
-      Alert.alert('Wallet Error', err?.response?.data?.message || 'Transaction failed.');
+      Alert.alert('Wallet Error', apiErrorMessage(err, 'Transaction failed.'));
       fetchWallet();
     } finally {
       setLoading(false);
@@ -223,7 +224,7 @@ export default function ClientPaymentScreen() {
         { text: 'Ok', onPress: goToCurrentJobs }
       ]);
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to post job. Please try again.');
+      Alert.alert('Error', apiErrorMessage(err, 'Failed to post job. Please try again.'));
     } finally {
       setLoading(false);
     }

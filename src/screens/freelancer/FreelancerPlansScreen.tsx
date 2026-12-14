@@ -85,6 +85,7 @@ support@vertowork.com
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import { razorpayErrorMessage } from '../../utils/errors';
 
 function FreelancerPlansScreenInner() {
   const {width} = useWindowDimensions();
@@ -189,7 +190,7 @@ function FreelancerPlansScreenInner() {
         // User dismissed — not an error
         return;
       }
-      setErrorMsg(e?.description || e?.message || 'Payment failed. Please try again.');
+      setErrorMsg(razorpayErrorMessage(e, 'Payment failed. Please try again.'));
     } finally {
       setPaying(false);
     }

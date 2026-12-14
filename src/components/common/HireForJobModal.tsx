@@ -16,6 +16,7 @@ import { findOrCreateChat } from '../../api/chatApi';
 import { useNavigation } from '@react-navigation/native';
 import { formatBudget } from '../../utils/currency';
 import { useActiveBusinessPageId } from '../../hooks/useAccount';
+import { apiErrorMessage } from '../../utils/errors';
 
 interface HireForJobModalProps {
   visible: boolean;
@@ -78,7 +79,7 @@ export default function HireForJobModal({
 
     } catch (err: any) {
       console.log('Error hiring freelancer:', err);
-      Alert.alert('Error', err?.response?.data?.message || 'Failed to create job invitation. Please try again.');
+      Alert.alert('Error', apiErrorMessage(err, 'Failed to create job invitation. Please try again.'));
     } finally {
       setSubmitting(false);
     }

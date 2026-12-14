@@ -44,6 +44,7 @@ import {SkeletonCard, SkeletonText, SkeletonBox} from '../../components/common/S
 import {useAgencyMode} from '../../hooks/useAccount';
 import {AgencyPurchaseOnWebsite} from '../../components/agency/AgencyGates';
 import ScreenHeader from '../../components/common/ScreenHeader';
+import { razorpayErrorMessage } from '../../utils/errors';
 
 function FreelancerMembershipScreenInner() {
   const {width} = useWindowDimensions();
@@ -176,7 +177,7 @@ function FreelancerMembershipScreenInner() {
         // User dismissed payment screen
         return;
       }
-      setErrorMsg(e?.description || e?.message || 'Payment failed. Please try again.');
+      setErrorMsg(razorpayErrorMessage(e, 'Payment failed. Please try again.'));
     } finally {
       setBuying(false);
     }
