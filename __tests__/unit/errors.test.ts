@@ -1,4 +1,5 @@
-import { apiErrorMessage, razorpayErrorMessage, PAYMENT_CANCELLED_MESSAGE } from '../../src/utils/errors';
+import { Platform } from 'react-native';
+import { apiErrorMessage, razorpayErrorMessage, PAYMENT_CANCELLED_MESSAGE, PAYMENT_NETWORK_MESSAGE } from '../../src/utils/errors';
 
 describe('apiErrorMessage', () => {
   it('shows the server message from an axiosInstance rejection', () => {
@@ -17,7 +18,8 @@ describe('apiErrorMessage', () => {
   });
 });
 
-describe('razorpayErrorMessage', () => {
+describe('razorpayErrorMessage (Android)', () => {
+  beforeAll(() => { (Platform as any).OS = 'android'; });
   it('never shows the raw JSON from a closed checkout', () => {
     const err = {
       code: 0,
@@ -25,8 +27,11 @@ describe('razorpayErrorMessage', () => {
     };
     expect(razorpayErrorMessage(err)).toBe(PAYMENT_CANCELLED_MESSAGE);
   });
-  it('treats the SDK cancel code as cancelled', () => {
-    expect(razorpayErrorMessage({ code: 2, description: 'Payment Cancelled' })).toBe(PAYMENT_CANCELLED_MESSAGE);
+  it('Android code 2 is a network error, not a cancel', () => {
+    expect(razorpayErrorMessage({ code: 2, description: 'Network error' })).toBe(PAYMENT_NETWORK_MESSAGE);
+  });
+  it('Android code 0 with a plain cancel description', () => {
+    expect(razorpayErrorMessage({ code: 0, description: '{"error":{"reason":"payment_cancelled","description":"undefined"}}' })).toBe(PAYMENT_CANCELLED_MESSAGE);
   });
   it('shows a readable bank/card reason from the JSON', () => {
     const err = { code: 0, description: '{"error":{"description":"Your payment was declined by the bank.","source":"bank","reason":"payment_failed"}}' };
@@ -35,5 +40,15 @@ describe('razorpayErrorMessage', () => {
   it('shows the server message when the order call failed before checkout', () => {
     const err = { status: 400, message: 'This amount is more than we can accept', data: { message: 'This amount is more than we can accept' } };
     expect(razorpayErrorMessage(err, 'fallback')).toBe('This amount is more than we can accept');
+  });
+});
+
+describe('razorpayErrorMessage (iOS)', () => {
+  beforeAll(() => { (Platform as any).OS = 'ios'; });
+  it('code 2 is a cancel', () => {
+    expect(razorpayErrorMessage({ code: 2, description: 'Payment Cancelled' })).toBe(PAYMENT_CANCELLED_MESSAGE);
+  });
+  it('code 0 is a network error', () => {
+    expect(razorpayErrorMessage({ code: 0, description: 'Network error' })).toBe(PAYMENT_NETWORK_MESSAGE);
   });
 });

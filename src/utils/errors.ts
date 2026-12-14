@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Turns the errors the app sees into text that can be shown to the user.
  */
@@ -24,8 +26,13 @@ export function apiErrorMessage(err: any, fallback: string): string {
 
 export const PAYMENT_CANCELLED_MESSAGE = 'Payment was cancelled. No money was taken.';
 
-// react-native-razorpay error codes (Android/iOS SDK).
-const RZP_PAYMENT_CANCELLED = 2;
+// Razorpay SDK error codes differ by platform:
+// Android: PAYMENT_CANCELED = 0, NETWORK_ERROR = 2. iOS: NETWORK_ERROR = 0, PAYMENT_CANCELLED = 2.
+// On Android a declined/closed payment also arrives as code 0 with a JSON description,
+// so code 0 is decided from that JSON below rather than assumed to be a cancel.
+const rzpNetworkCode = () => (Platform.OS === 'ios' ? 0 : 2);
+const rzpCancelCodeIOS = 2;
+export const PAYMENT_NETWORK_MESSAGE = 'Network problem during payment. Please check your connection and try again.';
 
 /**
  * react-native-razorpay rejects with `{ code, description }`, where
@@ -35,7 +42,8 @@ const RZP_PAYMENT_CANCELLED = 2;
  */
 export function razorpayErrorMessage(err: any, fallback = 'Payment could not be completed. Please try again.'): string {
   if (!err) return fallback;
-  if (err.code === RZP_PAYMENT_CANCELLED) return PAYMENT_CANCELLED_MESSAGE;
+  if (Platform.OS === 'ios' && err.code === rzpCancelCodeIOS) return PAYMENT_CANCELLED_MESSAGE;
+  if (err.code === rzpNetworkCode()) return PAYMENT_NETWORK_MESSAGE;
 
   let description: any = err.description;
   let reason: string | undefined;
