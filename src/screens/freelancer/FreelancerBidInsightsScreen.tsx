@@ -31,7 +31,10 @@ function formatMoney(amount?: number, currency?: string): string {
   const n = Number(amount);
   if (Number.isNaN(n)) return '—';
   const code = (currency || 'INR').toUpperCase();
-  return `${getCurrencySymbol(code)}${n.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${code}`;
+  const sym = getCurrencySymbol(code);
+  const formatted = n.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  // Symbol alone ("₹900.00"); the code only when there is no known symbol.
+  return sym === code ? `${code} ${formatted}` : `${sym}${formatted}`;
 }
 
 const COUNTRY_FLAGS: Record<string, string> = {
