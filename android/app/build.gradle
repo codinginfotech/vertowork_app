@@ -75,6 +75,9 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 // Load android/keystore.properties if present (git-ignored; holds the signing key password).
 def vertoworkKeystore = null
+// `-PtestApk`: a release build for internal testers, signed with the debug key.
+// Only on purpose; a normal release still requires the VertoWork key.
+def testApk = project.hasProperty("testApk")
 def keystorePropsFile = rootProject.file("keystore.properties")
 if (keystorePropsFile.exists()) {
     vertoworkKeystore = new Properties()
@@ -120,7 +123,7 @@ android {
             // Release builds must be signed with VertoWork's key; never fall back to
             // the debug key (see the taskGraph check below, which fails the build).
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig vertoworkKeystore ? signingConfigs.vertowork : null
+            signingConfig vertoworkKeystore ? signingConfigs.vertowork : (testApk ? signingConfigs.debug : null)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -130,7 +133,7 @@ android {
 // Fail a release build loudly when the VertoWork keystore is missing, instead of
 // silently producing a debug-signed (or unsigned) release. Debug builds are unaffected.
 gradle.taskGraph.whenReady { graph ->
-    if (vertoworkKeystore) return
+    if (vertoworkKeystore || testApk) return
     def releaseTask = graph.allTasks.find { t ->
         t.project == project && t.name =~ /^(assemble|bundle|package|install|sign).*Release$/
     }

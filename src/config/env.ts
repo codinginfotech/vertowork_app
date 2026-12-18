@@ -2,10 +2,10 @@
 
 // Local backend mapped via adb reverse over USB (dev builds only).
 const DEV_API_BASE_URL = 'http://127.0.0.1:4028';
-// TODO: set the real production HTTPS origin (e.g. the deployed website/API
-// domain) before shipping a release build. Left empty on purpose so a release
-// build never silently talks to localhost; it must be decided, not guessed.
-export const PRODUCTION_API_BASE_URL = '';
+// Live backend (Railway) — the app talks to it directly (API, Socket.IO, uploads).
+export const PRODUCTION_API_BASE_URL = 'https://vertoworkbackend-production.up.railway.app';
+// Live website, for pages the app opens in the browser (Terms, Privacy, plans).
+export const PRODUCTION_WEB_BASE_URL = 'https://vertoworkfrontend-production.up.railway.app';
 
 export const API_BASE_URL = __DEV__ ? DEV_API_BASE_URL : PRODUCTION_API_BASE_URL;
 // Socket.IO shares the API's port (the server attaches to the same HTTP server).
@@ -20,7 +20,7 @@ export const LOCAL_SOCKET_URL = LOCAL_API_BASE_URL;
 if (__DEV__) console.log('API_BASE_URL:', API_BASE_URL);
 // Public website pages (Help Center, Terms, Privacy). Served by the same Next.js
 // app as the API, so it follows API_BASE_URL / the adb reverse tunnel in dev.
-export const WEB_BASE_URL = API_BASE_URL;
+export const WEB_BASE_URL = __DEV__ ? API_BASE_URL : PRODUCTION_WEB_BASE_URL;
 
 /**
  * Google Sign-In (via Firebase): the OAuth *Web* client ID of the Firebase
