@@ -5,11 +5,10 @@
  * plain members, Agency Basic counts pending invites against its seats.
  */
 import React, { useState } from 'react';
-import { Alert, Linking, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Colors } from '../../theme';
-import { WEB_BASE_URL } from '../../config/env';
 import {
   apiErrorText,
   getAgencyInvites,
@@ -61,12 +60,9 @@ export default function AgencyTeamSection({ agency }: { agency: MyAgency }) {
       <SectionTitle title="Team" sub={`People who work with clients as ${agency.name}.`} />
       {canManage &&
         (seatsFull ? (
-          <Btn
-            label="Upgrade for more members (website)"
-            kind="secondary"
-            onPress={() => Linking.openURL(`${WEB_BASE_URL}/freelancer-plans`).catch(() => {})}
-            style={{ marginBottom: 12 }}
-          />
+          <Text style={[s.body, { marginBottom: 12 }]}>
+            Your team is full. Remove a member or a pending invite to invite someone else.
+          </Text>
         ) : (
           <Btn label="Invite member" onPress={() => setInviting(true)} style={{ marginBottom: 12 }} />
         ))}

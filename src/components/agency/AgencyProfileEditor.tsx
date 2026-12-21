@@ -5,12 +5,11 @@
  * privacy switches are shown locked on Agency Basic.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Spacing } from '../../theme';
-import { WEB_BASE_URL } from '../../config/env';
 import { TEAM_SIZES, apiErrorText, updateAgency, type MyAgency, type PortfolioItem } from '../../api/agencyApi';
 import AgencyLogo, { agencyLogoUri } from '../account/AgencyLogo';
 import { agencyStyles as s, Btn, SectionTitle } from './TeamUi';
@@ -276,11 +275,7 @@ function AgencyPlusSettings({ agency, canEdit, onSaved }: { agency: MyAgency; ca
         {!isPlus && <Text style={[s.muted, { color: Colors.accentDark }]}>Agency Plus</Text>}
       </View>
       {!isPlus && (
-        <TouchableOpacity onPress={() => Linking.openURL(`${WEB_BASE_URL}/freelancer-plans`).catch(() => {})}>
-          <Text style={[s.hint, { color: Colors.accent }]}>
-            Hiding budgets and earnings, and agency videos, are part of Agency Plus. Upgrade on the website →
-          </Text>
-        </TouchableOpacity>
+        <Text style={s.hint}>Hiding budgets and earnings, and agency videos, are part of Agency Plus.</Text>
       )}
       {SWITCHES.map(sw => (
         <View key={sw.key} style={[s.row, { marginTop: 12 }]}>

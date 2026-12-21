@@ -17,8 +17,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Icon from 'react-native-vector-icons/Feather';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useAuthStore} from '../../store/authStore';
@@ -30,7 +28,6 @@ import {
   useDeleteResumeVideoById,
   useGetFreelancerMembershipStatus,
 } from '../../hooks/useProfile';
-import {MainStackParamList} from '../../navigation/AppNavigator';
 import ScreenHeader, {HeaderIconButton} from '../../components/common/ScreenHeader';
 import {SkeletonProfile} from '../../components/common/SkeletonLoader';
 import {launchImageLibrary} from 'react-native-image-picker';
@@ -40,7 +37,6 @@ import {API_BASE_URL} from '../../config/env';
 import { apiErrorMessage } from '../../utils/errors';
 import { isValidHttpUrl } from '../../utils/validation';
 
-type ProfileScreenNavProp = NativeStackNavigationProp<MainStackParamList, 'FreelancerProfile'>;
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(/\s+/);
@@ -52,7 +48,6 @@ type ProfileTab = 'details' | 'portfolio' | 'history';
 
 export default function FreelancerProfileScreen() {
   const {user} = useAuthStore();
-  const navigation = useNavigation<ProfileScreenNavProp>();
   const {width} = useWindowDimensions();
   const isWide = width >= 600;
   const insets = useSafeAreaInsets();
@@ -1127,13 +1122,8 @@ export default function FreelancerProfileScreen() {
                     <Icon name="lock" size={36} color="#FF6B35" style={styles.lockedIcon} />
                     <Text style={styles.lockedTitle}>Resume Video Upload Locked</Text>
                     <Text style={styles.lockedDesc}>
-                      Upgrade to the Plus Plan to attach resume videos to your profile and proposals. Let clients hear your pitch!
+                      Resume videos on your profile and proposals are part of the Plus plan.
                     </Text>
-                    <TouchableOpacity
-                      style={styles.upgradeBtn}
-                      onPress={() => navigation.navigate('FreelancerPlans')}>
-                      <Text style={styles.upgradeBtnText}>See the Plus plan</Text>
-                    </TouchableOpacity>
                   </View>
                 )}
               </View>
@@ -1670,20 +1660,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 16,
     marginBottom: Spacing.md,
-  },
-  upgradeBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    backgroundColor: Colors.accent,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: BorderRadius.md,
-  },
-  upgradeBtnText: {
-    color: Colors.white,
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    fontWeight: Typography.bold,
   },
 
   // Video display items

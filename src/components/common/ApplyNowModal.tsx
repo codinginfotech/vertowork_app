@@ -21,7 +21,6 @@ import {useQueryClient} from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/Feather';
 import {useGetFreelancerMembershipStatus, useGetResumeVideosByUserId} from '../../hooks/useProfile';
 import {useAuthStore} from '../../store/authStore';
-import {useNavigation} from '@react-navigation/native';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {pick, types as docTypes, isErrorWithCode, errorCodes} from '@react-native-documents/picker';
 import Video from 'react-native-video';
@@ -65,7 +64,6 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
   const {user} = useAuthStore();
   const {data: membershipStatus} = useGetFreelancerMembershipStatus();
   const {data: videosData} = useGetResumeVideosByUserId(user?.id || '');
-  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
 
   const [bidAmount, setBidAmount] = useState('');
@@ -74,7 +72,6 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
   const [error, setError] = useState('');
   const [resumeID, setResumeID] = useState<string | null>(null);
   const [estimatedDuration, setEstimatedDuration] = useState('');
-  const [outOfBids, setOutOfBids] = useState(false);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [attachmentError, setAttachmentError] = useState('');
@@ -226,7 +223,6 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
     setError('');
     setResumeID(null);
     setEstimatedDuration('');
-    setOutOfBids(false);
     setAttachments([]);
     setAttachmentError('');
     onClose();
@@ -313,9 +309,8 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
     // Website blocks BEFORE creating the proposal when no bids are left.
     if (typeof bidsRemaining === 'number' && bidsRemaining <= 0) {
       setError(
-        'You have no bids remaining. Please upgrade your plan to submit more proposals.',
+        'You have no bids remaining, so this proposal can’t be sent.',
       );
-      setOutOfBids(true);
       return;
     }
 
@@ -356,8 +351,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
 
       if (code === 'NO_BITS_REMAINING') {
         queryClient.invalidateQueries({queryKey: ['freelancer-membership-status']});
-        setError(message || 'No Bids remaining. Please upgrade your plan.');
-        setOutOfBids(true);
+        setError('You have no bids remaining, so this proposal can’t be sent.');
       } else if (status === 409) {
         // Already applied — mark as applied and close gracefully
         onSuccess(job.id);
@@ -731,16 +725,8 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
                     <Text style={styles.lockedTitle}>Resume Video Locked</Text>
                   </View>
                   <Text style={styles.lockedText}>
-                    Plus Plan users can attach elevator pitches to stand out.
+                    Resume videos are part of the Plus plan. You can still apply without one.
                   </Text>
-                  <TouchableOpacity
-                    style={styles.upgradeVideoBtn}
-                    onPress={() => {
-                      handleClose();
-                      navigation.navigate('FreelancerPlans');
-                    }}>
-                    <Text style={styles.upgradeVideoBtnText}>Upgrade to Plus</Text>
-                  </TouchableOpacity>
                 </View>
               )}
             </View>
@@ -749,16 +735,6 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             {!!error && (
               <View style={styles.errorBox}>
                 <Text style={styles.errorText}>{error}</Text>
-                {outOfBids && (
-                  <TouchableOpacity
-                    style={styles.upgradeBtn}
-                    onPress={() => {
-                      handleClose();
-                      navigation.navigate('FreelancerMembership');
-                    }}>
-                    <Text style={styles.upgradeBtnText}>Upgrade Plan</Text>
-                  </TouchableOpacity>
-                )}
               </View>
             )}
 
@@ -996,22 +972,6 @@ const styles = StyleSheet.create({
   },
   durationChipTextActive: {
     color: Colors.white,
-  },
-  upgradeBtn: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.accentNavy,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  upgradeBtnText: {
-    color: Colors.white,
-    fontFamily: Fonts.family,
-    fontSize: 12,
-    fontWeight: '700',
   },
   charCount: {
     fontFamily: Fonts.family,
@@ -1260,20 +1220,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     lineHeight: 16,
     marginBottom: Spacing.sm,
-  },
-  upgradeVideoBtn: {
-    backgroundColor: '#ea580c',
-    borderRadius: BorderRadius.sm,
-    paddingVertical: Spacing.xs,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  upgradeVideoBtnText: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    fontWeight: Typography.bold,
-    color: Colors.white,
   },
   inlineUploadBtn: {
     backgroundColor: Colors.accentGlow,

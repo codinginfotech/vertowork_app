@@ -301,7 +301,7 @@ export default function FreelancerOverviewScreen() {
           <Icon name={isPlus ? 'star' : 'zap'} size={16} color={Colors.accentNavy} />
           <Text style={styles.planText} numberOfLines={1}>{planLabel} Plan</Text>
           {!isPlus && (
-            <Text style={styles.planUpgrade}>Upgrade to Plus →</Text>
+            <Text style={styles.planUpgrade}>View details →</Text>
           )}
           {isPlus && (
             <Text style={[styles.planUpgrade, {color: '#16a34a'}]}>Active</Text>
@@ -326,7 +326,7 @@ export default function FreelancerOverviewScreen() {
               )}
               {bidsRemaining === 0 && (
                 <Text style={styles.bidsEmpty}>
-                  No bids left. Buy more to keep bidding.
+                  You have no bids left.
                 </Text>
               )}
             </View>
@@ -335,10 +335,8 @@ export default function FreelancerOverviewScreen() {
             <Text style={styles.bidsFooterText}>1 Bid = 1 proposal submission</Text>
             <TouchableOpacity
                 style={styles.bidsBtn}
-                onPress={() => navigation.navigate('FreelancerMembership')}>
-              <Text style={styles.bidsBtnText}>
-                {bidsRemaining === 0 ? 'Get More Bids →' : 'Manage Bids →'}
-              </Text>
+                onPress={() => navigation.navigate('FreelancerPlans')}>
+              <Text style={styles.bidsBtnText}>How bids work →</Text>
             </TouchableOpacity>
           </View>
         </View>

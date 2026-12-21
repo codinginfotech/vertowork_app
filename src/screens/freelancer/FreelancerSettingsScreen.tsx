@@ -93,7 +93,7 @@ export default function FreelancerSettingsScreen() {
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
 
-  // Agency mode: the agency's plan and bids, bought on the website (as in the drawer).
+  // Agency mode: the server answers with the agency's plan and bids.
   const agency = useAgencyMode();
 
   // Seed the form from the saved contact (also on open, dropping unsaved edits).
@@ -188,11 +188,8 @@ export default function FreelancerSettingsScreen() {
       title: 'Membership & Bids',
       items: [
         // The server reports the plan in force (an expired Plus comes back as Basic).
-        {icon: 'star', label: 'Current Plan', sub: isOnPlus ? `${planLabel} Plan (Active)` : `${planLabel} Plan`, onPress: agency ? undefined : () => navigation.navigate('FreelancerPlans')},
-        {icon: 'bids', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: agency ? undefined : () => navigation.navigate('FreelancerMembership')},
-        ...(agency
-          ? []
-          : [{icon: 'arrow-up-circle', label: 'Upgrade Plan', sub: 'Get more bids & features', onPress: () => navigation.navigate('FreelancerPlans')}]),
+        {icon: 'star', label: 'Current Plan', sub: isOnPlus ? `${planLabel} Plan (Active)` : `${planLabel} Plan`, onPress: () => navigation.navigate('FreelancerPlans')},
+        {icon: 'bids', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: () => navigation.navigate('FreelancerPlans')},
         {icon: 'list', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'transactions'})},
       ],
     },
@@ -236,6 +233,17 @@ export default function FreelancerSettingsScreen() {
         },
       ],
     },
+    {
+      title: 'Account & Privacy',
+      items: [
+        {
+          icon: 'trash-2',
+          label: 'Delete my account',
+          sub: 'This can’t be undone',
+          onPress: () => navigation.navigate('DeleteAccount'),
+        },
+      ],
+    },
   ];
 
   return (
@@ -271,13 +279,6 @@ export default function FreelancerSettingsScreen() {
               <Text style={styles.bidsSub}> bids remaining</Text>
             </Text>
           </View>
-          {!agency && (
-            <TouchableOpacity
-              style={styles.bidsBtn}
-              onPress={() => navigation.navigate('FreelancerMembership')}>
-              <Text style={styles.bidsBtnText}>Buy More</Text>
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Sections */}
@@ -505,15 +506,6 @@ const styles = StyleSheet.create({
   bidsTitle: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#92400e', textTransform: 'uppercase', letterSpacing: 0.5},
   bidsValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: '#78350f'},
   bidsSub: {fontFamily: Fonts.family, fontSize: Typography.sm, fontWeight: Typography.regular, color: '#92400e'},
-  bidsBtn: {
-    backgroundColor: '#d97706',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: BorderRadius.lg,
-  },
-  bidsBtnText: {color: Colors.white, fontFamily: Fonts.family, fontSize: Typography.xs, fontWeight: Typography.bold},
 
   section: {marginBottom: Spacing.lg},
   sectionTitle: {

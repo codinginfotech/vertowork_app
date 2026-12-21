@@ -39,3 +39,21 @@ export const createReport = async (
   const res = await axiosInstance.post('/api/reports', body);
   return res.data;
 };
+
+// ── Account deletion (Google Play: must be possible inside the app) ──
+
+export interface DeleteAccountCheck {
+  canDelete: boolean;
+  /** What has to be settled first, worded by the server (open jobs, escrow, wallet…). */
+  blockers: Array<{ code: string; message: string }>;
+}
+
+export const getDeleteAccountCheck = async (): Promise<DeleteAccountCheck> => {
+  const res = await axiosInstance.get('/api/user/delete-account');
+  return res.data;
+};
+
+/** Permanent. The server insists on the word DELETE, so pass what the user typed. */
+export const deleteAccount = async (confirmation: string, reason: string): Promise<void> => {
+  await axiosInstance.post('/api/user/delete-account', { confirmation, reason });
+};

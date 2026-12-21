@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { apiErrorMessage, razorpayErrorMessage, PAYMENT_CANCELLED_MESSAGE, PAYMENT_NETWORK_MESSAGE } from '../../src/utils/errors';
+import { apiErrorMessage, withoutSalesPrompt, razorpayErrorMessage, PAYMENT_CANCELLED_MESSAGE, PAYMENT_NETWORK_MESSAGE } from '../../src/utils/errors';
 
 describe('apiErrorMessage', () => {
   it('shows the server message from an axiosInstance rejection', () => {
@@ -50,5 +50,29 @@ describe('razorpayErrorMessage (iOS)', () => {
   });
   it('code 0 is a network error', () => {
     expect(razorpayErrorMessage({ code: 0, description: 'Network error' })).toBe(PAYMENT_NETWORK_MESSAGE);
+  });
+});
+
+// Google Play: the app may not steer people to where plans and bids are sold.
+describe('withoutSalesPrompt', () => {
+  // The four messages the server sends today.
+  it.each([
+    ['You have no Bids remaining. Buy more Bids to keep applying.', 'You have no Bids remaining.'],
+    [
+      'You have reached your plan limit of 2 client account(s), including your default Client account. Upgrade to Plus for more.',
+      'You have reached your plan limit of 2 client account(s), including your default Client account.',
+    ],
+    [
+      'Agency Basic includes up to 3 team members (pending invites count). Upgrade to Agency Plus for unlimited members.',
+      'Agency Basic includes up to 3 team members (pending invites count).',
+    ],
+    ['Upgrade to the Plus Plan to upload resume videos.', "This isn't included in your current plan."],
+  ])('drops the sales sentence from "%s"', (message, shown) => {
+    expect(withoutSalesPrompt(message)).toBe(shown);
+    expect(apiErrorMessage({ status: 403, data: { error: message } }, 'fallback')).toBe(shown);
+  });
+  it('leaves other messages alone', () => {
+    const message = 'Your wallet has ₹1,250.50. Contact support@vertowork.com to withdraw it first.';
+    expect(withoutSalesPrompt(message)).toBe(message);
   });
 });

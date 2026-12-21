@@ -5,7 +5,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,7 +16,6 @@ import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Fonts, Spacing, Typography } from '../../theme';
-import { WEB_BASE_URL } from '../../config/env';
 import { useAccountSwitch, useActiveAgency } from '../../hooks/useAccount';
 import { useGetFreelancerMembershipStatus } from '../../hooks/useProfile';
 import type { MyAgency } from '../../api/agencyApi';
@@ -229,13 +227,6 @@ function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency
               : `Up to ${plan?.memberLimit ?? 3} team members and basic bids.`}
           </Text>
         </View>
-        {/* Agency plans and bids are bought on the website. */}
-        <Btn
-          small
-          kind={plan?.isPlus ? 'secondary' : 'accent'}
-          label={plan?.isPlus ? 'Manage on website' : 'Upgrade on website'}
-          onPress={() => Linking.openURL(`${WEB_BASE_URL}/freelancer-plans`).catch(() => {})}
-        />
       </View>
       <Btn kind="secondary" label="View public profile" onPress={onOpenPublic} style={{ marginTop: 10 }} />
     </View>

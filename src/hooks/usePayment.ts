@@ -1,21 +1,18 @@
 /**
  * VertoWork Mobile — Payment Hooks
- * Mirrors web project's payment-center, freelancer-plans, and wallet logic exactly.
+ * Payment center, wallet and withdrawals as on the website. Plans and bids are
+ * read-only: Google Play requires its own billing for digital goods, so the app
+ * must not sell them or point to where they are sold.
  */
 import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import {
   getFreelancerPlansAndInvoices,
-  createPlanOrder,
-  verifyPlanPayment,
   getWalletStatus,
   getWalletStats,
   getWalletTransactions,
   createWalletOrder,
   verifyWalletPayment,
   getEarningsDashboard,
-  getFreelancerMembershipCatalog,
-  createFreelancerMembershipOrder,
-  verifyFreelancerMembershipPayment,
   getWithdrawalOverview,
   addPayoutMethod,
   setPrimaryPayoutMethod,
@@ -85,7 +82,6 @@ export function useFreelancerPlans() {
     queryKey: ['freelancerPlans'],
     queryFn: async () => {
       const {plansData, invData} = await getFreelancerPlansAndInvoices();
-      console.log('PLANS_DATA_RECEIVED:', JSON.stringify(plansData));
       // Only keep basic and plus — filter + deduplicate (same as web)
       const filtered = (plansData.plans ?? []).filter(
         (p: Plan) => p.planKey === 'basic' || p.planKey === 'plus',
@@ -104,31 +100,10 @@ export function useFreelancerPlans() {
           bidsTotal: 0,
           planExpiry: null,
         }) as Subscription,
-        keyId: (plansData.keyId ?? '') as string,
         invoices: (invData.invoices ?? []) as Invoice[],
       };
     },
     staleTime: 30000,
-  });
-}
-
-export function useCreatePlanOrder() {
-  return useMutation({
-    mutationFn: ({planKey, billingCycle}: {planKey: string; billingCycle: 'monthly' | 'yearly'}) =>
-      createPlanOrder(planKey, billingCycle),
-  });
-}
-
-export function useVerifyPlanPayment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: verifyPlanPayment,
-    onSuccess: () => {
-      qc.invalidateQueries({queryKey: ['freelancerPlans']});
-      // Overview plan badge and the Plus checks (Apply modal, Profile videos).
-      qc.invalidateQueries({queryKey: ['freelancer-plans']});
-      qc.invalidateQueries({queryKey: ['freelancer-membership-status']});
-    },
   });
 }
 
@@ -202,32 +177,6 @@ export function useEarningsDashboard() {
       return data;
     },
     staleTime: 60000,
-  });
-}
-
-export function useGetFreelancerMembershipCatalog() {
-  return useQuery({
-    queryKey: ['freelancerMembershipCatalog'],
-    queryFn: getFreelancerMembershipCatalog,
-    staleTime: 60000,
-  });
-}
-
-export function useCreateFreelancerMembershipOrder() {
-  return useMutation({
-    mutationFn: (bidsCount: number) => createFreelancerMembershipOrder(bidsCount),
-  });
-}
-
-export function useVerifyFreelancerMembershipPayment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: verifyFreelancerMembershipPayment,
-    onSuccess: () => {
-      qc.invalidateQueries({queryKey: ['freelancerPlans']});
-      qc.invalidateQueries({queryKey: ['freelancer-plans']});
-      qc.invalidateQueries({queryKey: ['freelancer-membership-status']});
-    },
   });
 }
 

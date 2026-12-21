@@ -142,7 +142,7 @@ export default function CreateBusinessPageScreen() {
                 <View style={styles.usage}>
                   <Text style={styles.usageText}>
                     Client accounts: <Text style={styles.usageCount}>{count + 1} / {limit + 1}</Text>
-                    {atLimit && <Text style={{ color: Colors.accentDark }}> — Limit reached. Upgrade to Plus for more.</Text>}
+                    {atLimit && <Text style={{ color: Colors.accentDark }}> — Limit reached for your plan.</Text>}
                   </Text>
                 </View>
               )}

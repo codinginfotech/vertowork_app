@@ -286,22 +286,6 @@ export const getFreelancerPlansAndInvoices = async () => {
   };
 };
 
-export const createPlanOrder = async (planKey: string, billingCycle: 'monthly' | 'yearly') => {
-  const res = await axiosInstance.post('/api/freelancer/plans', {planKey, billingCycle});
-  return res.data;
-};
-
-export const verifyPlanPayment = async (payload: {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-  planKey: string;
-  billingCycle: string;
-}) => {
-  const res = await axiosInstance.put('/api/freelancer/plans', payload);
-  return res.data;
-};
-
 // ── Wallet APIs ────────────────────────────────────────────────
 
 export const getWalletStatus = async () => {
@@ -408,26 +392,6 @@ export const browseJobs = async (params: {
   return res.data;
 };
 
-// ── Freelancer Membership Bid Packs ──────────────────────────────
-export const getFreelancerMembershipCatalog = async () => {
-  const res = await axiosInstance.get('/api/freelancer/membership/catalog');
-  return res.data;
-};
-
-export const createFreelancerMembershipOrder = async (bidsCount: number) => {
-  const res = await axiosInstance.post('/api/freelancer/membership/create-order', {bidsCount});
-  return res.data;
-};
-
-export const verifyFreelancerMembershipPayment = async (payload: {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-  bidsCount: number;
-}) => {
-  const res = await axiosInstance.post('/api/freelancer/membership/verify', payload);
-  return res.data;
-};
 // ── Client Saved Freelancers ──────────────────────────────────
 
 export const getSavedFreelancers = async () => {

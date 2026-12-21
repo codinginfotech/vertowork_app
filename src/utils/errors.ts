@@ -5,6 +5,20 @@ import { Platform } from 'react-native';
  */
 
 /**
+ * The server is shared with the website, where plans and bids are sold, so some
+ * of its messages end in "Upgrade to Plus…" or "Buy more Bids…". Google Play does
+ * not allow the app to steer people to that, so those sentences are dropped.
+ */
+export function withoutSalesPrompt(message: string): string {
+  const kept = message
+    .split(/(?<=[.!?])\s+/)
+    .filter(sentence => !/^(please )?(upgrade (to|your)|buy more)\b/i.test(sentence.trim()))
+    .join(' ')
+    .trim();
+  return kept || "This isn't included in your current plan.";
+}
+
+/**
  * axiosInstance rejects with `{ status, message, data }`, where `message` is
  * already the server's own `message`/`error` text. Older code read
  * `err.response.data`, which axiosInstance never sets, so the server's reason
@@ -13,7 +27,7 @@ import { Platform } from 'react-native';
 export function apiErrorMessage(err: any, fallback: string): string {
   const data = err?.data ?? err?.response?.data;
   const fromServer = data?.message || data?.error;
-  if (typeof fromServer === 'string' && fromServer.trim()) return fromServer;
+  if (typeof fromServer === 'string' && fromServer.trim()) return withoutSalesPrompt(fromServer);
   // `message` holds axios' own text ("Network Error", "timeout of …") when the
   // server never answered; only show it when there was no HTTP status.
   if (!err?.status && typeof err?.message === 'string' && err.message.trim()) {

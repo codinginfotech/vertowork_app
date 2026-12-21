@@ -159,8 +159,8 @@ export default function ClientSettingsScreen() {
     {
       title: 'Membership',
       items: [
-        { icon: 'award', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan`, onPress: () => openWebPage('/client-membership') },
-        { icon: 'bids', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
+        { icon: 'award', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan` },
+        { icon: 'bids', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining` },
         { icon: 'credit-card', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
         { icon: 'list', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
       ],
@@ -171,6 +171,12 @@ export default function ClientSettingsScreen() {
         { icon: 'help-circle', label: 'Help Center', sub: 'FAQs and guides', onPress: () => openWebPage('/help-center') },
         { icon: 'file-text', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-and-conditions') },
         { icon: 'lock', label: 'Privacy Policy', sub: 'How we use your data', onPress: () => openWebPage('/privacy-policy') },
+      ],
+    },
+    {
+      title: 'Account & Privacy',
+      items: [
+        { icon: 'trash-2', label: 'Delete my account', sub: 'This can’t be undone', onPress: () => navigation.navigate('DeleteAccount') },
       ],
     },
   ];
