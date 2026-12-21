@@ -149,7 +149,7 @@ export default function AgencyProfileEditor({ agency, onOpenPublic }: { agency: 
     <View>
       <SectionTitle
         title="Agency Profile"
-        sub={!canEdit ? 'View only' : saving ? 'Saving…' : dirty ? 'Unsaved changes' : saved ? '✓ All changes saved' : 'This is what clients see on your public agency page.'}
+        sub={!canEdit ? 'View only' : saving ? 'Saving…' : dirty ? 'Unsaved changes' : saved ? 'All changes saved' : 'This is what clients see on your public agency page.'}
       />
       <View style={[s.row, { marginBottom: Spacing.md }]}>
         <Btn small kind="secondary" label="View public profile" onPress={onOpenPublic} />

@@ -112,7 +112,7 @@ export default function ClientWalletScreen() {
         return;
       }
 
-      Alert.alert('Top Up Successful! 🎉', `₹${numAmt.toLocaleString()} has been added to your wallet.`);
+      Alert.alert('Money added', `₹${numAmt.toLocaleString()} has been added to your wallet.`);
       setAmount('');
       setTopUpModalVisible(false);
       fetchData();

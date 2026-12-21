@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 
@@ -74,7 +75,7 @@ export default function JobDetailsDrawer({
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close">
-              <Text style={styles.closeBtnText}>✕</Text>
+              <Icon name="x" size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -208,12 +209,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.gray100,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  closeBtnText: {
-    fontFamily: Fonts.family,
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: Typography.bold,
   },
   body: {
     flex: 1,

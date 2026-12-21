@@ -108,17 +108,17 @@ export default function FreelancerCompletedJobsScreen() {
         {/* Stats */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Text style={styles.statEmoji}>✅</Text>
+            <Icon name="check-circle" size={20} color={Colors.accentNavy} style={styles.statIcon} />
             <Text style={styles.statValue}>{stats.totalCompleted}</Text>
             <Text style={styles.statLabel}>Total Completed</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statEmoji}>💰</Text>
+            <Icon name="trending-up" size={20} color={Colors.success} style={styles.statIcon} />
             <Text style={[styles.statValue, {color: Colors.success}]}>{totalsSymbol}{Number(stats.totalEarned || 0).toLocaleString('en-IN')}</Text>
             <Text style={styles.statLabel}>Total Earned</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statEmoji}>⭐</Text>
+            <Icon name="star" size={20} color={'#F59E0B'} style={styles.statIcon} />
             <Text style={styles.statValue}>{stats.averageRating?.toFixed(1) || '0.0'}</Text>
             <Text style={styles.statLabel}>Avg. Rating</Text>
           </View>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
 
   statsRow: {flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, marginBottom: Spacing.lg},
   statCard: {flexGrow: 1, flexBasis: 90, minWidth: 90, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.md, alignItems: 'center', ...Shadows.sm, borderWidth: 1, borderColor: Colors.gray200},
-  statEmoji: {fontFamily: Fonts.family, fontSize: 24, marginBottom: 4},
+  statIcon: {marginBottom: 6},
   statValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text},
   statLabel: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textSecondary, textAlign: 'center', marginTop: 2},
 

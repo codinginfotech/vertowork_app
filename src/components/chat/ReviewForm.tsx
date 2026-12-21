@@ -48,7 +48,7 @@ export default function ReviewForm({ jobId, reviewedUserId, reviewedUserName, pi
       { jobId, rating, comment: comment.trim(), reviewedUserId },
       {
         onSuccess: () => {
-          Alert.alert('✅ Review submitted! Thank you.');
+          Alert.alert('Review submitted', 'Thank you.');
         },
         onError: (e: any) => Alert.alert('Error', apiErrorMessage(e, 'Failed to submit review')),
       },

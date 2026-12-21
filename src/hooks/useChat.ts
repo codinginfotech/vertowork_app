@@ -48,12 +48,14 @@ import { newClientMsgId, upsertMessage } from '../utils/chatMessages';
 export function useChatList() {
   // Agency mode: the agency's shared inbox.
   const me = useActingUserId();
+  const live = useChatStore(s => s.isConnected);
   return useQuery({
     queryKey: ['chat-list', me],
     queryFn: () => getChatList(me),
     enabled: !!me,
     staleTime: 30_000,
-    refetchInterval: 30_000,
+    // The socket refreshes this at once; polling only covers a lost connection.
+    refetchInterval: live ? 5 * 60_000 : 30_000,
     refetchOnWindowFocus: true,
     refetchOnMount: true,
   });

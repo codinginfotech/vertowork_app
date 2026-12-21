@@ -15,6 +15,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
@@ -233,7 +234,7 @@ export default function SignUpScreen() {
                     styles.roleText,
                     role === 'freelancer' && styles.roleTextActive,
                   ]}>
-                  🎯  Freelancer
+                  <Icon name="user" size={15} />  Freelancer
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -245,7 +246,7 @@ export default function SignUpScreen() {
                     styles.roleText,
                     role === 'client' && styles.roleTextActive,
                   ]}>
-                  💼  Client
+                  <Icon name="briefcase" size={15} />  Client
                 </Text>
               </TouchableOpacity>
             </View>
@@ -259,7 +260,7 @@ export default function SignUpScreen() {
                   focusedField === 'name' && styles.inputContainerFocused,
                   errors.name && styles.inputContainerError,
                 ]}>
-                <Text style={styles.inputIcon}>👤</Text>
+                <Icon name="user" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={name}
@@ -286,7 +287,7 @@ export default function SignUpScreen() {
                   focusedField === 'email' && styles.inputContainerFocused,
                   errors.email && styles.inputContainerError,
                 ]}>
-                <Text style={styles.inputIcon}>✉</Text>
+                <Icon name="mail" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={email}
@@ -315,7 +316,7 @@ export default function SignUpScreen() {
                   focusedField === 'password' && styles.inputContainerFocused,
                   errors.password && styles.inputContainerError,
                 ]}>
-                <Text style={styles.inputIcon}>🔒</Text>
+                <Icon name="lock" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={password}
@@ -331,9 +332,11 @@ export default function SignUpScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                   style={styles.eyeBtn}
                   hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-                  <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
+                  <Icon name={showPassword ? 'eye-off' : 'eye'} size={18} color={Colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
@@ -348,7 +351,7 @@ export default function SignUpScreen() {
                   focusedField === 'confirmPassword' && styles.inputContainerFocused,
                   errors.confirmPassword && styles.inputContainerError,
                 ]}>
-                <Text style={styles.inputIcon}>🔐</Text>
+                <Icon name="lock" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={confirmPassword}
@@ -364,9 +367,11 @@ export default function SignUpScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setShowConfirm(!showConfirm)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showConfirm ? 'Hide password' : 'Show password'}
                   style={styles.eyeBtn}
                   hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-                  <Text style={styles.eyeIcon}>{showConfirm ? '🙈' : '👁'}</Text>
+                  <Icon name={showConfirm ? 'eye-off' : 'eye'} size={18} color={Colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               {errors.confirmPassword ? (
@@ -607,10 +612,9 @@ const makeStyles = (width: number, height: number) =>
     backgroundColor: 'rgba(255, 107, 53, 0.06)',
   },
   inputContainerError: {borderColor: Colors.error},
-  inputIcon: {fontFamily: Fonts.family, fontSize: 16, marginRight: Spacing.sm},
+  inputIcon: {marginRight: Spacing.sm},
   input: {flex: 1, fontFamily: Fonts.family, fontSize: Typography.base, color: Colors.text, paddingVertical: 0},
   eyeBtn: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
-  eyeIcon: {fontFamily: Fonts.family, fontSize: 16},
   errorText: {
     fontFamily: Fonts.family,
     fontSize: Typography.xs,

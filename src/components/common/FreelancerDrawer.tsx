@@ -16,6 +16,7 @@ import {
   Alert,
   BackHandler,
 } from 'react-native';
+import BidIcon from './BidIcon';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -249,7 +250,7 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
             </View>
             {subscription && (
               <Text style={styles.bidsRemaining}>
-                🪙 {subscription.bidsRemaining} bids left
+                <BidIcon size={13} /> {subscription.bidsRemaining} bids left
               </Text>
             )}
           </View>

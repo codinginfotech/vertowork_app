@@ -8,6 +8,7 @@ import {
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
@@ -41,8 +42,8 @@ const COUNTRY_FLAGS: Record<string, string> = {
   US: '🇺🇸', IN: '🇮🇳', PK: '🇵🇰', JP: '🇯🇵', UK: '🇬🇧', CA: '🇨🇦', AU: '🇦🇺',
 };
 
-function getFlag(country?: string): string {
-  if (!country) return '🌍';
+function getFlag(country?: string): string | null {
+  if (!country) return null;
   const u = country.toUpperCase();
   if (u.includes('UNITED STATES') || u === 'US' || u.includes('USA')) return '🇺🇸';
   if (u.includes('INDIA') || u === 'IN') return '🇮🇳';
@@ -51,7 +52,7 @@ function getFlag(country?: string): string {
   if (u.includes('CANADA') || u === 'CA') return '🇨🇦';
   if (u.includes('AUSTRALIA') || u === 'AU') return '🇦🇺';
   if (u.length === 2 && COUNTRY_FLAGS[u]) return COUNTRY_FLAGS[u];
-  return '🌍';
+  return null;
 }
 
 export default function FreelancerBidInsightsScreen() {
@@ -155,7 +156,7 @@ export default function FreelancerBidInsightsScreen() {
         {/* Bid Cards */}
         {bids.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>📊</Text>
+            <Icon name="bar-chart-2" size={44} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No bids yet</Text>
             <Text style={styles.emptySub}>Your bids on projects will appear here once you submit proposals.</Text>
           </View>
@@ -212,10 +213,12 @@ export default function FreelancerBidInsightsScreen() {
 
                 {/* Client Row */}
                 <View style={styles.clientRow}>
-                  <Text style={styles.clientFlag}>{getFlag(bid.clientInformation?.country)}</Text>
+                  <Text style={styles.clientFlag}>
+                    {getFlag(bid.clientInformation?.country) ?? <Icon name="globe" size={14} color={Colors.textSecondary} />}
+                  </Text>
                   <Text style={styles.clientNameText} numberOfLines={1}>{bid.clientInformation?.name ? getPrivacyAwareName({name: bid.clientInformation.name, role: 'client'}, 'freelancer') : 'Client'}</Text>
                   {(bid.clientInformation?.rating ?? 0) > 0 && (
-                    <Text style={styles.clientRating}>⭐ {bid.clientInformation.rating}</Text>
+                    <Text style={styles.clientRating}><Text style={styles.star}>★</Text> {bid.clientInformation.rating}</Text>
                   )}
                   <Text style={styles.jobsPosted}>
                     {bid.clientInformation?.totalJobsPosted || 0} jobs posted
@@ -226,7 +229,7 @@ export default function FreelancerBidInsightsScreen() {
                 {bid.chatInitiated && (
                   <View style={styles.chatRow}>
                     <View style={styles.chatBadge}>
-                      <Text style={styles.chatBadgeText}>💬 Chat Initiated</Text>
+                      <Text style={styles.chatBadgeText}><Icon name="message-circle" size={11} /> Chat started</Text>
                     </View>
                   </View>
                 )}
@@ -287,7 +290,7 @@ const styles = StyleSheet.create({
 
   // Empty State
   emptyState: {alignItems: 'center', paddingVertical: 60},
-  emptyEmoji: {fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md},
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: Colors.text, marginBottom: 8},
   emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20},
 
@@ -307,6 +310,7 @@ const styles = StyleSheet.create({
   clientRow: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.xs},
   clientFlag: {fontFamily: Fonts.family, fontSize: 20},
   clientNameText: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium, flexGrow: 1, flexShrink: 1, minWidth: 80},
+  star: {color: '#F59E0B'},
   clientRating: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.text},
   jobsPosted: {fontFamily: Fonts.family, fontSize: Typography.xs, color: Colors.textMuted},
 

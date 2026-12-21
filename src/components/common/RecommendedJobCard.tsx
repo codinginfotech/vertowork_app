@@ -214,7 +214,7 @@ export default function RecommendedJobCard({
                   {isApplying ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : hasApplied ? (
-                    <Text style={styles.applyBtnTextApplied}>✓ Applied</Text>
+                    <Text style={styles.applyBtnTextApplied}>Applied</Text>
                   ) : (
                     <Text style={styles.applyBtnText}>Apply Now</Text>
                   )}

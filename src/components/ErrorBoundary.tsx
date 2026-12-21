@@ -1,5 +1,6 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet, ScrollView} from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {Fonts} from '../theme';
 
 interface Props {
@@ -38,7 +39,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <View style={styles.container}>
-          <Text style={styles.emoji}>⚠️</Text>
+          <Icon name="alert-triangle" size={44} color="#F59E0B" style={styles.icon} />
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.message}>{this.state.error?.message || 'An unexpected error occurred.'}</Text>
           {__DEV__ ? (
@@ -67,7 +68,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
-  emoji: {fontFamily: Fonts.family, fontSize: 48, marginBottom: 16},
+  icon: {marginBottom: 16},
   title: {
     fontFamily: Fonts.family,
     fontSize: 20,

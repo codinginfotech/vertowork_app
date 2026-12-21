@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
@@ -85,7 +86,7 @@ export default function ForgotPasswordScreen() {
       // Firebase emails a secure link; the new password is set on its page.
       await sendPasswordReset(email.trim().toLowerCase());
       Alert.alert(
-        '✅ Check Your Email',
+        'Check your email',
         'If an account exists for this email, we have sent a link to reset your password. Open it, choose a new password, then sign in.',
         [{text: 'Back to Sign In', onPress: () => navigation.popTo('SignIn')}],
       );
@@ -133,7 +134,7 @@ export default function ForgotPasswordScreen() {
           {/* Icon Header */}
           <Animated.View style={[styles.logoContainer, {transform: [{scale: logoScale}]}]}>
             <View style={styles.logoCircle}>
-              <Text style={styles.keyIcon}>🔑</Text>
+              <Icon name="key" size={32} color={Colors.white} />
             </View>
           </Animated.View>
 
@@ -158,7 +159,7 @@ export default function ForgotPasswordScreen() {
                   focusedField === 'email' && styles.inputContainerFocused,
                   error ? styles.inputContainerError : null,
                 ]}>
-                <Text style={styles.inputIcon}>✉</Text>
+                <Icon name="mail" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={email}
@@ -249,10 +250,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...Shadows.accent,
   },
-  keyIcon: {
-    fontFamily: Fonts.family,
-    fontSize: 36,
-  },
   card: {
     backgroundColor: Colors.cardBg,
     borderRadius: BorderRadius['2xl'],
@@ -304,12 +301,7 @@ const styles = StyleSheet.create({
   inputContainerError: {
     borderColor: Colors.error,
   },
-  inputIcon: {
-    fontFamily: Fonts.family,
-    fontSize: 16,
-    marginRight: Spacing.sm,
-    color: Colors.textSecondary,
-  },
+  inputIcon: {marginRight: Spacing.sm},
   input: {
     flex: 1,
     fontFamily: Fonts.family,

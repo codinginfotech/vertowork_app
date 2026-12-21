@@ -2,10 +2,10 @@
 
 // Local backend mapped via adb reverse over USB (dev builds only).
 const DEV_API_BASE_URL = 'http://127.0.0.1:4028';
-// Live backend (Railway) — the app talks to it directly (API, Socket.IO, uploads).
-export const PRODUCTION_API_BASE_URL = 'https://vertoworkbackend-production.up.railway.app';
-// Live website, for pages the app opens in the browser (Terms, Privacy, plans).
-export const PRODUCTION_WEB_BASE_URL = 'https://vertoworkfrontend-production.up.railway.app';
+// Live site (AWS). The website, API, Socket.IO and uploads share this address.
+export const PRODUCTION_API_BASE_URL = 'https://www.vertowork.com';
+// Pages the app opens in the browser (Terms, Privacy, plans).
+export const PRODUCTION_WEB_BASE_URL = PRODUCTION_API_BASE_URL;
 
 export const API_BASE_URL = __DEV__ ? DEV_API_BASE_URL : PRODUCTION_API_BASE_URL;
 // Socket.IO shares the API's port (the server attaches to the same HTTP server).
@@ -30,4 +30,4 @@ export const GOOGLE_WEB_CLIENT_ID =
   '759914466070-o8lhecv4hkh6k8n9p3ve7d7spb5vimhe.apps.googleusercontent.com';
 
 export const APP_NAME = 'VertoWork';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';

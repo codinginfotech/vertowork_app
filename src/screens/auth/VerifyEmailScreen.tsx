@@ -17,6 +17,7 @@ import {
   Alert,
   AppState,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation, useRoute, RouteProp} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
@@ -107,7 +108,7 @@ export default function VerifyEmailScreen() {
     try {
       await resendVerificationEmail();
       setCountdown(RESEND_SECONDS);
-      Alert.alert('✅ Email Sent', `A new verification link has been sent to ${email}.`);
+      Alert.alert('Email sent', `A new verification link has been sent to ${email}.`);
     } catch (err: any) {
       Alert.alert('Failed to Resend', authErrorMessage(err, 'Please try again later.'));
     } finally {
@@ -136,7 +137,7 @@ export default function VerifyEmailScreen() {
 
         <Animated.View style={[styles.iconContainer, {transform: [{scale: iconScale}]}]}>
           <View style={styles.iconCircle}>
-            <Text style={styles.icon}>✉</Text>
+            <Icon name="mail" size={32} color={Colors.white} />
           </View>
         </Animated.View>
 
@@ -224,7 +225,6 @@ const makeStyles = (width: number, height: number) =>
     alignItems: 'center',
     ...Shadows.accent,
   },
-  icon: {fontFamily: Fonts.family, fontSize: 34, color: Colors.white},
   card: {
     backgroundColor: Colors.cardBg,
     borderRadius: BorderRadius['2xl'],

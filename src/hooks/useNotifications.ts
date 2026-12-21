@@ -11,6 +11,7 @@ import {
   markAllNotificationsAsRead,
   deleteNotification,
 } from '../api/profileApi';
+import {useChatStore} from '../store/chatStore';
 
 export interface NotificationMeta {
   jobId?: string | null;
@@ -51,6 +52,7 @@ export function useNotificationsList(userId: string | undefined) {
 }
 
 export function useNotificationsUnreadCount(userId: string | undefined) {
+  const live = useChatStore(s => s.isConnected);
   return useQuery<number>({
     queryKey: ['notificationsCount', userId],
     queryFn: async () => {
@@ -60,7 +62,8 @@ export function useNotificationsUnreadCount(userId: string | undefined) {
     },
     enabled: !!userId,
     staleTime: 10000,
-    refetchInterval: 15000, // 15 seconds polling interval for active background synchronization
+    // The socket refreshes this at once; polling only covers a lost connection.
+    refetchInterval: live ? 5 * 60_000 : 30_000,
   });
 }
 

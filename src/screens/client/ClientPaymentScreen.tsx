@@ -166,7 +166,7 @@ export default function ClientPaymentScreen() {
       setAwaitingVerify(false);
       await cleanupDraft();
 
-      Alert.alert('Payment Verified! 🎉', 'Job posted and funded. Freelancers can start applying.', [
+      Alert.alert('Payment verified', 'Job posted and funded. Freelancers can start applying.', [
         { text: 'View Jobs', onPress: goToCurrentJobs }
       ]);
 
@@ -191,7 +191,7 @@ export default function ClientPaymentScreen() {
       await payWallet.mutateAsync({ ...jobPayload, idempotencyKey: walletKeyRef.current });
       doneRef.current = true;
       await cleanupDraft();
-      Alert.alert('Paid! 🎉', 'Job posted and funded from your wallet. Freelancers can start applying.', [
+      Alert.alert('Paid', 'Job posted and funded from your wallet. Freelancers can start applying.', [
         { text: 'View Jobs', onPress: goToCurrentJobs }
       ]);
     } catch (err: any) {

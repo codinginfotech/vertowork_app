@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useCompletedJobs } from '../../hooks/useProfile';
@@ -72,7 +73,7 @@ export default function ClientCompletedJobsScreen() {
           </View>
         ) : jobs.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>✅</Text>
+            <Icon name="check-circle" size={44} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No completed jobs yet</Text>
             <Text style={styles.emptySub}>Your completed projects with freelancers will appear here once they're finished.</Text>
           </View>
@@ -96,10 +97,10 @@ export default function ClientCompletedJobsScreen() {
                       {freelancer.name || 'Anonymous'}
                       {freelancer.accountType === 'agency' ? ' (Agency)' : ''}
                     </Text>
-                    <Text style={styles.freelancerLocation} numberOfLines={1}>{freelancer.location || 'Unknown'}</Text>
+                    <Text style={styles.freelancerLocation} numberOfLines={1}>{freelancer.location || 'Location not set'}</Text>
                   </View>
                   <View style={styles.completedBadge}>
-                    <Text style={styles.completedText}>✓ Done</Text>
+                    <Text style={styles.completedText}>Done</Text>
                   </View>
                 </View>
 
@@ -108,7 +109,7 @@ export default function ClientCompletedJobsScreen() {
 
                 {/* Stats */}
                 <View style={styles.statsRow}>
-                  {freelancer.hourlyRate && (
+                  {Number(freelancer.hourlyRate) > 0 && (
                     <View style={styles.statItem}>
                       <Text style={styles.statValue}>${freelancer.hourlyRate}/hr</Text>
                       <Text style={styles.statLabel}>Rate</Text>
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
-  emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20 },
   card: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },

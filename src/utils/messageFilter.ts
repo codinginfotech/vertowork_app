@@ -105,7 +105,7 @@ export function filterMessage(content: string): FilterResult {
         return {
             blocked: true,
             reason:
-                "📧 Sharing email addresses is not allowed on this platform. Please communicate only through the platform.",
+                "Sharing email addresses is not allowed on this platform. Please communicate only through the platform.",
         };
     }
 
@@ -116,7 +116,7 @@ export function filterMessage(content: string): FilterResult {
             return {
                 blocked: true,
                 reason:
-                    "🔗 Sharing profile links is not allowed on this platform. You can share normal website links.",
+                    "Sharing profile links is not allowed on this platform. You can share normal website links.",
             };
         }
         pattern.lastIndex = 0;
@@ -129,7 +129,7 @@ export function filterMessage(content: string): FilterResult {
             return {
                 blocked: true,
                 reason:
-                    "🎥 Sharing meeting links is not allowed. Please collaborate only through the platform.",
+                    "Sharing meeting links is not allowed. Please collaborate only through the platform.",
             };
         }
         pattern.lastIndex = 0;
@@ -141,7 +141,7 @@ export function filterMessage(content: string): FilterResult {
         return {
             blocked: true,
             reason:
-                "📞 Sharing contact numbers is not allowed on this platform. Please contact only through the platform.",
+                "Sharing contact numbers is not allowed on this platform. Please contact only through the platform.",
         };
     }
 

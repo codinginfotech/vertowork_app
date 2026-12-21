@@ -81,7 +81,7 @@ export default function NewConversationSheet({ visible, onClose, onConversationC
       setSuccess(
         alreadySent
           ? 'You already sent a request to this person. They will see it when they open their messages.'
-          : '✓ Request sent successfully',
+          : 'Request sent.',
       );
     },
     onError: (err: any) => {

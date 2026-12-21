@@ -1,9 +1,6 @@
-/**
- * Ported verbatim from the website's src/utils/currency.ts so the app renders
- * budgets with the same symbol the web UI shows.
- */
+/** Symbol for a currency code. A job without a currency is INR, as on the server. */
 export function getCurrencySymbol(currencyCode?: string): string {
-  if (!currencyCode) return '$';
+  if (!currencyCode) return '₹';
   const c = currencyCode.toUpperCase();
   switch (c) {
     case 'USD':
@@ -19,16 +16,13 @@ export function getCurrencySymbol(currencyCode?: string): string {
   }
 }
 
-/**
- * Mirrors formatBudget() in the website's freelancer OverviewSection, including
- * its 'GBP' fallback when a job carries no currency.
- */
+/** A job budget with its symbol, e.g. "₹15,000". */
 export function formatBudget(
   budget: number | string | undefined | null,
   currencyCode?: string,
 ): string {
   if (budget == null || budget === '') return 'Not specified';
-  const symbol = getCurrencySymbol(currencyCode || 'GBP');
+  const symbol = getCurrencySymbol(currencyCode);
   const n = Number(budget);
   return `${symbol}${isNaN(n) ? budget : n.toLocaleString()}`;
 }

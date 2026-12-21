@@ -555,7 +555,7 @@ export default function ChatDetailScreen() {
         jobId: jobIdToAssign,
         freelancerId: participant._id,
       });
-      Alert.alert('🎉 Job Assigned!', `You've successfully assigned "${pinnedJob.jobTitle}" to ${displayName}.`);
+      Alert.alert('Job assigned', `You've successfully assigned "${pinnedJob.jobTitle}" to ${displayName}.`);
     } catch (err: any) {
       // The job's escrow isn't funded: switch the button to "Deposit & Assign".
       if (err?.status === 402 && err?.data?.code === 'ESCROW_NOT_FUNDED') {
@@ -826,7 +826,7 @@ export default function ChatDetailScreen() {
             ListEmptyComponent={
               <View style={styles.emptyMessages}>
                 <Icon name="message-circle" size={40} color={Colors.gray300} />
-                <Text style={styles.emptyText}>No messages yet. Say hello! 👋</Text>
+                <Text style={styles.emptyText}>No messages yet. Say hello.</Text>
               </View>
             }
             contentContainerStyle={styles.messagesList}

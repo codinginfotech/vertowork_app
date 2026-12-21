@@ -171,11 +171,11 @@ export default function ClientFindTalentScreen() {
 
         <View style={styles.metricsRow}>
           <View style={styles.metric}>
-            <Text style={styles.metricVal}>${item.hourlyRate || 0}/hr</Text>
+            <Text style={styles.metricVal}>{item.hourlyRate ? `$${item.hourlyRate}/hr` : 'Not set'}</Text>
             <Text style={styles.metricLabel}>Rate</Text>
           </View>
           <View style={styles.metric}>
-            <Text style={styles.metricVal}>⭐ {item.rating || 'N/A'}</Text>
+            <Text style={styles.metricVal}>{item.rating ? <><Text style={styles.star}>★</Text> {item.rating}</> : 'New'}</Text>
             <Text style={styles.metricLabel}>Rating</Text>
           </View>
           <View style={styles.metric}>
@@ -490,6 +490,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  star: { color: '#F59E0B' },
   metricVal: {
     fontFamily: Fonts.family,
     fontSize: Typography.sm,

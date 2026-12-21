@@ -33,7 +33,7 @@ export interface ApplyJob {
   id: string;
   title: string;
   budget: string;
-  /** Job currency (e.g. 'USD', 'INR'). Falls back to 'USD' like the website. */
+  /** Job currency (e.g. 'USD', 'INR'). Falls back to 'INR', as on the server. */
   currency?: string;
 }
 
@@ -328,7 +328,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
         proposalText: coverLetter.trim(),
         bidAmount: bid,
         // Website sends the job's own currency and the parsed budget as the deposit.
-        currency: job.currency || 'USD',
+        currency: job.currency || 'INR',
         depositRequired: Number(String(job.budget).replace(/[^\d.]/g, '')) || 0,
         estimatedDuration,
         attachments,
@@ -345,7 +345,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
       onSuccess(job.id);
       handleClose();
       Alert.alert(
-        '🎉 Proposal Submitted!',
+        'Proposal submitted',
         `Your proposal for "${job.title}" has been sent to the client.`,
         [{text: 'OK', style: 'default'}],
       );
@@ -466,15 +466,15 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
               accessibilityRole="button"
               accessibilityLabel="Close"
               disabled={loading}>
-              <Text style={styles.closeBtnText}>✕</Text>
+              <Icon name="x" size={18} color={Colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           {/* Budget hint banner */}
-          {job?.budget && (
+          {!!job?.budget && (
             <View style={styles.budgetBanner}>
               <Text style={styles.budgetBannerText}>
-                💰 Client budget: <Text style={styles.budgetBannerAmt}>{job.budget}</Text>
+                Client budget: <Text style={styles.budgetBannerAmt}>{job.budget}</Text>
               </Text>
             </View>
           )}
@@ -491,7 +491,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             <View style={styles.bidInputRow}>
               <View style={styles.prefixBox}>
                 <Text style={styles.prefixText}>
-                  {getCurrencySymbol(job?.currency || 'USD')}
+                  {getCurrencySymbol(job?.currency)}
                 </Text>
               </View>
               <TextInput
@@ -748,7 +748,7 @@ function ApplyNowModalInner({visible, job, onClose, onSuccess}: Props) {
             {/* Inline Error */}
             {!!error && (
               <View style={styles.errorBox}>
-                <Text style={styles.errorText}>⚠ {error}</Text>
+                <Text style={styles.errorText}>{error}</Text>
                 {outOfBids && (
                   <TouchableOpacity
                     style={styles.upgradeBtn}
@@ -881,12 +881,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 2,
-  },
-  closeBtnText: {
-    fontFamily: Fonts.family,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontWeight: Typography.semibold,
   },
 
   /* ── Budget Banner ── */

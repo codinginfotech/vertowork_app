@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import BidIcon from '../../components/common/BidIcon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Feather';
@@ -145,10 +146,10 @@ export default function ClientSettingsScreen() {
     {
       title: 'Account',
       items: [
-        { icon: '👤', label: 'Profile', sub: user?.name || 'View & edit profile', onPress: () => openWebPage('/client-profile/edit') },
-        { icon: '📧', label: 'Email', sub: user?.email || 'Not set' },
+        { icon: 'user', label: 'Profile', sub: user?.name || 'View & edit profile', onPress: () => openWebPage('/client-profile/edit') },
+        { icon: 'mail', label: 'Email', sub: user?.email || 'Not set' },
         {
-          icon: '📍',
+          icon: 'map-pin',
           label: 'Contact Info',
           sub: (contactInfo as any)?.contact?.phone || 'Add phone & address',
           onPress: openContactModal,
@@ -158,18 +159,18 @@ export default function ClientSettingsScreen() {
     {
       title: 'Membership',
       items: [
-        { icon: '💎', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan`, onPress: () => openWebPage('/client-membership') },
-        { icon: '🪙', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
-        { icon: '💳', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
-        { icon: '📊', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
+        { icon: 'award', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan`, onPress: () => openWebPage('/client-membership') },
+        { icon: 'bids', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
+        { icon: 'credit-card', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
+        { icon: 'list', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
       ],
     },
     {
       title: 'Support',
       items: [
-        { icon: '❓', label: 'Help Center', sub: 'FAQs and guides', onPress: () => openWebPage('/help-center') },
-        { icon: '📝', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-and-conditions') },
-        { icon: '🔒', label: 'Privacy Policy', sub: 'How we use your data', onPress: () => openWebPage('/privacy-policy') },
+        { icon: 'help-circle', label: 'Help Center', sub: 'FAQs and guides', onPress: () => openWebPage('/help-center') },
+        { icon: 'file-text', label: 'Terms of Service', sub: 'View terms', onPress: () => openWebPage('/terms-and-conditions') },
+        { icon: 'lock', label: 'Privacy Policy', sub: 'How we use your data', onPress: () => openWebPage('/privacy-policy') },
       ],
     },
   ];
@@ -205,7 +206,11 @@ export default function ClientSettingsScreen() {
                   onPress={item.onPress}
                   activeOpacity={item.onPress ? 0.7 : 1}>
                   <View style={styles.settingIcon}>
-                    <Text style={styles.settingIconText}>{item.icon}</Text>
+                    {item.icon === 'bids' ? (
+                      <BidIcon size={20} color={Colors.accentNavy} />
+                    ) : (
+                      <Icon name={item.icon} size={19} color={Colors.accentNavy} />
+                    )}
                   </View>
                   <View style={styles.settingContent}>
                     <Text style={styles.settingLabel}>{item.label}</Text>
@@ -220,7 +225,7 @@ export default function ClientSettingsScreen() {
 
         {/* Logout */}
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <Text style={styles.logoutText}>🚪  Sign Out</Text>
+          <Text style={styles.logoutText}><Icon name="log-out" size={16} />  Sign Out</Text>
         </TouchableOpacity>
         <View style={{ height: 24 }} />
       </ScrollView>
@@ -347,7 +352,6 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, minHeight: 56 },
   settingRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.gray200 },
   settingIcon: { width: 40, height: 40, borderRadius: BorderRadius.md, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginRight: Spacing.md },
-  settingIconText: { fontFamily: Fonts.family, fontSize: 20 },
   settingContent: { flex: 1, minWidth: 0 },
   settingLabel: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.accentNavy },
   settingSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },

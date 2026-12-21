@@ -419,7 +419,7 @@ export default function FreelancerSearchScreen() {
         </View>
       ) : isError && jobsList.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyEmoji}>⚠️</Text>
+          <Icon name="alert-triangle" size={40} color={Colors.gray400} style={styles.emptyIcon} />
           <Text style={styles.emptyTitle}>Couldn't load projects</Text>
           <Text style={styles.emptySub}>
             {(error as any)?.status
@@ -432,7 +432,7 @@ export default function FreelancerSearchScreen() {
         </View>
       ) : jobsList.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyEmoji}>🔍</Text>
+          <Icon name="search" size={40} color={Colors.gray400} style={styles.emptyIcon} />
           <Text style={styles.emptyTitle}>No projects found</Text>
           <Text style={styles.emptySub}>Try broadening your keywords or clearing the active filters.</Text>
           {(category || subCategory || projectDuration || sortBy !== 'recent' || search !== '') && (
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: Spacing.xl,
   },
-  emptyEmoji: {fontFamily: Fonts.family, fontSize: 48, marginBottom: Spacing.md},
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.text, marginBottom: 4},
   emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', marginBottom: Spacing.lg},
   emptyResetBtn: {

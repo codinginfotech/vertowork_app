@@ -215,7 +215,7 @@ function AddDocumentForm({ agencyId, blockedTypes, onDone }: { agencyId: string;
           <Text style={s.hint}>JPG, PNG, PDF · Max 5MB</Text>
         </View>
       )}
-      {!!error && <Text style={s.error}>⚠️ {error}</Text>}
+      {!!error && <Text style={s.error}>{error}</Text>}
       <View style={[s.row, { justifyContent: 'flex-end', marginTop: 12 }]}>
         <Btn label="Cancel" kind="secondary" onPress={onDone} disabled={busy} />
         <Btn label={busy ? 'Uploading…' : 'Submit for verification'} onPress={submit} disabled={!valid} loading={busy} />

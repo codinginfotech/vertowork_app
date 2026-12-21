@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
 import { useGetSavedFreelancers, useSaveFreelancer } from '../../hooks/useProfile';
@@ -88,7 +89,7 @@ export default function ClientSavedFreelancersScreen() {
           </View>
         ) : savedList.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>🔖</Text>
+            <Icon name="bookmark" size={44} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No saved freelancers</Text>
             <Text style={styles.emptySub}>Browse freelancer profiles and save the ones you'd like to work with.</Text>
           </View>
@@ -110,17 +111,17 @@ export default function ClientSavedFreelancersScreen() {
                     </View>
                     <View style={styles.profileInfo}>
                       <Text style={styles.profileName} numberOfLines={1}>{name}</Text>
-                      <Text style={styles.profileLocation} numberOfLines={1}>{profile.location || 'Unknown'}</Text>
+                      <Text style={styles.profileLocation} numberOfLines={1}>{profile.location || 'Location not set'}</Text>
                     </View>
                     <TouchableOpacity style={styles.savedIcon} onPress={() => handleUnsave(freelancerId, name)} accessibilityRole="button" accessibilityLabel="Remove Bookmark">
-                      <Text style={styles.savedIconText}>🔖</Text>
+                      <Icon name="bookmark" size={20} color={Colors.accent} />
                     </TouchableOpacity>
                   </View>
 
                   {profile.title && <Text style={styles.profileTitle}>{profile.title}</Text>}
 
                   <View style={styles.metaRow}>
-                    {profile.hourlyRate && (
+                    {Number(profile.hourlyRate) > 0 && (
                       <View style={styles.metaChip}>
                         <Text style={styles.metaChipText}>${profile.hourlyRate}/hr</Text>
                       </View>
@@ -179,7 +180,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
-  emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 20 },
   card: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },
@@ -191,7 +192,6 @@ const styles = StyleSheet.create({
   profileName: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.accentNavy },
   profileLocation: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary },
   savedIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  savedIconText: { fontFamily: Fonts.family, fontSize: 20 },
   profileTitle: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, fontStyle: 'italic', marginBottom: Spacing.sm },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.sm },
   metaChip: { backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: BorderRadius.full },

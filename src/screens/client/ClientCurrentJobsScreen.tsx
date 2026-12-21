@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatBudget } from '../../utils/currency';
 import { Fonts, Colors, Typography, Spacing, BorderRadius, Shadows } from '../../theme';
@@ -66,7 +67,7 @@ export default function ClientCurrentJobsScreen() {
           </View>
         ) : jobs.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>📋</Text>
+            <Icon name="clipboard" size={44} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No current jobs</Text>
             <Text style={styles.emptySub}>Post a job to start receiving proposals from talented freelancers.</Text>
             <TouchableOpacity style={styles.primaryBtn} onPress={() => navigation.navigate('PostJob')}>
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
   pageTitle: { fontFamily: Fonts.family, fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.accentNavy },
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.lg, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60 },
-  emptyEmoji: { fontFamily: Fonts.family, fontSize: 60, marginBottom: Spacing.md },
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', marginBottom: Spacing.xl, paddingHorizontal: 20 },
   primaryBtn: { minHeight: 44, justifyContent: 'center', maxWidth: '100%', backgroundColor: Colors.accent, borderRadius: BorderRadius.lg, paddingVertical: 14, paddingHorizontal: 32 },

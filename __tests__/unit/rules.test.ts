@@ -15,13 +15,13 @@ import {
 
 describe('filterMessage (no contact details in chat)', () => {
   it.each([
-    ['mail me at john.doe@gmail.com', '📧'],
-    ['call +91 98765 43210', '📞'],
-    ['join https://meet.google.com/abc-defg-hij', '🎥'],
-  ])('blocks %s', (text, icon) => {
+    ['mail me at john.doe@gmail.com', 'email addresses'],
+    ['call +91 98765 43210', 'contact numbers'],
+    ['join https://meet.google.com/abc-defg-hij', 'meeting links'],
+  ])('blocks %s', (text, what) => {
     const r = filterMessage(text);
     expect(r.blocked).toBe(true);
-    if (r.blocked) expect(r.reason.startsWith(icon)).toBe(true);
+    if (r.blocked) expect(r.reason.startsWith(`Sharing ${what}`)).toBe(true);
   });
 
   it.each(['Hello, can you start on Monday?', 'Budget is 5000', 'see https://example.com/docs', ''])(
@@ -51,17 +51,17 @@ describe('client-name privacy (freelancers see initials only)', () => {
   });
 });
 
-describe('currency (same as the website)', () => {
+describe('currency (a job without one is INR, as on the server)', () => {
   it('symbols', () => {
     expect(getCurrencySymbol('INR')).toBe('₹');
     expect(getCurrencySymbol('usd')).toBe('$');
-    expect(getCurrencySymbol(undefined)).toBe('$');
+    expect(getCurrencySymbol(undefined)).toBe('₹');
     expect(getCurrencySymbol('AED')).toBe('AED');
   });
-  it('formatBudget falls back to GBP and handles empty budgets', () => {
+  it('formatBudget falls back to INR and handles empty budgets', () => {
     expect(formatBudget(null)).toBe('Not specified');
     expect(formatBudget('')).toBe('Not specified');
-    expect(formatBudget(1500)).toMatch(/^£1[,.]?500$/);
+    expect(formatBudget(1500)).toMatch(/^₹1[,.]?500$/);
     expect(formatBudget(1500, 'INR')).toMatch(/^₹1[,.]?500$/);
   });
 });

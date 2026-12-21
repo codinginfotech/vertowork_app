@@ -144,9 +144,9 @@ export default function CreateAgencyScreen() {
                 {checking ? (
                   <Text style={styles.hint}>Checking…</Text>
                 ) : available === true ? (
-                  <Text style={[styles.hint, { color: Colors.success }]}>✓ Name is available</Text>
+                  <Text style={[styles.hint, { color: Colors.success }]}>Name is available</Text>
                 ) : available === false ? (
-                  <Text style={[styles.hint, { color: Colors.error }]}>✗ Name already taken</Text>
+                  <Text style={[styles.hint, { color: Colors.error }]}>Name already taken</Text>
                 ) : (
                   <Text style={styles.hint}>You can change it later.</Text>
                 )}

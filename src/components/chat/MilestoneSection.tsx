@@ -90,7 +90,7 @@ export default function MilestoneSection({
             {
               onSuccess: () => {
                 onRefresh?.();
-                Alert.alert('✅ Milestones approved! Work can begin.');
+                Alert.alert('Milestones approved', 'Work can begin.');
               },
               onError: (e: any) => Alert.alert('Error', e.message),
             },
@@ -119,7 +119,7 @@ export default function MilestoneSection({
           setWorkDescription('');
           setSelectedMilestone(null);
           onRefresh?.();
-          Alert.alert('✅ Work submitted! Waiting for client approval.');
+          Alert.alert('Work submitted', 'Waiting for client approval.');
         },
         onError: (e: any) => Alert.alert('Error', e.message),
       },
@@ -141,7 +141,7 @@ export default function MilestoneSection({
               {
                 onSuccess: (data) => {
                   onRefresh?.();
-                  Alert.alert('✅', data.message || 'Payment released!');
+                  Alert.alert('Payment released', data.message || 'The milestone has been paid.');
                 },
                 onError: (e: any) => Alert.alert('Error', e.message),
               },
@@ -170,7 +170,7 @@ export default function MilestoneSection({
           setRevisionReason('');
           setSelectedMilestone(null);
           onRefresh?.();
-          Alert.alert('✅ Revision requested. Freelancer will be notified.');
+          Alert.alert('Revision requested', 'The freelancer will be notified.');
         },
         onError: (e: any) => Alert.alert('Error', e.message),
       },

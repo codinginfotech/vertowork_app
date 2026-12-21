@@ -8,6 +8,7 @@ import {
   StatusBar,
   Animated,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -46,26 +47,27 @@ export default function WelcomeScreen() {
     ]).start();
   }, [fadeAnim, slideAnim, logoScale]);
 
+  // Same points as the website's home page: only what VertoWork really does.
   const features = [
     {
-      icon: '🧠',
-      title: 'AI-Powered Matching',
-      desc: 'Connect with the perfect talent or project based on smart compatibility scoring.',
+      icon: 'lock',
+      title: 'Escrow on every milestone',
+      desc: 'Each milestone is funded before work starts and released when the work is approved.',
     },
     {
-      icon: '🛡️',
-      title: 'Secure Escrow Payments',
-      desc: 'Your funds are held securely and released only when milestones are completed.',
+      icon: 'user-check',
+      title: 'Verified identities',
+      desc: 'Our team checks ID documents, and checked members carry a tick on their profile.',
     },
     {
-      icon: '🎖️',
-      title: 'Verified Skills',
-      desc: 'Expert assessments and client ratings build authentic trust inside the community.',
+      icon: 'message-circle',
+      title: 'Chat, calls and files together',
+      desc: 'Talk, call, share files and agree on milestones in one conversation.',
     },
     {
-      icon: '💬',
-      title: 'Integrated Collaboration',
-      desc: 'Real-time chat, contract agreements, and work tracking in a single dashboard.',
+      icon: 'briefcase',
+      title: 'Freelancers and agencies',
+      desc: 'Work alone or as a team, and switch between accounts at any time.',
     },
   ];
 
@@ -97,29 +99,8 @@ export default function WelcomeScreen() {
 
           {/* Description */}
           <Text style={styles.heroSubTitle}>
-            Build your business, not just your portfolio. Join the premium destination for serious freelancers and clients who value quality.
+            Hire people you can trust, or find work that pays on time. Every milestone is funded before it starts.
           </Text>
-        </Animated.View>
-
-        {/* ── STATS SECTION ── */}
-        <Animated.View 
-          style={[
-            styles.statsSection,
-            { opacity: fadeAnim }
-          ]}
-        >
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>50K+</Text>
-            <Text style={styles.statLabel}>Projects Completed</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>$250M+</Text>
-            <Text style={styles.statLabel}>Payments Processed</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>25K+</Text>
-            <Text style={styles.statLabel}>Active Professionals</Text>
-          </View>
         </Animated.View>
 
         {/* ── FEATURES SECTION ── */}
@@ -129,12 +110,12 @@ export default function WelcomeScreen() {
             { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
           ]}
         >
-          <Text style={styles.sectionTitle}>Why Choose VertoWork?</Text>
+          <Text style={styles.sectionTitle}>Why choose VertoWork?</Text>
           
           {features.map((feature, index) => (
             <View key={index} style={styles.featureItem}>
               <View style={styles.featureIconBox}>
-                <Text style={styles.featureIcon}>{feature.icon}</Text>
+                <Icon name={feature.icon} size={20} color={Colors.accentNavy} />
               </View>
               <View style={styles.featureTextBox}>
                 <Text style={styles.featureItemTitle}>{feature.title}</Text>
@@ -171,7 +152,7 @@ export default function WelcomeScreen() {
         {/* ── FOOTER TRUST SIGNALS ── */}
         <View style={styles.footerContainer}>
           <Text style={styles.footerText}>
-            🛡️ SOC 2 Certified  •  🔒 256-bit SSL  •  🎖️ Trusted Globally
+            ID checks by our team  •  Payments in escrow  •  Free withdrawals
           </Text>
         </View>
       </ScrollView>
@@ -248,40 +229,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
 
-  // Stats Styles
-  statsSection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
-    marginVertical: Spacing.lg,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: Colors.primaryLight,
-    borderWidth: 1,
-    borderColor: Colors.gray200,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
-    marginHorizontal: Spacing.xs,
-    alignItems: 'center',
-    ...Shadows.sm,
-  },
-  statValue: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.md,
-    fontWeight: Typography.bold,
-    color: Colors.accent,
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontFamily: Fonts.family,
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    fontWeight: Typography.medium,
-  },
-
   // Features Styles
   featuresContainer: {
     paddingHorizontal: Spacing.xl,
@@ -313,10 +260,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: Spacing.md,
-  },
-  featureIcon: {
-    fontFamily: Fonts.family,
-    fontSize: 22,
   },
   featureTextBox: {
     flex: 1,

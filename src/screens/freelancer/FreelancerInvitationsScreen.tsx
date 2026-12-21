@@ -14,6 +14,7 @@ import {
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
@@ -155,7 +156,7 @@ export default function FreelancerInvitationsScreen() {
           <SkeletonJobList count={2} />
         ) : isError ? (
           <View style={styles.emptyPending}>
-            <Text style={styles.emptyEmoji}>⚠️</Text>
+            <Icon name="alert-triangle" size={36} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>Could not load your invitations.</Text>
             <TouchableOpacity style={[styles.acceptBtn, styles.emptyBtn]} onPress={() => refetch()}>
               <Text style={styles.acceptBtnText}>Try Again</Text>
@@ -163,7 +164,7 @@ export default function FreelancerInvitationsScreen() {
           </View>
         ) : invitations.length === 0 ? (
           <View style={styles.emptyPending}>
-            <Text style={styles.emptyEmoji}>📬</Text>
+            <Icon name="inbox" size={36} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No invitations yet</Text>
             <Text style={styles.emptySub}>
               When a client invites you to a job, it shows up here. A complete profile gets more invitations.
@@ -243,7 +244,7 @@ const styles = StyleSheet.create({
   viewBtnText: {color: Colors.textSecondary, fontFamily: Fonts.family, fontWeight: Typography.medium, fontSize: Typography.sm},
 
   emptyPending: {alignItems: 'center', paddingVertical: 40, paddingHorizontal: Spacing.lg, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, borderWidth: 1, borderColor: Colors.gray200, marginBottom: Spacing.lg},
-  emptyEmoji: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.sm},
+  emptyIcon: {marginBottom: Spacing.sm},
   emptyTitle: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 4},
   emptySub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center'},
   emptyBtn: {flex: 0, paddingHorizontal: 24, marginTop: Spacing.md},

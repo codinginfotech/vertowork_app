@@ -11,6 +11,7 @@ import {
   Animated,
   Alert,
 } from 'react-native';
+import BidIcon from '../../components/common/BidIcon';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Fonts, Colors, Typography, Spacing, BorderRadius, Shadows} from '../../theme';
 import {useAuthStore} from '../../store/authStore';
@@ -282,7 +283,7 @@ export default function FreelancerOverviewScreen() {
             <Text style={styles.avatarText}>{getInitials(name)}</Text>
           </View>
           <View style={styles.welcomeCol}>
-            <Text style={styles.welcomeText} numberOfLines={1}>Welcome back 👋</Text>
+            <Text style={styles.welcomeText} numberOfLines={1}>Welcome back</Text>
             <Text style={styles.nameText} numberOfLines={1}>{name}</Text>
           </View>
           <TouchableOpacity
@@ -297,13 +298,13 @@ export default function FreelancerOverviewScreen() {
         <TouchableOpacity
           style={[styles.planBadge, isPlus ? styles.planBadgePlus : styles.planBadgeBasic]}
           onPress={() => navigation.navigate('FreelancerPlans')}>
-          <Text style={styles.planEmoji}>{isPlus ? '⭐' : '⚡'}</Text>
+          <Icon name={isPlus ? 'star' : 'zap'} size={16} color={Colors.accentNavy} />
           <Text style={styles.planText} numberOfLines={1}>{planLabel} Plan</Text>
           {!isPlus && (
             <Text style={styles.planUpgrade}>Upgrade to Plus →</Text>
           )}
           {isPlus && (
-            <Text style={[styles.planUpgrade, {color: '#16a34a'}]}>Active ✓</Text>
+            <Text style={[styles.planUpgrade, {color: '#16a34a'}]}>Active</Text>
           )}
         </TouchableOpacity>
 
@@ -312,7 +313,7 @@ export default function FreelancerOverviewScreen() {
         <View style={styles.bidsCard}>
           <View style={styles.bidsRow}>
             <View style={styles.bidsIconWrap}>
-              <Text style={styles.bidsEmoji}>🪙</Text>
+              <BidIcon size={24} color={Colors.accent} />
             </View>
             <View style={styles.bidsInfo}>
               <Text style={styles.bidsLabel}>BIDS BALANCE</Text>
@@ -321,11 +322,11 @@ export default function FreelancerOverviewScreen() {
                 <Text style={styles.bidsSub}> Bids remaining</Text>
               </Text>
               {bidsRemaining != null && bidsRemaining <= 5 && bidsRemaining > 0 && (
-                <Text style={styles.bidsWarn}>⚠ Running low on Bids!</Text>
+                <Text style={styles.bidsWarn}>Running low on bids</Text>
               )}
               {bidsRemaining === 0 && (
                 <Text style={styles.bidsEmpty}>
-                  🚫 No Bids left — buy more to keep bidding
+                  No bids left. Buy more to keep bidding.
                 </Text>
               )}
             </View>
@@ -344,14 +345,17 @@ export default function FreelancerOverviewScreen() {
 
         {/* ── Active Contracts ── */}
         <Text style={styles.sectionTitleNavy}>Active contracts</Text>
-        <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>💡</Text>
-          <Text style={styles.infoTitle}>Pro tip</Text>
+        <TouchableOpacity
+          style={styles.infoCard}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('FreelancerHome', {screen: 'Current'})}>
+          <Icon name="briefcase" size={30} color={Colors.accentNavy} style={styles.infoIcon} />
+          <Text style={styles.infoTitle}>See your current jobs</Text>
           <Text style={styles.infoText}>
-            Freelancers with active proposals are 3x more likely to get hired.
-            Submit a proposal today!
+            Milestones, messages and payments for the work you have taken on.
           </Text>
-        </View>
+        </TouchableOpacity>
 
         {/* ── Recommended Jobs ── */}
         <View style={styles.sectionHeader}>
@@ -362,13 +366,13 @@ export default function FreelancerOverviewScreen() {
           <SkeletonInlineJobs count={3} />
         ) : jobsError ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyEmoji}>⚠️</Text>
+            <Icon name="alert-triangle" size={36} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>Couldn't load recommended jobs</Text>
             <Text style={styles.emptySub}>{jobsError}</Text>
           </View>
         ) : recommendedJobs.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyEmoji}>🔍</Text>
+            <Icon name="search" size={36} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No recommended jobs right now</Text>
             <Text style={styles.emptySub}>
               Browse all available jobs to find your next project.
@@ -511,7 +515,6 @@ const styles = StyleSheet.create({
   },
   planBadgeBasic: {backgroundColor: '#EEF2FF', borderColor: '#C8D3E8'},
   planBadgePlus: {backgroundColor: '#fff7ed', borderColor: '#fed7aa'},
-  planEmoji: {fontFamily: Fonts.family, fontSize: 18},
   planText: {
     fontFamily: Fonts.family,
     fontSize: Typography.sm,
@@ -545,7 +548,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: Spacing.md,
   },
-  bidsEmoji: {fontFamily: Fonts.family, fontSize: 24},
   bidsInfo: {flex: 1},
   bidsLabel: {
     fontFamily: Fonts.family,
@@ -640,7 +642,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#C8D3E8',
   },
-  infoIcon: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.sm},
+  infoIcon: {marginBottom: Spacing.sm},
   infoTitle: {
     fontFamily: Fonts.family,
     fontSize: Typography.md,
@@ -687,7 +689,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.gray200,
     ...Shadows.sm,
   },
-  emptyEmoji: {fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.md},
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: {
     fontFamily: Fonts.family,
     fontSize: Typography.base,

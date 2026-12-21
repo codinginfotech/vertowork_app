@@ -15,6 +15,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
+import Icon from 'react-native-vector-icons/Feather';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {AuthStackParamList} from '../../navigation/AppNavigator';
@@ -214,7 +215,7 @@ export default function SignInScreen() {
                   focusedField === 'email' && styles.inputContainerFocused,
                   errors.email ? styles.inputContainerError : null,
                 ]}>
-                <Text style={styles.inputIcon}>✉</Text>
+                <Icon name="mail" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={email}
@@ -243,7 +244,7 @@ export default function SignInScreen() {
                   focusedField === 'password' && styles.inputContainerFocused,
                   errors.password ? styles.inputContainerError : null,
                 ]}>
-                <Text style={styles.inputIcon}>🔒</Text>
+                <Icon name="lock" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={password}
@@ -259,9 +260,11 @@ export default function SignInScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                   style={styles.eyeBtn}
                   hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-                  <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
+                  <Icon name={showPassword ? 'eye-off' : 'eye'} size={18} color={Colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               {errors.password ? (
@@ -483,11 +486,7 @@ const makeStyles = (width: number, height: number) =>
   inputContainerError: {
     borderColor: Colors.error,
   },
-  inputIcon: {
-    fontFamily: Fonts.family,
-    fontSize: 16,
-    marginRight: Spacing.sm,
-  },
+  inputIcon: {marginRight: Spacing.sm},
   input: {
     flex: 1,
     fontFamily: Fonts.family,
@@ -496,7 +495,6 @@ const makeStyles = (width: number, height: number) =>
     paddingVertical: 0,
   },
   eyeBtn: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center'},
-  eyeIcon: {fontFamily: Fonts.family, fontSize: 16},
   errorText: {
     fontFamily: Fonts.family,
     fontSize: Typography.xs,

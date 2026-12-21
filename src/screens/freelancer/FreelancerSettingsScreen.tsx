@@ -14,6 +14,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import BidIcon from '../../components/common/BidIcon';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -173,10 +174,10 @@ export default function FreelancerSettingsScreen() {
     {
       title: 'Account',
       items: [
-        {icon: '👤', label: 'Profile', sub: user?.name || 'View & edit your profile', onPress: () => navigation.navigate('FreelancerProfile')},
-        {icon: '📧', label: 'Email', sub: user?.email || 'Not set'},
+        {icon: 'user', label: 'Profile', sub: user?.name || 'View & edit your profile', onPress: () => navigation.navigate('FreelancerProfile')},
+        {icon: 'mail', label: 'Email', sub: user?.email || 'Not set'},
         {
-          icon: '📍',
+          icon: 'map-pin',
           label: 'Contact Info',
           sub: (contactInfo as any)?.contact?.phone || 'Add phone & address',
           onPress: openContactModal,
@@ -187,25 +188,25 @@ export default function FreelancerSettingsScreen() {
       title: 'Membership & Bids',
       items: [
         // The server reports the plan in force (an expired Plus comes back as Basic).
-        {icon: '⭐', label: 'Current Plan', sub: isOnPlus ? `${planLabel} Plan (Active)` : `${planLabel} Plan`, onPress: agency ? undefined : () => navigation.navigate('FreelancerPlans')},
-        {icon: '🪙', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: agency ? undefined : () => navigation.navigate('FreelancerMembership')},
+        {icon: 'star', label: 'Current Plan', sub: isOnPlus ? `${planLabel} Plan (Active)` : `${planLabel} Plan`, onPress: agency ? undefined : () => navigation.navigate('FreelancerPlans')},
+        {icon: 'bids', label: 'Bids Remaining', sub: bidsRemaining != null ? `${bidsRemaining} bids remaining` : 'Loading...', onPress: agency ? undefined : () => navigation.navigate('FreelancerMembership')},
         ...(agency
           ? []
-          : [{icon: '💳', label: 'Upgrade Plan', sub: 'Get more bids & features', onPress: () => navigation.navigate('FreelancerPlans')}]),
-        {icon: '📊', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'transactions'})},
+          : [{icon: 'arrow-up-circle', label: 'Upgrade Plan', sub: 'Get more bids & features', onPress: () => navigation.navigate('FreelancerPlans')}]),
+        {icon: 'list', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'transactions'})},
       ],
     },
     {
       title: 'Earnings & Withdrawals',
       items: [
         {
-          icon: '💰',
+          icon: 'trending-down',
           label: 'Withdrawals',
           sub: 'Manage your earnings',
           onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'withdraw'}),
         },
         {
-          icon: '🏦',
+          icon: 'credit-card',
           label: 'Payment Methods',
           sub: 'Add or edit payout accounts',
           onPress: () => navigation.navigate('PaymentCenter', {initialTab: 'wallet'}),
@@ -216,19 +217,19 @@ export default function FreelancerSettingsScreen() {
       title: 'Support',
       items: [
         {
-          icon: '❓',
+          icon: 'help-circle',
           label: 'Help Center',
           sub: 'FAQs and guides',
           onPress: () => openWebPage('/help-center'),
         },
         {
-          icon: '📝',
+          icon: 'file-text',
           label: 'Terms of Service',
           sub: 'View terms',
           onPress: () => openWebPage('/terms-and-conditions'),
         },
         {
-          icon: '🔒',
+          icon: 'lock',
           label: 'Privacy Policy',
           sub: 'How we use your data',
           onPress: () => openWebPage('/privacy-policy'),
@@ -262,7 +263,7 @@ export default function FreelancerSettingsScreen() {
 
         {/* Bids Banner */}
         <View style={styles.bidsBanner}>
-          <Text style={styles.bidsEmoji}>🪙</Text>
+          <BidIcon size={28} color={Colors.accent} style={styles.bidsIcon} />
           <View style={styles.bidsInfo}>
             <Text style={styles.bidsTitle}>Bids Balance</Text>
             <Text style={styles.bidsValue}>
@@ -294,7 +295,11 @@ export default function FreelancerSettingsScreen() {
                   onPress={item.onPress}
                   activeOpacity={item.onPress ? 0.7 : 1}>
                   <View style={styles.settingIcon}>
-                    <Text style={styles.settingIconText}>{item.icon}</Text>
+                    {item.icon === 'bids' ? (
+                      <BidIcon size={20} color={Colors.accentNavy} />
+                    ) : (
+                      <Icon name={item.icon} size={19} color={Colors.accentNavy} />
+                    )}
                   </View>
                   <View style={styles.settingContent}>
                     <Text style={styles.settingLabel}>{item.label}</Text>
@@ -309,7 +314,7 @@ export default function FreelancerSettingsScreen() {
 
         {/* Logout */}
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <Text style={styles.logoutText}>🚪  Sign Out</Text>
+          <Text style={styles.logoutText}><Icon name="log-out" size={16} />  Sign Out</Text>
         </TouchableOpacity>
 
         <View style={{height: 24}} />
@@ -495,7 +500,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#fde68a',
   },
-  bidsEmoji: {fontFamily: Fonts.family, fontSize: 30, marginRight: Spacing.md},
+  bidsIcon: {marginRight: Spacing.md},
   bidsInfo: {flex: 1, minWidth: 120},
   bidsTitle: {fontFamily: Fonts.family, fontSize: Typography.xs, color: '#92400e', textTransform: 'uppercase', letterSpacing: 0.5},
   bidsValue: {fontFamily: Fonts.family, fontSize: Typography.lg, fontWeight: Typography.bold, color: '#78350f'},
@@ -539,7 +544,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: Spacing.md,
   },
-  settingIconText: {fontFamily: Fonts.family, fontSize: 20},
   settingContent: {flex: 1, minWidth: 0},
   settingLabel: {fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.medium, color: Colors.text},
   settingSub: {fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2},

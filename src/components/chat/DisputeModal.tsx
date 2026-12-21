@@ -121,7 +121,7 @@ export default function DisputeModal({
           resetForm();
           onClose();
           Alert.alert(
-            '⚠️ Dispute Filed',
+            'Dispute filed',
             'Your dispute has been submitted. The conversation is now temporarily frozen while our team reviews the case.',
           );
         },

@@ -21,6 +21,7 @@ import {
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
+import BidIcon from '../../components/common/BidIcon';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
 // @ts-ignore
@@ -189,7 +190,7 @@ function FreelancerPlansScreenInner() {
       }
 
       const bidsTotal = verifyData.subscription?.bidsTotal ?? pricing?.bids ?? '';
-      setSuccessMsg(`🎉 Plus Plan activated! You now have ${bidsTotal} bids.`);
+      setSuccessMsg(`Plus Plan activated! You now have ${bidsTotal} bids.`);
       await refetch();
     } catch (e: any) {
       // Includes a dismissed checkout ("Payment was cancelled. No money was taken.").
@@ -312,7 +313,7 @@ function FreelancerPlansScreenInner() {
               {(plan.popular || isCurrentPlan) && (
                 <View style={[styles.planBadge, {backgroundColor: isCurrentPlan ? '#dcfce7' : Colors.accent}]}>
                   <Text style={[styles.planBadgeText, {color: isCurrentPlan ? '#16a34a' : Colors.white}]}>
-                    {isCurrentPlan ? '✓ Current Plan' : 'Most Popular'}
+                    {isCurrentPlan ? 'Current Plan' : 'Most Popular'}
                   </Text>
                 </View>
               )}
@@ -351,7 +352,7 @@ function FreelancerPlansScreenInner() {
                 {/* Bids highlight pill */}
                 <View style={[styles.bidsPill, {backgroundColor: accent + '18'}]}>
                   <Text style={[styles.bidsPillText, {color: accent}]}>
-                    🪙 {plan.isFree
+                    <BidIcon size={13} color={accent} /> {plan.isFree
                       ? `${plan.bonusBids ?? 20} signup bonus + ${plan.monthlyBids ?? 10} bids/month`
                       : pricing
                       ? `${pricing.bids} bids / ${billingCycle === 'yearly' ? 'year' : 'month'}`
@@ -374,7 +375,7 @@ function FreelancerPlansScreenInner() {
                 {/* CTA Button */}
                 {isCurrentPlan ? (
                   <View style={styles.currentPlanBtn}>
-                    <Text style={styles.currentPlanBtnText}>✓ Your Current Plan</Text>
+                    <Text style={styles.currentPlanBtnText}>Your Current Plan</Text>
                   </View>
                 ) : plan.planKey === 'plus' ? (
                   <TouchableOpacity
@@ -427,7 +428,11 @@ function FreelancerPlansScreenInner() {
               return (
                 <View key={i} style={styles.invoiceCard}>
                   <View style={[styles.invoiceIcon, {backgroundColor: inv.type === 'plus_plan' ? '#fff7ed' : '#fffbeb'}]}>
-                    <Text style={{fontFamily: Fonts.family, fontSize: 16}}>{inv.type === 'plus_plan' ? '⭐' : '🪙'}</Text>
+                    {inv.type === 'plus_plan' ? (
+                      <Icon name="star" size={16} color={Colors.accent} />
+                    ) : (
+                      <BidIcon size={16} color={Colors.accent} />
+                    )}
                   </View>
                   <View style={styles.invoiceInfo}>
                     <Text style={styles.invoiceLabel}>{inv.label}</Text>

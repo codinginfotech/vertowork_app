@@ -846,7 +846,7 @@ export default function FreelancerProfileScreen() {
                   <View style={[styles.metaRow, {marginTop: Spacing.md}]}>
                     <View style={styles.metaItem}>
                       <Text style={styles.metaLabel}>Location</Text>
-                      <Text style={styles.metaVal}>📍 {freelancer.location || 'Not specified'}</Text>
+                      <Text style={styles.metaVal}>{freelancer.location || 'Not specified'}</Text>
                     </View>
                     <View style={styles.metaItem}>
                       <Text style={styles.metaLabel}>Experience</Text>
@@ -1132,7 +1132,7 @@ export default function FreelancerProfileScreen() {
                     <TouchableOpacity
                       style={styles.upgradeBtn}
                       onPress={() => navigation.navigate('FreelancerPlans')}>
-                      <Text style={styles.upgradeBtnText}>Upgrade to Plus — Starting ₹499/mo</Text>
+                      <Text style={styles.upgradeBtnText}>See the Plus plan</Text>
                     </TouchableOpacity>
                   </View>
                 )}

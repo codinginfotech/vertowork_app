@@ -15,6 +15,7 @@ import {
   Alert,
   BackHandler,
 } from 'react-native';
+import BidIcon from './BidIcon';
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -229,7 +230,7 @@ export default function ClientDrawer({ visible, onClose }: ClientDrawerProps) {
               </Text>
             </View>
             <Text style={styles.bidsRemaining}>
-              🪙 {bitsRemaining} Bits left
+              <BidIcon size={13} /> {bitsRemaining} Bits left
             </Text>
           </View>
 

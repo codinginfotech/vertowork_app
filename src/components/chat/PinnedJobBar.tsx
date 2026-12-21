@@ -78,7 +78,7 @@ export default function PinnedJobBar({ pinnedJob, assigned, assignLabel = 'Assig
           <Text style={styles.discussionTitle} numberOfLines={2}>{pinnedJob.jobTitle}</Text>
           {pinnedJob.jobBudget ? (
             <Text style={styles.discussionBudget}>
-              💰 {formatCurrency(pinnedJob.jobBudget, currency)}
+              {formatCurrency(pinnedJob.jobBudget, currency)}
             </Text>
           ) : null}
         </View>

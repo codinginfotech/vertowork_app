@@ -1,3 +1,5 @@
+import { getCurrencySymbol } from './currency';
+
 /**
  * Privacy-aware name utilities
  * Per requirements: freelancers must NEVER see client full names.
@@ -38,8 +40,7 @@ export function getInitials(name: string): string {
 }
 
 export function formatCurrency(amount: number, currency: string = 'INR'): string {
-  const symbol = currency === 'INR' ? '₹' : currency === 'USD' ? '$' : currency;
-  return `${symbol}${Number(amount || 0).toLocaleString('en-IN')}`;
+  return `${getCurrencySymbol(currency)}${Number(amount || 0).toLocaleString('en-IN')}`;
 }
 
 export function formatTime(timestamp: string | Date): string {

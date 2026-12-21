@@ -52,7 +52,7 @@ export default function ConversationCard({ conversation, onPress }: Props) {
     : lastMessage.messageType === 'job_share'
     ? 'Shared a job'
     : lastMessage.messageType === 'file' || lastMessage.messageType === 'image'
-    ? `📎 ${lastMessage.fileName || getMessageText(lastMessage) || 'File'}`
+    ? `${lastMessage.messageType === 'image' ? 'Photo' : 'File'}: ${lastMessage.fileName || getMessageText(lastMessage) || 'attachment'}`
     : getMessageText(lastMessage).substring(0, 50) || 'No messages yet';
 
   const isOwnMessage = String(lastMessage?.senderId) === String(me);

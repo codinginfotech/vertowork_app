@@ -165,9 +165,9 @@ export default function CreateBusinessPageScreen() {
                 {checking ? (
                   <Text style={styles.hint}>Checking...</Text>
                 ) : isUnique === true ? (
-                  <Text style={[styles.hint, { color: Colors.success }]}>✓ Name is available</Text>
+                  <Text style={[styles.hint, { color: Colors.success }]}>Name is available</Text>
                 ) : isUnique === false ? (
-                  <Text style={[styles.hint, { color: Colors.error }]}>✗ Name already taken</Text>
+                  <Text style={[styles.hint, { color: Colors.error }]}>Name already taken</Text>
                 ) : null}
               </View>
 

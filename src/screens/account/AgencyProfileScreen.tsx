@@ -92,8 +92,8 @@ export default function AgencyProfileScreen() {
           <AgencyTag verified={agency.verified} />
           <View style={[s.row, { flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 }]}>
             {agency.tagline ? <Text style={styles.heroMeta}>{agency.tagline}</Text> : null}
-            {agency.location ? <Text style={styles.heroMeta}>📍 {agency.location}</Text> : null}
-            <Text style={styles.heroMeta}>👥 {teamLabel}</Text>
+            {agency.location ? <Text style={styles.heroMeta}><Icon name="map-pin" size={11} /> {agency.location}</Text> : null}
+            <Text style={styles.heroMeta}><Icon name="users" size={11} /> {teamLabel}</Text>
             {agency.foundedYear ? <Text style={styles.heroMeta}>Since {agency.foundedYear}</Text> : null}
             {rate ? <Text style={styles.heroMeta}>{rate}/hr</Text> : null}
           </View>

@@ -22,6 +22,7 @@ import {
   KeyboardAvoidingView,
   useWindowDimensions,
 } from 'react-native';
+import BidIcon from '../../components/common/BidIcon';
 
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Feather';
@@ -170,9 +171,9 @@ function FreelancerMembershipScreenInner() {
       }
 
       setSuccessMsg(
-        `🎉 ${customBidsCount} Bids added successfully! Your new balance: ${
+        `${customBidsCount} bids added. Your new balance: ${
           verifyData.bidsRemaining ?? verifyData.subscription?.bitsRemaining ?? ''
-        } Bids`
+        } bids`
       );
 
       // Refetch membership status & plans/invoices to update UI automatically
@@ -206,7 +207,7 @@ function FreelancerMembershipScreenInner() {
         {/* Intro */}
         <View style={styles.introContainer}>
           <View style={styles.introEmojiContainer}>
-            <Text style={styles.introEmoji}>🪙</Text>
+            <BidIcon size={28} color={Colors.accent} />
           </View>
           <Text style={styles.introTitle}>Custom Bid Calculator</Text>
           <Text style={styles.introSub}>
@@ -412,7 +413,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     ...Shadows.sm,
   },
-  introEmoji: {fontFamily: Fonts.family, fontSize: 28},
   introTitle: {
     fontFamily: Fonts.family,
     fontSize: Typography.xl,

@@ -88,7 +88,7 @@ export default function ClientOverviewScreen() {
 
         {/* Header Title */}
         <View style={styles.header}>
-          <Text style={styles.welcomeText}>Welcome back, {firstName} 👋</Text>
+          <Text style={styles.welcomeText}>Welcome back, {firstName}</Text>
           <Text style={styles.welcomeSub}>Your hiring hub, all in one place</Text>
         </View>
 
@@ -113,7 +113,7 @@ export default function ClientOverviewScreen() {
             ))
           ) : (
             <View style={[styles.overviewCard, styles.emptyCard, isWide && styles.gridItem]}>
-              <Text style={styles.emptyEmoji}>📋</Text>
+              <Icon name="clipboard" size={36} color={Colors.gray400} style={styles.emptyIcon} />
               <Text style={styles.emptyTitle}>{draftsError ? "Couldn't load drafts" : 'No drafts yet'}</Text>
               <Text style={styles.emptySub}>
                 {draftsError ? 'Pull down to try again.' : 'Save job posts as drafts to finish them later.'}
@@ -141,7 +141,7 @@ export default function ClientOverviewScreen() {
               </View>
               <View style={styles.flex1}>
                 <Text style={styles.profileName} numberOfLines={2}>{lastCompletedJob.freelancerInfo?.name}</Text>
-                <Text style={styles.profileSub} numberOfLines={1}>{lastCompletedJob.freelancerInfo?.location || 'India'}</Text>
+                <Text style={styles.profileSub} numberOfLines={1}>{lastCompletedJob.freelancerInfo?.location || 'Location not set'}</Text>
               </View>
             </View>
             <View style={styles.statsRow}>
@@ -150,7 +150,7 @@ export default function ClientOverviewScreen() {
                 <Text style={styles.statLabel}>Jobs</Text>
               </View>
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>${lastCompletedJob.freelancerInfo?.hourlyRate || 0}/hr</Text>
+                <Text style={styles.statValue}>{lastCompletedJob.freelancerInfo?.hourlyRate ? `$${lastCompletedJob.freelancerInfo.hourlyRate}/hr` : 'Not set'}</Text>
                 <Text style={styles.statLabel}>Rate</Text>
               </View>
             </View>
@@ -171,7 +171,7 @@ export default function ClientOverviewScreen() {
           </View>
         ) : (
           <View style={[styles.card, styles.emptyCard]}>
-            <Text style={styles.emptyEmoji}>👤</Text>
+            <Icon name="users" size={36} color={Colors.gray400} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No past collaborators yet</Text>
             <Text style={styles.emptySub}>Once you complete a job, freelancers will appear here for easy rehiring.</Text>
           </View>
@@ -199,7 +199,7 @@ export default function ClientOverviewScreen() {
                   </View>
                   <View style={styles.talentInfo}>
                     <Text style={styles.talentName} numberOfLines={1}>{name}</Text>
-                    <Text style={styles.talentLocation} numberOfLines={1}>{profile.location || 'Unknown'}</Text>
+                    <Text style={styles.talentLocation} numberOfLines={1}>{profile.location || 'Location not set'}</Text>
                   </View>
                 </View>
                 <View style={styles.talentMeta}>
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   overviewCardTitle: { fontFamily: Fonts.family, fontSize: Typography.md, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 4 },
   overviewCardSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginBottom: Spacing.md },
   emptyCard: { alignItems: 'center', padding: Spacing.xl },
-  emptyEmoji: { fontFamily: Fonts.family, fontSize: 40, marginBottom: Spacing.md },
+  emptyIcon: {marginBottom: Spacing.md},
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.base, fontWeight: Typography.semibold, color: Colors.text, marginBottom: 4 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center' },
   dashedCard: { borderStyle: 'dashed', borderWidth: 2, borderColor: Colors.gray300, alignItems: 'center', justifyContent: 'center', minHeight: 120 },

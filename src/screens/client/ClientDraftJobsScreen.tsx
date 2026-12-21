@@ -127,7 +127,7 @@ export default function ClientDraftJobsScreen() {
         ) : drafts.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconWrap}>
-              <Text style={styles.emptyEmoji}>📄</Text>
+              <Icon name="file-text" size={32} color={Colors.gray400} />
             </View>
             <Text style={styles.emptyTitle}>No drafts yet</Text>
             <Text style={styles.emptySub}>
@@ -176,7 +176,7 @@ export default function ClientDraftJobsScreen() {
                       Last edited {formatRelativeDate(draft.updatedAt || draft.createdAt)}
                     </Text>
                   </View>
-                  {draft.budget && (
+                  {!!draft.budget && (
                     <View style={styles.metaItem}>
                       <Icon name="dollar-sign" size={13} color={Colors.textMuted} />
                       <Text style={styles.metaText}>Budget: {formatBudget(draft.budget, draft.currency || 'INR')}</Text>
@@ -282,7 +282,6 @@ const styles = StyleSheet.create({
   pageSub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 4 },
   emptyState: { alignItems: 'center', paddingVertical: 60, marginBottom: Spacing.xl },
   emptyIconWrap: { width: 80, height: 80, borderRadius: BorderRadius.full, backgroundColor: Colors.primaryMid, justifyContent: 'center', alignItems: 'center', marginBottom: Spacing.md },
-  emptyEmoji: { fontFamily: Fonts.family, fontSize: 36 },
   emptyTitle: { fontFamily: Fonts.family, fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.accentNavy, marginBottom: 8 },
   emptySub: { fontFamily: Fonts.family, fontSize: Typography.sm, color: Colors.textSecondary, textAlign: 'center', paddingHorizontal: 24, lineHeight: 20 },
   draftCard: { flexGrow: 1, flexBasis: 300, minWidth: 0, backgroundColor: Colors.white, borderRadius: BorderRadius.xl, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.gray200, ...Shadows.sm },

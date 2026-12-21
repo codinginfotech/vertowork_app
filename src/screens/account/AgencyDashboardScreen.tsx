@@ -222,7 +222,7 @@ function AgencySummary({ agency, memberCount, onOpenPublic }: { agency: MyAgency
       <View style={styles.planBox}>
         <View style={styles.planText}>
           <Text style={s.muted}>Plan</Text>
-          <Text style={s.strong}>{plan?.isPlus ? '👑 Agency Plus' : 'Agency Basic'}</Text>
+          <Text style={s.strong}>{plan?.isPlus ? 'Agency Plus' : 'Agency Basic'}</Text>
           <Text style={s.muted}>
             {plan?.isPlus
               ? `Unlimited team members${plan.planExpiry ? ` · renews by ${new Date(plan.planExpiry).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
