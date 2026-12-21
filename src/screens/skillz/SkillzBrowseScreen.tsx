@@ -150,7 +150,7 @@ export default function SkillzBrowseScreen() {
           <Icon name="search" size={18} color={Colors.textSecondary} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search Skillz — e.g. website, logo, video editing"
+            placeholder="Search Skillz, e.g. logo or website"
             placeholderTextColor={Colors.textMuted}
             value={search}
             onChangeText={setSearch}
