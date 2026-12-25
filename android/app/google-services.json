@@ -41,6 +41,43 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:759914466070:android:de9407f65538aeb9ef5e37",
+        "android_client_info": {
+          "package_name": "com.vertowork.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "759914466070-bdkmdf01vvcqkqd0nq26k05i2bt6bast.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vertowork.app",
+            "certificate_hash": "01452d04e39e6a73f803176fad3c42c452b70fc1"
+          }
+        },
+        {
+          "client_id": "759914466070-o8lhecv4hkh6k8n9p3ve7d7spb5vimhe.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfNxbqQl3LkY8tjPpGf0Mzd5qKWCXzhKg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "759914466070-o8lhecv4hkh6k8n9p3ve7d7spb5vimhe.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

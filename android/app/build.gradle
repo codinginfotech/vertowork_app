@@ -91,7 +91,8 @@ android {
 
     namespace "com.hirehubmobile"
     defaultConfig {
-        applicationId "com.hirehubmobile"
+        // Play/Firebase package. The Kotlin code stays under com.hirehubmobile (namespace).
+        applicationId "com.vertowork.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2
