@@ -1,5 +1,5 @@
 # AUTH: sign-up form validation and role tabs (no backend needed).
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [smoke]
 ---
 - launchApp:

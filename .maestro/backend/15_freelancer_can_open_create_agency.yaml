@@ -1,6 +1,6 @@
 # AGY: a freelancer sign-up without an agency sees Create Agency and its form
 # (the flow stops before creating anything).
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [backend]
 ---
 - runFlow:

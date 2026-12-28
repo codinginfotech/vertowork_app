@@ -1,4 +1,4 @@
-appId: com.hirehubmobile
+appId: com.vertowork.app
 ---
 - tapOn:
     id: "open-menu"

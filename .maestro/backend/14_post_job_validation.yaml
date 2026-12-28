@@ -1,5 +1,5 @@
 # CLI: post-job wizard refuses each step until it is filled (nothing is posted).
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [backend]
 ---
 - runFlow:

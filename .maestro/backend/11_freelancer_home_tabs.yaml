@@ -1,5 +1,5 @@
 # FRL: freelancer signs in, every bottom tab opens, sign out works.
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [backend]
 ---
 - runFlow:
