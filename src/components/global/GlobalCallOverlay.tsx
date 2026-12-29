@@ -34,6 +34,7 @@ import {
   mediaDevices,
   RTCSessionDescription,
   RTCIceCandidate,
+  MediaStream,
 } from 'react-native-webrtc';
 import Video from 'react-native-video';
 import InCallManager from 'react-native-incall-manager';
@@ -122,6 +123,9 @@ export default function GlobalCallOverlay() {
   const [callState, setCallState] = useState<'calling' | 'incoming' | 'connected' | 'ended'>('calling');
   const [localStream, setLocalStream] = useState<any>(null);
   const [remoteStream, setRemoteStream] = useState<any>(null);
+  // The peer's camera, in a stream of its own: their video slot is created
+  // without a stream, so its track never joins their audio stream.
+  const [remoteVideoStream, setRemoteVideoStream] = useState<any>(null);
   const [micMuted, setMicMuted] = useState(false);
   // Calls are audio-first: the camera starts OFF and is opt-in mid-call.
   const [camOff, setCamOff] = useState(true);
@@ -145,6 +149,7 @@ export default function GlobalCallOverlay() {
   const iceCandidatesBuffer = useRef<any[]>([]);
   const callTimerRef = useRef<any>(null);
   const didEndRef = useRef(false); // guard against double-close
+  const audioSessionRef = useRef(false); // InCallManager started for this call
 
   const [isLandscape, setIsLandscape] = useState(
     Dimensions.get('window').width > Dimensions.get('window').height
@@ -185,6 +190,7 @@ export default function GlobalCallOverlay() {
     setCallState(activeCall.isOutgoing ? 'calling' : 'incoming');
     setLocalStream(null);
     setRemoteStream(null);
+    setRemoteVideoStream(null);
     setMicMuted(false);
     // Audio-first: the camera is off until the user turns it on.
     setCamOff(true);
@@ -209,12 +215,7 @@ export default function GlobalCallOverlay() {
       useCallStore.getState().markConnected();
       Vibration.cancel();
       callTimerRef.current = setInterval(() => setCallDuration(d => d + 1), 1000);
-      // Audio routing (earpiece / speaker) and proximity for the call.
-      try {
-        InCallManager.start({ media: 'audio' });
-      } catch (e) {
-        console.warn('[Call] InCallManager.start failed:', e);
-      }
+      startAudioSession();
       // A scheduled call counts as held once a call in its chat connects.
       if (activeCall?.chatId) markScheduledCallConnected(activeCall.chatId).catch(() => {});
     }
@@ -235,15 +236,19 @@ export default function GlobalCallOverlay() {
     }
     setLocalStream(null);
     setRemoteStream(null);
+    setRemoteVideoStream(null);
     if (pcRef.current) {
       pcRef.current.close();
       pcRef.current = null;
     }
     videoTransceiverRef.current = null;
     iceCandidatesBuffer.current = [];
-    try {
-      InCallManager.stop();
-    } catch (_) { /* never started */ }
+    if (audioSessionRef.current) {
+      audioSessionRef.current = false;
+      try {
+        InCallManager.stop();
+      } catch (_) { /* never started */ }
+    }
     camStreamRef.current?.getTracks?.().forEach((t: any) => {
       try { t.stop(); } catch (_) {}
     });
@@ -294,6 +299,20 @@ export default function GlobalCallOverlay() {
     }
   };
 
+  // Call audio mode (earpiece, proximity) BEFORE the microphone opens: on many
+  // Android phones the built-in echo canceller only engages when the mic is
+  // opened in call mode. Opening it first is what let each side hear itself.
+  const startAudioSession = () => {
+    if (audioSessionRef.current) return;
+    try {
+      InCallManager.start({ media: 'audio' });
+      InCallManager.setForceSpeakerphoneOn(false);
+      audioSessionRef.current = true;
+    } catch (e) {
+      console.warn('[Call] InCallManager.start failed:', e);
+    }
+  };
+
   // ── Get local media stream ────────────────────────────────────────────────
   const getLocalStream = async () => {
     const ok = await requestPermissions();
@@ -305,6 +324,7 @@ export default function GlobalCallOverlay() {
     // Calls start as audio, exactly like the website's VideoCallModal. The
     // camera is never requested up front, so no camera permission prompt and
     // no camera light until the user explicitly turns video on mid-call.
+    startAudioSession();
     const stream = await mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -319,7 +339,10 @@ export default function GlobalCallOverlay() {
   };
 
   // ── Create RTCPeerConnection ──────────────────────────────────────────────
-  const createPC = (stream: any) => {
+  // The caller reserves the video slot. The callee must NOT: a transceiver added
+  // before the offer is applied is never matched to the offer's video line, so
+  // a camera put on it sends nothing. The callee uses the offer's slot instead.
+  const createPC = (stream: any, reserveVideo = true) => {
     const pc = new RTCPeerConnection(RTC_CONFIG) as any;
     pcRef.current = pc;
 
@@ -340,7 +363,7 @@ export default function GlobalCallOverlay() {
     // replaceTrack() — no re-offer, no interruption to the audio. Same trick the
     // website uses.
     try {
-      if (typeof pc.addTransceiver === 'function') {
+      if (reserveVideo && typeof pc.addTransceiver === 'function') {
         videoTransceiverRef.current = pc.addTransceiver('video', {
           direction: 'sendrecv',
         });
@@ -375,6 +398,14 @@ export default function GlobalCallOverlay() {
     pc.ontrack = (e: any) => {
       if (e?.streams?.[0]) handleRemoteStream(e.streams[0]);
       if (e?.track?.kind === 'video') {
+        // Render the peer's video track on its own. It arrives without a stream
+        // (their reserved slot has none), so it is never part of the stream
+        // above — rendering that one showed a blank screen.
+        try {
+          setRemoteVideoStream(new MediaStream([e.track]));
+        } catch (err) {
+          console.warn('[RTC] Could not wrap the remote video track:', err);
+        }
         setRemoteTrackVersion(v => v + 1);
       }
     };
@@ -441,8 +472,21 @@ export default function GlobalCallOverlay() {
       Vibration.cancel();
       setCallState('calling');
       const stream = await getLocalStream();
-      const pc = createPC(stream);
+      const pc = createPC(stream, false);
       await pc.setRemoteDescription(new RTCSessionDescription(activeCall.offer));
+      // Send on the offer's own video slot, so turning the camera on later is
+      // a replaceTrack() the caller actually receives.
+      try {
+        const videoSlot = pc
+          .getTransceivers?.()
+          .find((t: any) => t?.receiver?.track?.kind === 'video');
+        if (videoSlot) {
+          videoSlot.direction = 'sendrecv';
+          videoTransceiverRef.current = videoSlot;
+        }
+      } catch (e) {
+        console.warn('[RTC] Could not use the offer video slot:', e);
+      }
       await flushIceCandidates(pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -681,6 +725,13 @@ export default function GlobalCallOverlay() {
         } catch (_) { /* not fatal */ }
 
         setCamOff(false);
+        // Video calls are held away from the ear: switch to the speaker.
+        if (!speakerOn) {
+          try {
+            InCallManager.setForceSpeakerphoneOn(true);
+            setSpeakerOn(true);
+          } catch (_) { /* keep the earpiece */ }
+        }
         socket?.emit('call:camera', {
           toUserId: activeCall?.otherUserId,
           cameraOn: true,
@@ -729,6 +780,8 @@ export default function GlobalCallOverlay() {
 
   // A shared screen plays on the same video surface as the camera.
   const showRemoteVideo = remoteCamOn || peerSharing;
+  // The peer's video: its own stream, else (older peers) their main stream.
+  const remoteView = remoteVideoStream || remoteStream;
   const isVideoCall = !camOff || showRemoteVideo;
 
   return (
@@ -764,10 +817,10 @@ export default function GlobalCallOverlay() {
             /* Landscape mode: Side-by-Side Zoom-style */
             <View style={styles.landscapeVideoContainer}>
               <View style={styles.landscapeVideoPane}>
-                {remoteStream && showRemoteVideo ? (
+                {remoteView && showRemoteVideo ? (
                   <RTCView
-                    key={`remote-${remoteStream.id}-${remoteTrackVersion}`}
-                    streamURL={remoteStream.toURL()}
+                    key={`remote-${remoteView.id}-${remoteTrackVersion}`}
+                    streamURL={remoteView.toURL()}
                     style={styles.fill}
                     objectFit="cover"
                     mirror={false}
@@ -810,10 +863,10 @@ export default function GlobalCallOverlay() {
             <>
               {/* Audio-first: only show the peer's video once they turn their
                   camera on, otherwise their avatar (their stream is audio-only). */}
-              {remoteStream && showRemoteVideo ? (
+              {remoteView && showRemoteVideo ? (
                 <RTCView
-                  key={`remote-bg-${remoteStream.id}-${remoteTrackVersion}`}
-                  streamURL={remoteStream.toURL()}
+                  key={`remote-bg-${remoteView.id}-${remoteTrackVersion}`}
+                  streamURL={remoteView.toURL()}
                   style={styles.remoteVideo}
                   objectFit="cover"
                   mirror={false}

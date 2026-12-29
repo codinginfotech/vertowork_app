@@ -1,6 +1,6 @@
 # AGY/ACC: an account signed up as a client never sees Create Agency or
 # Create New Client Account (same rule as the website and the server).
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [backend]
 ---
 - runFlow:

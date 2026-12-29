@@ -1,5 +1,5 @@
 # ACC: a freelancer sign-up switches to Client and back to Freelancer.
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [backend]
 ---
 - runFlow:

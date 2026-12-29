@@ -14,7 +14,7 @@ import time
 import xml.etree.ElementTree as ET
 
 DEVICE = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1:5555"
-APP = "com.hirehubmobile"
+APP = "com.vertowork.app"
 
 
 def adb(*args, check=True):

@@ -1,5 +1,5 @@
 # AUTH: welcome screen buttons and back navigation (no backend needed).
-appId: com.hirehubmobile
+appId: com.vertowork.app
 tags: [smoke]
 ---
 - launchApp:

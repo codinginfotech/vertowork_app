@@ -34,6 +34,9 @@ export type MainStackParamList = {
   AdminHome: undefined;
   FreelancerProfile: undefined;
   FreelancerPlans: undefined;
+  FreelancerMembership: undefined;
+  /** Settings → Account & Privacy (both roles). */
+  DeleteAccount: undefined;
   PaymentCenter: {initialTab?: 'overview' | 'transactions' | 'wallet' | 'withdraw'} | undefined;
   FreelancerSettings: undefined;
   FreelancerSearch: {jobId?: string} | undefined;
@@ -67,8 +70,6 @@ export type MainStackParamList = {
     proposalCount?: number;
   };
   ClientSettings: undefined;
-  /** Settings → Account & Privacy (both roles). */
-  DeleteAccount: undefined;
   Skillz: {category?: string} | undefined;
   SkillzDetail: {id: string};
   MySkillz: undefined;
@@ -91,6 +92,8 @@ import ClientNavigator from './ClientNavigator';
 import FreelancerNavigator from './FreelancerNavigator';
 import FreelancerProfileScreen from '../screens/freelancer/FreelancerProfileScreen';
 import FreelancerPlansScreen from '../screens/freelancer/FreelancerPlansScreen';
+import FreelancerMembershipScreen from '../screens/freelancer/FreelancerMembershipScreen';
+import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
 import PaymentCenterScreen from '../screens/freelancer/PaymentCenterScreen';
 import FreelancerSettingsScreen from '../screens/freelancer/FreelancerSettingsScreen';
 import FreelancerSearchScreen from '../screens/freelancer/FreelancerSearchScreen';
@@ -134,7 +137,6 @@ import CreateBusinessPageScreen from '../screens/account/CreateBusinessPageScree
 import FreelancerInvitationsScreen from '../screens/freelancer/FreelancerInvitationsScreen';
 import CreateAgencyScreen from '../screens/account/CreateAgencyScreen';
 import AgencyProfileScreen from '../screens/account/AgencyProfileScreen';
-import DeleteAccountScreen from '../screens/account/DeleteAccountScreen';
 
 
 // ── Stack Navigators ─────────────────────────────────────────
@@ -183,9 +185,10 @@ function MainNavigator() {
       <MainStack.Screen name="AdminHome" component={AdminHomeScreen} />
       <MainStack.Screen name="FreelancerProfile" component={FreelancerProfileScreen} />
       <MainStack.Screen name="FreelancerPlans" component={FreelancerPlansScreen} />
+      <MainStack.Screen name="FreelancerMembership" component={FreelancerMembershipScreen} />
+      <MainStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MainStack.Screen name="PaymentCenter" component={PaymentCenterScreen} />
       <MainStack.Screen name="FreelancerSettings" component={FreelancerSettingsScreen} />
-      <MainStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       <MainStack.Screen name="FreelancerSearch" component={FreelancerSearchScreen} />
       <MainStack.Screen name="Notifications" component={NotificationsScreen} />
       <MainStack.Screen

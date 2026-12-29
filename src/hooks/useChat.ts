@@ -340,7 +340,9 @@ export function useAssignedJob(chatId: string | null) {
     queryFn: () => getAssignedJob(chatId!),
     enabled: !!chatId,
     staleTime: 15_000,
-    refetchOnMount: true,
+    // Every time the chat opens: a job assigned a moment ago must show its
+    // Milestones button, not a cached "not assigned".
+    refetchOnMount: 'always',
   });
 }
 
