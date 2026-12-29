@@ -181,6 +181,9 @@ export function useSocket() {
 
       // Refresh conversation list to update last message preview
       queryClient.invalidateQueries({ queryKey: ['chat-list'] });
+      // The client assigning the job is announced in the chat: recheck it, so
+      // the freelancer's Milestones button appears without leaving the chat.
+      if (!own) queryClient.invalidateQueries({ queryKey: ['assigned-job', chatId] });
     });
 
     // ── Edited, deleted or pinned (either side, any device) ───────────────

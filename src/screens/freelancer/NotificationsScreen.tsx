@@ -97,6 +97,8 @@ const getIconConfig = (type: string) => {
       return {name: 'dollar-sign', color: '#10b981', bg: '#ecfdf5'};
     case 'review':
       return {name: 'star', color: '#f59e0b', bg: '#fffbeb'};
+    case 'contract':
+      return {name: 'briefcase', color: '#1B365D', bg: '#eef2f7'};
     default:
       return {name: 'bell', color: '#64748b', bg: '#f8fafc'};
   }
@@ -300,6 +302,19 @@ export default function NotificationsScreen() {
           goHome('Completed');
         } else {
           navigation.navigate('FreelancerProfile');
+        }
+        break;
+      // Job assigned, milestone added: the work happens in the job's chat.
+      case 'contract':
+        if (meta.chatId) {
+          navigation.navigate('ChatDetail', {
+            chatId: meta.chatId,
+            otherUserId: item.senderId?._id || '',
+            otherUserName: item.senderId?.name || 'Client',
+            jobId: meta.jobId || undefined,
+          });
+        } else {
+          goHome('Current');
         }
         break;
       default:
