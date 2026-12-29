@@ -64,9 +64,10 @@ const MENU_SECTIONS = [
     ],
   },
   {
-    title: 'Membership',
+    title: 'Plans & Billing',
     items: [
-      { id: 'plans', label: 'My Plan & Bids', icon: 'star', screen: 'FreelancerPlans' },
+      { id: 'plans', label: 'Upgrade Plan', icon: 'star', screen: 'FreelancerPlans', accent: true },
+      { id: 'bids_count', label: 'Manage Bids', icon: 'layers', screen: 'FreelancerMembership' },
     ],
   },
   {
@@ -257,8 +258,9 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
           <View style={styles.divider} />
 
           {/* Menu sections */}
+          {/* Agency mode: agency plans and bids are bought on the website. */}
           {(agency
-            ? MENU_SECTIONS.map(s =>
+            ? MENU_SECTIONS.filter(s => s.title !== 'Plans & Billing').map(s =>
                 s.title === 'Main'
                   ? { ...s, items: s.items.map(i => (i.id === 'overview' ? { ...i, label: 'Agency Dashboard' } : i)) }
                   : s,
@@ -291,6 +293,11 @@ export default function FreelancerDrawer({ visible, onClose }: FreelancerDrawerP
                   ]}>
                     {item.label}
                   </Text>
+                  {item.id === 'plans' && (
+                    <View style={styles.upgradeBadge}>
+                      <Text style={styles.upgradeBadgeText}>Upgrade</Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               ))}
             </View>
@@ -438,6 +445,15 @@ const styles = StyleSheet.create({
     color: Colors.text,
   },
   menuItemLabelAccent: { color: Colors.accent, fontFamily: Fonts.family, fontWeight: Typography.semibold },
+  upgradeBadge: {
+    backgroundColor: '#fff7ed',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: '#fed7aa',
+  },
+  upgradeBadgeText: { fontFamily: Fonts.family, fontSize: 10, color: Colors.accent, fontWeight: Typography.bold },
 
   // Sign Out
   signOutFooter: {

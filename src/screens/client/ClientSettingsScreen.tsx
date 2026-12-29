@@ -159,8 +159,8 @@ export default function ClientSettingsScreen() {
     {
       title: 'Membership',
       items: [
-        { icon: 'award', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan` },
-        { icon: 'bids', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining` },
+        { icon: 'award', label: 'Current Plan', sub: `${subscription?.planLabel || 'Free'} Plan`, onPress: () => openWebPage('/client-membership') },
+        { icon: 'bids', label: 'Bits Balance', sub: `${subscription?.bitsRemaining ?? '—'} bits remaining`, onPress: () => openWebPage('/client-membership') },
         { icon: 'credit-card', label: 'Billing & Payments', sub: 'Manage payment methods', onPress: () => navigation.navigate('ClientWallet') },
         { icon: 'list', label: 'Transactions', sub: 'View payment history', onPress: () => navigation.navigate('ClientWallet') },
       ],

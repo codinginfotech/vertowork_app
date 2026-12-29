@@ -4,7 +4,6 @@
  * checked on the server; the app only mirrors it.
  */
 import axiosInstance from './axiosInstance';
-import { withoutSalesPrompt } from '../utils/errors';
 
 export const AGENCY_PERMISSIONS = [
   'message_clients',
@@ -198,9 +197,7 @@ export interface AgencyDocumentsResponse {
  * axiosInstance rejects with { status, message, data }.
  */
 export const apiErrorText = (err: any, fallback: string): string =>
-  withoutSalesPrompt(
-    err?.data?.error || err?.data?.message || err?.response?.data?.error || (err?.status ? fallback : err?.message || fallback),
-  );
+  err?.data?.error || err?.data?.message || err?.response?.data?.error || (err?.status ? fallback : err?.message || fallback);
 
 // ── Mine / create ─────────────────────────────────────────────────────────────
 
